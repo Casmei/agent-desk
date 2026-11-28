@@ -35,6 +35,7 @@ describe('GET /docs-json', () => {
       '/channel-connections',
       '/channel-connections/evolution',
       '/channel-connections/{id}/status',
+      '/conversations/{conversationId}/messages',
       '/health',
       '/webhooks/evolution/{connectionId}',
     ]);
@@ -50,6 +51,10 @@ describe('GET /docs-json', () => {
     ).toEqual([{ 'admin-token': [] }]);
     expect(
       document.paths['/channel-connections/{id}/status']?.get?.security,
+    ).toEqual([{ 'admin-token': [] }]);
+    expect(
+      document.paths['/conversations/{conversationId}/messages']?.post
+        ?.security,
     ).toEqual([{ 'admin-token': [] }]);
     expect(
       document.paths['/webhooks/evolution/{connectionId}']?.post?.security,

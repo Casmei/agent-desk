@@ -1,0 +1,58 @@
+import { Injectable } from '@nestjs/common';
+import { ConversationNotFoundError } from '../domain/conversation-not-found.error.js';
+import { Message } from '../domain/message.entity.js';
+import { ConversationPort } from './conversation.port.js';
+import { MessageDeliveryPort } from './message-delivery.port.js';
+import { MessagePort } from './message.port.js';
+
+export interface SendConversationMessageInput {
+  conversationId: string;
+  text: string;
+}
+
+export type MessageOutput = Pick<
+  Message,
+  | 'id'
+  | 'conversationId'
+  | 'direction'
+  | 'author'
+  | 'status'
+  | 'content'
+  | 'sentAt'
+>;
+
+@Injectable()
+export class SendConversationMessage {
+  constructor(
+    private readonly conversations: ConversationPort,
+    private readonly messages: MessagePort,
+    private readonly delivery: MessageDeliveryPort,
+  ) {}
+
+  async execute(input: SendConversationMessageInput): Promise<MessageOutput> {
+    const conversation = await this.conversations.findById(
+      input.conversationId,
+    );
+    if (!conversation)
+      throw new ConversationNotFoundError(input.conversationId);
+
+    const message = Message.send({
+      channelConnectionId: conversation.channelConnectionId,
+      conversationId: conversation.id,
+      author: 'human',
+      text: input.text,
+    });
+    await this.messages.addIfAbsent(message);
+    await this.delivery.schedule({ messageId: message.id });
+
+    return {
+      id: message.id,
+      conversationId: message.conversationId,
+      direction: message.direction,
+      author: message.author,
+      status: message.status,
+      content: message.content,
+      sentAt: message.sentAt,
+    };
+  }
+}

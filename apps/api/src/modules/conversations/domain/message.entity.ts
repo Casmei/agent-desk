@@ -3,6 +3,7 @@ import { randomUUIDv7 } from 'node:crypto';
 export type MessageContent = { type: 'text'; text: string } | { type: 'audio' };
 export type MessageDirection = 'inbound' | 'outbound';
 export type MessageAuthor = 'contact' | 'agent' | 'human';
+export type MessageStatus = 'received' | 'pending' | 'sent' | 'failed';
 
 // No audio is stored or transcribed in the MVP; the agent and the inbox read this text.
 export const AUDIO_CONTENT = '[mensagem em áudio]';
@@ -11,13 +12,21 @@ export interface MessageProps {
   id: string;
   channelConnectionId: string;
   conversationId: string;
-  externalId: string;
+  externalId: string | null;
   direction: MessageDirection;
   author: MessageAuthor;
+  status: MessageStatus;
   content: string;
   sentAt: Date;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface OutgoingMessage {
+  channelConnectionId: string;
+  conversationId: string;
+  author: 'agent' | 'human';
+  text: string;
 }
 
 export interface ReceivedMessage {
@@ -32,9 +41,10 @@ export class Message {
   readonly id: string;
   readonly channelConnectionId: string;
   readonly conversationId: string;
-  readonly externalId: string;
+  readonly externalId: string | null;
   readonly direction: MessageDirection;
   readonly author: MessageAuthor;
+  readonly status: MessageStatus;
   readonly content: string;
   readonly sentAt: Date;
   readonly createdAt: Date;
@@ -47,6 +57,7 @@ export class Message {
     this.externalId = props.externalId;
     this.direction = props.direction;
     this.author = props.author;
+    this.status = props.status;
     this.content = props.content;
     this.sentAt = props.sentAt;
     this.createdAt = props.createdAt;
@@ -60,8 +71,26 @@ export class Message {
       id: randomUUIDv7(),
       direction: 'inbound',
       author: 'contact',
+      status: 'received',
       content:
         input.content.type === 'text' ? input.content.text : AUDIO_CONTENT,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  static send(input: OutgoingMessage): Message {
+    const now = new Date();
+    return new Message({
+      id: randomUUIDv7(),
+      channelConnectionId: input.channelConnectionId,
+      conversationId: input.conversationId,
+      externalId: null,
+      direction: 'outbound',
+      author: input.author,
+      status: 'pending',
+      content: input.text,
+      sentAt: now,
       createdAt: now,
       updatedAt: now,
     });

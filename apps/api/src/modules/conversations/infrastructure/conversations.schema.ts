@@ -12,6 +12,7 @@ import type { ConversationOwner } from '../domain/conversation.entity.js';
 import type {
   MessageAuthor,
   MessageDirection,
+  MessageStatus,
 } from '../domain/message.entity.js';
 
 export const contacts = pgTable(
@@ -69,9 +70,10 @@ export const messages = pgTable(
     conversationId: uuid('conversation_id')
       .notNull()
       .references(() => conversations.id),
-    externalId: text('external_id').notNull(),
+    externalId: text('external_id'),
     direction: text('direction').$type<MessageDirection>().notNull(),
     author: text('author').$type<MessageAuthor>().notNull(),
+    status: text('status').$type<MessageStatus>().notNull().default('received'),
     content: text('content').notNull(),
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
