@@ -1,23 +1,113 @@
 # Roadmap
 
-O que vem depois do MVP. Cada item está registrado e fora do MVP de propósito. A arquitetura não deve impedir nenhum deles.
+O que vem depois do MVP. Cada item ficou fora do MVP de propósito. A arquitetura não deve impedir nenhum deles: antes de uma decisão estrutural, confira esta lista.
 
-## Itens
+Cada item tem um título e os campos que se aplicam a ele:
 
-- **Vários agentes e transferência entre agentes:** o dono da conversa já é "um agente" ou "humano" (não "o agente"), e a transferência entre agentes tem particularidades próprias que pedem um design separado.
-- **Agente roteador:** com vários agentes, alguém precisa decidir qual deles atende cada conversa.
-- **Intervalo entre primeiras mensagens:** só faz sentido quando o agente inicia conversas, por isso depende da prospecção.
-- **Multi-tenant:** adiado conscientemente. O dono sabe que adicionar multi-tenant depois é caro e escolheu deixá-lo fora do MVP mesmo assim, para manter uma instalação por comerciante e a simplicidade (ver ADR).
-- **Transcrição de áudio:** hoje o agente só recebe a indicação de que há um áudio que ele não consegue ouvir.
-- **Skill que melhora instruções:** ajuda quem não é programador a escrever boas instruções para o agente.
-- **Lista de bloqueio de contatos e modo teste:** protege contatos específicos e permite testar sem falar com clientes reais. Não confundir com a lista negra de termos, que já está no MVP.
-- **Avaliar LangChain/LangGraph:** entender melhor o produto e os agentes antes de decidir se um framework compensa, já que o MVP chama o modelo direto.
-- **Prospecção (Rastro/scraper, planilha):** hoje o agente só atende quem chama; para iniciar conversas ele precisaria de contatos vindos de um scraper ou de uma planilha.
-- **Novos conectores (OpenWA, GOWA, Z-API, Meta, Baileys):** a interface de canal já separa o domínio da Evolution, então um novo conector é só mais uma implementação. A conexão guarda os dados de acesso de cada conector num formato próprio dele, porque eles variam (URL, instância, um ou mais segredos, estado de sessão).
-- **Configuração tipada por conector:** no MVP, a configuração e os segredos do conector são dados opacos na conexão (`connectorSettings` e `connectorSecrets`). Com mais de um conector, será preciso tipar esses dados pelo tipo de conector, para que a conexão da Evolution só aceite a configuração da Evolution, a do Z-API só a do Z-API, e assim por diante.
-- **Conexão de ponta a ponta pelo agent-desk:** no MVP, o comerciante cria a instância e configura o webhook direto no provedor (hoje, a Evolution) e só registra a conexão no agent-desk. Depois do MVP, todo o fluxo acontece na interface do agent-desk: o comerciante escolhe o provedor, e o sistema cria a instância, mostra o pareamento (QR code), configura o webhook e acompanha o status, sem que ele precise abrir o painel do provedor.
-- **Canal Instagram:** a conexão já guarda o canal, então o Instagram entra como outro canal, pelo conector da Meta.
-- **Debounce e digitação configuráveis por conexão:** no MVP, o tempo da janela de debounce (8 s) e os parâmetros da simulação de digitação são padrões fixos no código. Depois do MVP, o comerciante poderá ajustá-los por conexão. Onde persistir (colunas ou configurações por canal) é decidido nesse momento.
-- **Novos provedores de modelo:** a interface `LlmProvider` permite trocar o OpenRouter quando houver um segundo caso real.
-- **Telas (Pencil):** o front entra vazio no MVP, e as telas virão de um brainstorm no Pencil, junto com o design system.
-- **Publicar imagem Docker:** facilita a instalação por quem quer rodar por conta própria.
+- **O que é:** a ideia.
+- **Por que ficou fora:** o motivo de não estar no MVP.
+- **Depende de:** outro item ou condição que precisa vir antes.
+- **O que já prepara:** o que o MVP já faz para não travar o item.
+
+## Agente
+
+### Vários agentes e transferência entre agentes
+
+- **O que é:** mais de um agente na instalação, cada um com um papel, e a conversa passando de um para outro.
+- **Por que ficou fora:** a transferência entre agentes tem particularidades próprias, que pedem um design separado.
+- **O que já prepara:** o dono da conversa é "um agente" ou "humano", e não "o agente".
+
+### Agente roteador
+
+- **O que é:** um agente que decide qual agente atende cada conversa.
+- **Depende de:** vários agentes.
+
+### Ferramenta padrão para registrar o nome do contato
+
+- **O que é:** o agente descobre na conversa o nome de verdade do contato e o grava, por uma ferramenta padrão (`BuiltInTool`). Isso cria a coluna `name` no `Contact`.
+- **Por que ficou fora:** no MVP, o nome exibido é o nome de perfil do canal (`profileName`), que a pessoa escolhe e que nem sempre serve como nome. Criar a coluna antes de ter quem a preencha seria uma coluna sem uso.
+
+### Transcrição de áudio
+
+- **O que é:** transcrever o áudio do contato para o agente entender.
+- **Por que ficou fora:** no MVP, o agente só recebe a indicação de que há um áudio que ele não consegue ouvir.
+
+### Skill que melhora instruções
+
+- **O que é:** uma skill que ajuda quem não é programador a escrever boas instruções para o agente.
+
+### Avaliar LangChain/LangGraph
+
+- **O que é:** decidir se um framework de agente compensa.
+- **Por que ficou fora:** o MVP chama o modelo direto, para entender melhor o produto e os agentes antes dessa decisão ([ADR 0011](../tech-docs/decisions/0011-no-agent-framework.md)).
+
+### Novos provedores de modelo
+
+- **O que é:** trocar o OpenRouter por outro provedor.
+- **Depende de:** um segundo caso real.
+- **O que já prepara:** a interface `LlmProvider`.
+
+## Canais
+
+### Novos conectores (OpenWA, GOWA, Z-API, Meta, Baileys)
+
+- **O que é:** outras implementações de `ChannelConnector` além da Evolution.
+- **O que já prepara:** a interface de canal separa o domínio da Evolution, então um conector novo é só mais uma implementação. A conexão guarda os dados de acesso de cada conector num formato próprio dele, porque eles variam (URL, instância, um ou mais segredos, estado de sessão).
+
+### Configuração tipada por conector
+
+- **O que é:** tipar `connectorSettings` e `connectorSecrets` pelo tipo de conector, para que a conexão da Evolution só aceite a configuração da Evolution, a do Z-API só a do Z-API, e assim por diante.
+- **Por que ficou fora:** no MVP, esses dados são opacos na conexão.
+- **Depende de:** mais de um conector.
+
+### Conexão de ponta a ponta pelo agent-desk
+
+- **O que é:** todo o fluxo de conexão na interface do agent-desk. O comerciante escolhe o provedor, e o sistema cria a instância, mostra o pareamento (QR code), configura o webhook e acompanha o status, sem que ele precise abrir o painel do provedor.
+- **Por que ficou fora:** no MVP, o comerciante cria a instância e configura o webhook direto no provedor (hoje, a Evolution) e só registra a conexão no agent-desk.
+
+### Canal Instagram
+
+- **O que é:** o Instagram como outro canal, pelo conector da Meta.
+- **O que já prepara:** a conexão guarda o canal, e o `Contact` guarda o endereço como um identificador opaco, com os dados de exibição do canal à parte.
+
+### Debounce e digitação configuráveis por conexão
+
+- **O que é:** o comerciante ajusta, por conexão, o tempo da janela de debounce e os parâmetros da simulação de digitação.
+- **Por que ficou fora:** no MVP, são padrões fixos no código (a janela de debounce é de 8 s). Onde persistir (colunas ou configurações por canal) é decidido nesse momento.
+
+## Conversas e contatos
+
+### Lista de bloqueio de contatos e modo teste
+
+- **O que é:** proteger contatos específicos e testar sem falar com clientes reais.
+- **Observação:** não confundir com a lista negra de termos (`ForbiddenTerm`), que já está no MVP.
+
+## Prospecção
+
+### Prospecção (Rastro/scraper, planilha)
+
+- **O que é:** o agente inicia conversas com contatos vindos de um scraper ou de uma planilha.
+- **Por que ficou fora:** o foco do MVP é atendimento; o agente só atende quem chama.
+
+### Intervalo entre primeiras mensagens
+
+- **O que é:** um intervalo mínimo e máximo entre as primeiras mensagens enviadas a contatos novos.
+- **Depende de:** prospecção, porque só faz sentido quando o agente inicia conversas.
+
+## Instalação e operação
+
+### Multi-tenant
+
+- **O que é:** uma instalação atendendo vários negócios.
+- **Por que ficou fora:** adiado conscientemente. O dono do projeto sabe que adicionar multi-tenant depois é caro e escolheu deixá-lo fora do MVP mesmo assim, para manter uma instalação por comerciante e a simplicidade ([ADR 0005](../tech-docs/decisions/0005-single-install-no-multi-tenant.md)).
+
+### Publicar imagem Docker
+
+- **O que é:** publicar a imagem da API, para facilitar a instalação por quem quer rodar por conta própria.
+
+## Interface
+
+### Telas (Pencil)
+
+- **O que é:** as telas do produto, como o inbox e a lista de conversas, desenhadas num brainstorm no Pencil, junto com o design system.
+- **Por que ficou fora:** o front entra vazio no MVP.
