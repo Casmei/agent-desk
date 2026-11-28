@@ -44,6 +44,8 @@ function recordWith({
     },
   };
   const messages: MessagePort = {
+    findDelivery: async () => null,
+    recordDelivery: async () => {},
     addIfAbsent: async (message) => {
       added.messages.push(message);
     },

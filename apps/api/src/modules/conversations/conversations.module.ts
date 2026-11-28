@@ -7,7 +7,9 @@ import {
   MessageDeliveryPort,
 } from './application/message-delivery.port.js';
 import { MessagePort } from './application/message.port.js';
+import { GetMessageDelivery } from './application/get-message-delivery.use-case.js';
 import { RecordInboundMessage } from './application/record-inbound-message.use-case.js';
+import { RecordMessageDelivery } from './application/record-message-delivery.use-case.js';
 import { SendConversationMessage } from './application/send-conversation-message.use-case.js';
 import { ContactRepository } from './infrastructure/contact.repository.js';
 import { ConversationRepository } from './infrastructure/conversation.repository.js';
@@ -21,11 +23,13 @@ import { ConversationMessagesController } from './interface/conversation-message
   providers: [
     RecordInboundMessage,
     SendConversationMessage,
+    GetMessageDelivery,
+    RecordMessageDelivery,
     { provide: ContactPort, useClass: ContactRepository },
     { provide: ConversationPort, useClass: ConversationRepository },
     { provide: MessagePort, useClass: MessageRepository },
     { provide: MessageDeliveryPort, useClass: MessageDeliveryQueue },
   ],
-  exports: [RecordInboundMessage],
+  exports: [RecordInboundMessage, GetMessageDelivery, RecordMessageDelivery],
 })
 export class ConversationsModule {}

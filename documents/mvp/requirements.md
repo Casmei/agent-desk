@@ -70,7 +70,7 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 **Enunciado.** O sistema envia uma mensagem de texto pela conexão e registra o id externo devolvido pelo provedor. O id externo é o que permite reconhecer o eco da mensagem depois.
 
-**Critério de aceite.** Após o envio, a `Message` gravada tem o id externo do provedor. Uma falha do provedor não grava mensagem como enviada e é registrada em log.
+**Critério de aceite.** Após o envio, a `Message` gravada tem o id externo do provedor e o status `sent`. Uma falha do provedor não grava a mensagem como enviada: depois das novas tentativas, ela fica com o status `failed`, e a falha é registrada em log ([ADR 0022](../../tech-docs/decisions/0022-conversation-records-queue-delivers.md)).
 
 ### REQ-CH-06 Consultar o status da conexão
 

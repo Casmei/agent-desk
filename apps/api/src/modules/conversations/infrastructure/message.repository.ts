@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
-import { MessagePort } from '../application/message.port.js';
+import {
+  type DeliveryOutcome,
+  type MessageDelivery,
+  MessagePort,
+} from '../application/message.port.js';
 import type { Message } from '../domain/message.entity.js';
-import { messages } from './conversations.schema.js';
+import { contacts, conversations, messages } from './conversations.schema.js';
 
 type MessageRow = typeof messages.$inferSelect;
 
@@ -17,6 +22,36 @@ export class MessageRepository implements MessagePort {
       .onConflictDoNothing({
         target: [messages.channelConnectionId, messages.externalId],
       });
+  }
+
+  async findDelivery(messageId: string): Promise<MessageDelivery | null> {
+    const [row] = await this.database.db
+      .select({
+        messageId: messages.id,
+        channelConnectionId: messages.channelConnectionId,
+        contactAddress: contacts.address,
+        text: messages.content,
+        status: messages.status,
+      })
+      .from(messages)
+      .innerJoin(conversations, eq(conversations.id, messages.conversationId))
+      .innerJoin(contacts, eq(contacts.id, conversations.contactId))
+      .where(eq(messages.id, messageId));
+    return row ?? null;
+  }
+
+  async recordDelivery(
+    messageId: string,
+    outcome: DeliveryOutcome,
+  ): Promise<void> {
+    await this.database.db
+      .update(messages)
+      .set({
+        status: outcome.status,
+        ...(outcome.status === 'sent' && { externalId: outcome.externalId }),
+        updatedAt: new Date(),
+      })
+      .where(eq(messages.id, messageId));
   }
 }
 
