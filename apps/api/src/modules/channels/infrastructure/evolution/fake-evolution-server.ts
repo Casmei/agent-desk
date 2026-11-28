@@ -4,7 +4,12 @@ import type { AddressInfo } from 'node:net';
 // A local HTTP server standing in for an Evolution instance in tests.
 export interface FakeEvolutionServer {
   baseUrl: string;
-  requests: { method: string; path: string; headers: IncomingHttpHeaders }[];
+  requests: {
+    method: string;
+    path: string;
+    headers: IncomingHttpHeaders;
+    body: unknown;
+  }[];
   respond(path: string, status: number, body: unknown): void;
   close(): Promise<void>;
 }
@@ -12,9 +17,16 @@ export interface FakeEvolutionServer {
 export async function startFakeEvolution(): Promise<FakeEvolutionServer> {
   const responses = new Map<string, { status: number; body: unknown }>();
   const requests: FakeEvolutionServer['requests'] = [];
-  const server: Server = createServer((req, res) => {
+  const server: Server = createServer(async (req, res) => {
     const path = req.url ?? '';
-    requests.push({ method: req.method ?? '', path, headers: req.headers });
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    requests.push({
+      method: req.method ?? '',
+      path,
+      headers: req.headers,
+      body: raw ? JSON.parse(raw) : undefined,
+    });
     const response = responses.get(path) ?? { status: 404, body: {} };
     res.writeHead(response.status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(response.body));

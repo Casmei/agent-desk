@@ -12,6 +12,7 @@ describe('ReceiveChannelInbound', () => {
         return { kind: 'group' };
       },
       statusOf: async () => 'connected',
+      sendText: async () => ({ externalId: 'unused' }),
     };
     const payload = { event: 'messages.upsert' };
 

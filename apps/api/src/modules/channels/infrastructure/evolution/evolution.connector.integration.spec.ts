@@ -54,4 +54,33 @@ describe('EvolutionConnector against an Evolution server', () => {
       connector.statusOf(connectionTo('http://127.0.0.1:1')),
     ).rejects.toBeInstanceOf(ChannelProviderUnavailableError);
   });
+
+  it('sends a text and returns the id the provider gave to the message', async () => {
+    evolution.respond('/message/sendText/store', 201, {
+      key: { remoteJid: '100000000000001@lid', fromMe: true, id: '3EB0ABC' },
+    });
+
+    const sent = await connector.sendText(connectionTo(evolution.baseUrl), {
+      address: '100000000000001@lid',
+      text: 'Temos sim!',
+    });
+
+    expect(sent).toEqual({ externalId: '3EB0ABC' });
+    expect(evolution.requests.at(-1)).toMatchObject({
+      method: 'POST',
+      headers: { apikey: 'evo-api-key-123' },
+      body: { number: '100000000000001@lid', text: 'Temos sim!' },
+    });
+  });
+
+  it('fails with a clear error when the provider rejects the message', async () => {
+    evolution.respond('/message/sendText/store', 500, { error: 'boom' });
+
+    await expect(
+      connector.sendText(connectionTo(evolution.baseUrl), {
+        address: '100000000000001@lid',
+        text: 'Temos sim!',
+      }),
+    ).rejects.toBeInstanceOf(ChannelProviderUnavailableError);
+  });
 });

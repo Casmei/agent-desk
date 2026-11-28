@@ -54,14 +54,33 @@ export class EvolutionConnector implements ChannelConnector {
     return STATUS_BY_STATE[body.instance?.state ?? ''] ?? 'disconnected';
   }
 
+  async sendText(
+    connection: ChannelConnection,
+    message: { address: string; text: string },
+  ): Promise<{ externalId: string }> {
+    const { instanceName } = settingsOf(connection);
+    const body = (await this.request(
+      connection,
+      `/message/sendText/${instanceName}`,
+      { number: message.address, text: message.text },
+    )) as { key: { id: string } };
+    return { externalId: body.key.id };
+  }
+
   private async request(
     connection: ChannelConnection,
     path: string,
+    body?: object,
   ): Promise<unknown> {
     const { baseUrl } = settingsOf(connection);
     try {
       const response = await fetch(`${baseUrl}${path}`, {
-        headers: { apikey: connection.connectorSecrets.apiKey ?? '' },
+        method: body ? 'POST' : 'GET',
+        headers: {
+          apikey: connection.connectorSecrets.apiKey ?? '',
+          'content-type': 'application/json',
+        },
+        ...(body && { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!response.ok)

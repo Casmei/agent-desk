@@ -8,4 +8,9 @@ export abstract class ChannelConnector {
   abstract statusOf(
     connection: ChannelConnection,
   ): Promise<ChannelConnectionStatus>;
+  /** Throws ChannelProviderUnavailableError when the provider does not take the message. */
+  abstract sendText(
+    connection: ChannelConnection,
+    message: { address: string; text: string },
+  ): Promise<{ externalId: string }>;
 }
