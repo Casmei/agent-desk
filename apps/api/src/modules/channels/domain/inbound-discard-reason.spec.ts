@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type ChannelInbound, discardReasonOf } from './channel-inbound.js';
+import type { ChannelInbound } from './channel-inbound.js';
+import { discardReasonOf } from './inbound-discard-reason.js';
 
 const message = {
   externalId: 'TESTMSG00000001',

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { discardReasonOf } from '../domain/channel-inbound.js';
+import { discardReasonOf } from '../domain/inbound-discard-reason.js';
 import { ChannelConnector } from './channel-connector.port.js';
 
 @Injectable()
