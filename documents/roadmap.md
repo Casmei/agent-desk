@@ -77,6 +77,16 @@ Cada item tem um título e os campos que se aplicam a ele:
 
 ## Conversas e contatos
 
+### Atualizar o contato a cada mensagem (transição para o LID e dados do perfil)
+
+- **O que é:** quando chega uma mensagem de um contato que já existe, o contato é atualizado em três situações:
+  - **Transição para o LID:** o contato gravado pelo telefone é encontrado pelo endereço alternativo quando a mensagem chega com o LID, e o `address` passa a ser o LID, mantendo a mesma conversa.
+  - **Nome do perfil trocado:** o `profileName` novo substitui o gravado.
+  - **Dado que chega depois:** um telefone que não existia é acrescentado.
+  - Em todos os casos, um dado ausente na mensagem não apaga o que já está gravado.
+- **Por que ficou fora:** o dono do projeto decidiu não gastar esforço nisso no MVP. Até lá, o contato fica como foi gravado na primeira mensagem, e uma pessoa que passar do telefone para o LID vira um segundo contato, com uma segunda conversa.
+- **O que já prepara:** o conector já entrega o `contactAlternativeAddress` e os `ContactDetails` de cada mensagem. A proposta discutida foi pôr a regra na entidade `Contact` (um método que devolve o contato atualizado), testada como regra de domínio.
+
 ### Uma conversa por pessoa, em qualquer canal
 
 - **O que é:** a mesma pessoa tem uma única conversa, venha ela pelo WhatsApp (por qualquer conector: Evolution, GOWA, Meta), pelo Instagram, pelo Telegram ou pelo Discord. Entra um conceito acima do `Contact`: a pessoa, que reúne os contatos dela em cada canal, e a conversa passa a ser da pessoa.
