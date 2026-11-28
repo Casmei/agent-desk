@@ -7,12 +7,18 @@ import { AppModule } from '../src/app.module.js';
 import {
   call,
   connectionUpdate,
+  contactAudio,
   contactImage,
   contactText,
   groupMessage,
+  ownMessage,
   statusMessage,
 } from '../src/modules/channels/infrastructure/evolution/evolution-webhook.fixtures.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
+import {
+  contacts,
+  conversations,
+} from '../src/modules/conversations/infrastructure/conversations.schema.js';
 import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
 
@@ -30,6 +36,21 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   let webhookToken: string;
   const logger = new CapturingLogger();
 
+  async function clearTables() {
+    const { db } = app.get(DatabaseClient);
+    await db.delete(conversations);
+    await db.delete(contacts);
+    await db.delete(channelConnections);
+  }
+
+  function send(payload: object) {
+    return request(server)
+      .post(url)
+      .set('x-webhook-token', webhookToken)
+      .send(payload)
+      .expect(200);
+  }
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -41,7 +62,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   });
 
   beforeEach(async () => {
-    await app.get(DatabaseClient).db.delete(channelConnections);
+    await clearTables();
     const created = await request(server)
       .post('/channel-connections/evolution')
       .set('x-admin-token', env.ADMIN_TOKEN)
@@ -56,6 +77,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   });
 
   afterAll(async () => {
+    await clearTables();
     await app.close();
   });
 
@@ -111,6 +133,47 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     const logs = logger.entries.join('\n');
     expect(logs).toContain('channel inbound received');
     expect(logs).toContain('contact_message');
+  });
+
+  it('records the contact and the conversation of a contact message', async () => {
+    await send(contactText);
+
+    const { db } = app.get(DatabaseClient);
+    const [contact, ...otherContacts] = await db.select().from(contacts);
+    expect(otherContacts).toHaveLength(0);
+    expect(contact).toMatchObject({
+      address: '100000000000001@lid',
+      channelDetails: {
+        channel: 'whatsapp',
+        profileName: 'Contato Teste',
+        phone: '+5511900000001',
+      },
+    });
+    const [conversation, ...otherConversations] = await db
+      .select()
+      .from(conversations);
+    expect(otherConversations).toHaveLength(0);
+    expect(conversation).toMatchObject({
+      contactId: contact?.id,
+      ownerType: 'human',
+    });
+  });
+
+  it('reuses the contact and the conversation for a second message from the same address', async () => {
+    await send(contactText);
+    await send(contactAudio);
+
+    const { db } = app.get(DatabaseClient);
+    expect(await db.select().from(contacts)).toHaveLength(1);
+    expect(await db.select().from(conversations)).toHaveLength(1);
+  });
+
+  it('does not record a message sent by the business number', async () => {
+    await send(ownMessage);
+
+    expect(
+      await app.get(DatabaseClient).db.select().from(contacts),
+    ).toHaveLength(0);
   });
 
   it.each([
