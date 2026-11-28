@@ -52,7 +52,7 @@ Mensagens enviadas pelo próprio número do negócio seguem o fluxo de [`human-t
 - **Webhook repetido:** a gravação idempotente pelo id externo garante uma única `Message`.
 - **Dono humano:** a mensagem do contato é gravada normalmente, mas nenhuma `DebounceWindow` é aberta e o agente não age.
 - **Rajada de mensagens:** três mensagens dentro da janela resultam em uma única `AgentRun` com as três mensagens.
-- **Áudio:** é gravado como mensagem de áudio. O agente recebe a indicação de que há um áudio que ele não consegue ouvir (sem transcrição no MVP).
+- **Áudio:** é gravado com o conteúdo fixo `[mensagem em áudio]`, porque no MVP o áudio não é baixado nem transcrito. É esse texto que indica ao agente que há um áudio que ele não consegue ouvir.
 - **Mensagem do próprio número:** não abre debounce. É tratada como eco ou como `HumanTakeover`.
 
 ## Contextos envolvidos

@@ -61,3 +61,22 @@ A conversa (`Conversation`): a thread entre uma conexão e um contato. Única po
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
 Índices: `conversations_channel_connection_id_contact_id_key` (único), que também cobre a FK da conexão, e `conversations_contact_id_idx`, para a FK do contato e a busca da conversa de um contato.
+
+### `messages` (módulo `conversations`, M1.4)
+
+A mensagem (`Message`) de uma conversa. Única por conexão e id externo.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `channel_connection_id` | `uuid` | FK para `channel_connections` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). Faz parte da unicidade do id externo. |
+| `conversation_id` | `uuid` | FK para `conversations`. |
+| `external_id` | `text` | Id da mensagem no provedor (na Evolution, o `key.id`). |
+| `direction` | `text` | `inbound` ou `outbound` (`MessageDirection`), coerente com o autor. |
+| `author` | `text` | `contact`, `agent` ou `human` (`MessageAuthor`). |
+| `content` | `text` | O texto que foi escrito. No áudio, o texto fixo `[mensagem em áudio]`. |
+| `sent_at` | `timestamptz` | Hora do envio no canal (na Evolution, o `messageTimestamp`). Dá a ordem da conversa. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_idx`, para a FK da conversa e a leitura das mensagens de uma conversa.
+

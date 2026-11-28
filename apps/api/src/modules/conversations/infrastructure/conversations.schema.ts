@@ -9,6 +9,10 @@ import {
 } from 'drizzle-orm/pg-core';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
 import type { ConversationOwner } from '../domain/conversation.entity.js';
+import type {
+  MessageAuthor,
+  MessageDirection,
+} from '../domain/message.entity.js';
 
 export const contacts = pgTable(
   'contacts',
@@ -52,5 +56,32 @@ export const conversations = pgTable(
       table.contactId,
     ),
     index('conversations_contact_id_idx').on(table.contactId),
+  ],
+);
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: uuid('id').primaryKey(),
+    channelConnectionId: uuid('channel_connection_id')
+      .notNull()
+      .references(() => channelConnections.id),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id),
+    externalId: text('external_id').notNull(),
+    direction: text('direction').$type<MessageDirection>().notNull(),
+    author: text('author').$type<MessageAuthor>().notNull(),
+    content: text('content').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('messages_channel_connection_id_external_id_key').on(
+      table.channelConnectionId,
+      table.externalId,
+    ),
+    index('messages_conversation_id_idx').on(table.conversationId),
   ],
 );

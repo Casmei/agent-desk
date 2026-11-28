@@ -18,6 +18,7 @@ import { channelConnections } from '../src/modules/channels/infrastructure/chann
 import {
   contacts,
   conversations,
+  messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
 import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
@@ -38,6 +39,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
 
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
+    await db.delete(messages);
     await db.delete(conversations);
     await db.delete(contacts);
     await db.delete(channelConnections);
@@ -166,6 +168,21 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     const { db } = app.get(DatabaseClient);
     expect(await db.select().from(contacts)).toHaveLength(1);
     expect(await db.select().from(conversations)).toHaveLength(1);
+  });
+
+  it('records a message only once when the same webhook arrives twice', async () => {
+    await send(contactText);
+    await send(contactText);
+
+    const recorded = await app.get(DatabaseClient).db.select().from(messages);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+      externalId: 'TESTMSG00000001',
+      direction: 'inbound',
+      author: 'contact',
+      content: 'Oi, vocês têm esse produto?',
+      sentAt: new Date(1795800000 * 1000),
+    });
   });
 
   it('does not record a message sent by the business number', async () => {

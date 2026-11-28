@@ -1,0 +1,91 @@
+import { randomUUIDv7 } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { DatabaseClient } from '../../../shared/database/database-client.js';
+import { DatabaseModule } from '../../../shared/database/database.module.js';
+import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
+import { Contact } from '../domain/contact.entity.js';
+import { Conversation } from '../domain/conversation.entity.js';
+import { Message } from '../domain/message.entity.js';
+import { ContactRepository } from './contact.repository.js';
+import { ConversationRepository } from './conversation.repository.js';
+import { MessageRepository } from './message.repository.js';
+import { contacts, conversations, messages } from './conversations.schema.js';
+
+describe('MessageRepository', () => {
+  let app: INestApplication;
+  let repository: MessageRepository;
+  let database: DatabaseClient;
+
+  async function clearTables() {
+    await database.db.delete(messages);
+    await database.db.delete(conversations);
+    await database.db.delete(contacts);
+    await database.db.delete(channelConnections);
+  }
+
+  async function aConversation(): Promise<Conversation> {
+    const channelConnectionId = randomUUIDv7();
+    const now = new Date();
+    await database.db.insert(channelConnections).values({
+      id: channelConnectionId,
+      channel: 'whatsapp',
+      connector: 'evolution',
+      connectorSettings: {},
+      connectorSecretsEncrypted: 'ad-v1-fake',
+      webhookTokenHash: 'fake-hash',
+      createdAt: now,
+      updatedAt: now,
+    });
+    const contact = await app.get(ContactRepository).addIfAbsent(
+      Contact.create({
+        channelConnectionId,
+        address: '100000000000001@lid',
+        channelDetails: { channel: 'whatsapp' },
+      }),
+    );
+    return app
+      .get(ConversationRepository)
+      .addIfAbsent(
+        Conversation.start({ channelConnectionId, contactId: contact.id }),
+      );
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [DatabaseModule],
+      providers: [MessageRepository, ContactRepository, ConversationRepository],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    repository = app.get(MessageRepository);
+    database = app.get(DatabaseClient);
+  });
+
+  beforeEach(clearTables);
+
+  afterAll(async () => {
+    await clearTables();
+    await app.close();
+  });
+
+  it('keeps a single message when the same external id is added at the same time', async () => {
+    const conversation = await aConversation();
+    const receive = () =>
+      Message.receive({
+        channelConnectionId: conversation.channelConnectionId,
+        conversationId: conversation.id,
+        externalId: 'TESTMSG00000001',
+        content: { type: 'text', text: 'Oi' },
+        sentAt: new Date(1795800000 * 1000),
+      });
+
+    await Promise.all([
+      repository.addIfAbsent(receive()),
+      repository.addIfAbsent(receive()),
+    ]);
+
+    expect(await database.db.select().from(messages)).toHaveLength(1);
+  });
+});

@@ -44,6 +44,9 @@ export class ReceiveChannelInbound {
         connectionId,
         contactAddress: inbound.contactAddress,
         contactDetails: inbound.contactDetails,
+        externalId: inbound.externalId,
+        content: inbound.content,
+        sentAt: inbound.sentAt,
       });
     }
   }

@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { Message } from './message.entity.js';
+
+const received = {
+  channelConnectionId: '00000000-0000-7000-8000-000000000001',
+  conversationId: '00000000-0000-7000-8000-000000000002',
+  externalId: 'TESTMSG00000001',
+  sentAt: new Date(1795800000 * 1000),
+};
+
+describe('Message', () => {
+  it('receives a contact message as inbound from the contact', () => {
+    const message = Message.receive({
+      ...received,
+      content: { type: 'text', text: 'Oi, vocês têm esse produto?' },
+    });
+
+    expect(message).toMatchObject({
+      ...received,
+      direction: 'inbound',
+      author: 'contact',
+      content: 'Oi, vocês têm esse produto?',
+    });
+  });
+
+  it('stores an audio message with a fixed content', () => {
+    const message = Message.receive({
+      ...received,
+      content: { type: 'audio' },
+    });
+
+    expect(message.content).toBe('[mensagem em áudio]');
+  });
+});
