@@ -51,7 +51,7 @@ Regras:
 - Toda mensagem recebida é gravada de forma **idempotente pelo id externo**, encontrando ou criando `Contact` e `Conversation`.
 - O `Contact` é **único por conexão e endereço**, e a `Conversation` é **única por conexão e contato**. Uma mensagem de um endereço novo cria os dois; as seguintes reutilizam. Dois webhooks simultâneos do mesmo endereço não duplicam nada.
 - Até o M5, só a mensagem do contato chega a este contexto. A mensagem do próprio número fica só no log do canal, porque sem o reconhecimento do eco não dá para saber se ela é eco do sistema ou fala do humano.
-- O dono da conversa nova é configurável (agente ou humano). O padrão é o agente.
+- O dono da conversa nova é configurável (agente ou humano). O padrão é o agente, se houver um agente configurado; senão, humano. Assim, o dono sempre é alguém que existe, e as conversas anteriores ao primeiro agente (M3) ficam com o humano até ele devolvê-las.
 - **Humano assume automaticamente:** chega pelo conector uma mensagem enviada pelo número do negócio que não foi enviada pelo sistema, e isso é um `HumanTakeover`. A mensagem é gravada com autor `human`.
 - Para distinguir, toda mensagem que o sistema envia é registrada com o id externo. O eco que volta pelo webhook é reconhecido e ignorado, inclusive quando chega antes de o envio terminar.
 - **Devolver ao agente:** por um endpoint de API (no futuro, um botão).
@@ -67,7 +67,7 @@ Regras:
 
 | Item | Padrão |
 |---|---|
-| Dono de uma conversa nova (agente ou humano) | agente |
+| Dono de uma conversa nova (agente ou humano) | agente, se houver um agente configurado; senão, humano |
 
 O tempo da `DebounceWindow` não é configurado aqui: no MVP é um padrão fixo de 8 s (ver [agente](agent.md)).
 

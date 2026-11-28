@@ -40,7 +40,7 @@ function recordWith({
 }
 
 describe('RecordInboundMessage', () => {
-  it('creates a contact and a conversation owned by an agent for a new address', async () => {
+  it('creates a contact and a conversation owned by a human for a new address', async () => {
     const { record, added } = recordWith({ contact: null, conversation: null });
 
     await record.execute(input);
@@ -55,7 +55,7 @@ describe('RecordInboundMessage', () => {
     expect(added.conversations[0]).toMatchObject({
       channelConnectionId: input.connectionId,
       contactId: added.contacts[0]?.id,
-      owner: { type: 'agent' },
+      owner: { type: 'human' },
     });
   });
 

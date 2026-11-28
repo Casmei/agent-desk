@@ -38,7 +38,8 @@ export class Conversation {
     return new Conversation({
       ...input,
       id: randomUUIDv7(),
-      owner: { type: 'agent' },
+      // No agent exists until M3, so a human is the only owner that can be in charge.
+      owner: { type: 'human' },
       createdAt: now,
       updatedAt: now,
     });

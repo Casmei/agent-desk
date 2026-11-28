@@ -1,7 +1,6 @@
 import { Module, ValidationPipe } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
 import { ChannelsModule } from './modules/channels/channels.module.js';
-import { ConversationsModule } from './modules/conversations/conversations.module.js';
 import { AdminTokenModule } from './shared/admin-token/admin-token.module.js';
 import { DatabaseModule } from './shared/database/database.module.js';
 import { HealthModule } from './shared/health/health.module.js';
@@ -16,7 +15,6 @@ import { SecretEncryptionModule } from './shared/secret-encryption/secret-encryp
     SecretEncryptionModule,
     HealthModule,
     ChannelsModule,
-    ConversationsModule,
   ],
   providers: [
     {

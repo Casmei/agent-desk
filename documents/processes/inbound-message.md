@@ -12,7 +12,7 @@ O provedor do canal (hoje a Evolution) chama o webhook do sistema com um evento 
 
 - O payload bruto do provedor.
 - A conexão (`ChannelConnection`) à qual o webhook pertence.
-- A configuração do dono da conversa inicial das conversas novas (agente ou humano; padrão: agente).
+- A configuração do dono da conversa inicial das conversas novas (agente ou humano; padrão: agente, se houver um agente configurado; senão, humano).
 - O tempo da janela de debounce: padrão fixo de 8 s no MVP.
 
 ## Saídas
@@ -31,7 +31,7 @@ flowchart TD
     B -- não --> D["3. Grava a mensagem (idempotente pelo id externo)"]
     D --> E["Encontra ou cria Contact e Conversation"]
     E --> F{"Conversa nova?"}
-    F -- sim --> G["4. Define o dono da conversa inicial (configurável; padrão: agente)"]
+    F -- sim --> G["4. Define o dono da conversa inicial (configurável; padrão: agente, se houver)"]
     F -- não --> H{"5. Dono da conversa é o agente?"}
     G --> H
     H -- sim --> I["Abre ou reinicia a DebounceWindow"]
@@ -42,7 +42,7 @@ flowchart TD
 1. O conector recebe o webhook do provedor e **normaliza** para um formato único do canal: mensagem do contato, mensagem enviada pelo próprio número do negócio, ligação, grupo, status.
 2. Grupos, ligações e status são **descartados**, com log. Nada é gravado.
 3. A mensagem é **gravada de forma idempotente** pelo id externo. O sistema encontra ou cria o `Contact` e a `Conversation`. Processar duas vezes o mesmo webhook resulta em uma única `Message`.
-4. Se a conversa é nova, o **dono da conversa inicial** é o configurado: agente ou humano. O padrão é o agente.
+4. Se a conversa é nova, o **dono da conversa inicial** é o configurado: agente ou humano. O padrão é o agente, se houver um agente configurado; senão, humano.
 5. Se o dono da conversa é o agente, a **`DebounceWindow`** da conversa é aberta ou, se já estiver aberta, **reiniciada**. No MVP, o tempo é um padrão fixo de 8 s. Quando a janela fecha, começa a `AgentRun`.
 
 Mensagens enviadas pelo próprio número do negócio seguem o fluxo de [`human-takeover-and-release.md`](human-takeover-and-release.md), que decide entre eco do sistema e fala do humano.
