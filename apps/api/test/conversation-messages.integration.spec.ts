@@ -89,8 +89,17 @@ describe('POST /conversations/:conversationId/messages', () => {
       status: 'pending',
       content: 'Temos sim!',
     });
-    const [job] = await queue.getJobs(['waiting']);
-    expect(job?.data).toEqual({ messageId: response.body.id });
+    // The consumer may already be working on the job, so look at every state.
+    const jobs = await queue.getJobs([
+      'waiting',
+      'active',
+      'delayed',
+      'failed',
+      'completed',
+    ]);
+    expect(jobs.map((job) => job.data)).toContainEqual({
+      messageId: response.body.id,
+    });
   });
 
   it('answers 404 for an unknown conversation', async () => {

@@ -20,7 +20,7 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 - [x] **M1.2** Receber e normalizar o webhook: texto, áudio, `fromMe`, grupo, ligação e status. (REQ-CH-03)
 - [x] **M1.3** Descartar grupo, ligação e status com log. (REQ-CH-04)
 - [x] **M1.4** Gravar a mensagem de forma idempotente, criando `Contact` e `Conversation`. Sem agente, a conversa nasce com humano como dono; a configuração do dono inicial vai para o M3.2. (REQ-CV-01, REQ-CV-02 em parte)
-- [ ] **M1.5** Enviar texto e registrar o id externo. (REQ-CH-05)
+- [x] **M1.5** Enviar texto e registrar o id externo. (REQ-CH-05)
 - [x] **M1.6** Consultar o status da conexão. (REQ-CH-06)
 
 ## M2 Travas de envio
