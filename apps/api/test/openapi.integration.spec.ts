@@ -34,6 +34,7 @@ describe('GET /docs-json', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
       '/channel-connections',
       '/channel-connections/evolution',
+      '/channel-connections/{id}/status',
       '/health',
       '/webhooks/evolution/{connectionId}',
     ]);
@@ -46,6 +47,9 @@ describe('GET /docs-json', () => {
     ]);
     expect(
       document.paths['/channel-connections/evolution']?.post?.security,
+    ).toEqual([{ 'admin-token': [] }]);
+    expect(
+      document.paths['/channel-connections/{id}/status']?.get?.security,
     ).toEqual([{ 'admin-token': [] }]);
     expect(
       document.paths['/webhooks/evolution/{connectionId}']?.post?.security,

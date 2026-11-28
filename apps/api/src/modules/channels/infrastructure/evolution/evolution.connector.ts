@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ChannelConnector } from '../../application/channel-connector.port.js';
+import type { ChannelConnection } from '../../domain/channel-connection.entity.js';
+import type { ChannelConnectionStatus } from '../../domain/channel-connection-status.js';
+import { ChannelProviderUnavailableError } from '../../domain/channel-provider-unavailable.error.js';
 import type {
   ChannelInbound,
   MessageContent,
@@ -30,11 +33,45 @@ interface EvolutionMessage {
 
 const CALL_EVENTS = ['call', 'CALL'];
 const NEW_MESSAGE_EVENTS = ['messages.upsert', 'MESSAGES_UPSERT'];
+const REQUEST_TIMEOUT_MS = 5000;
+const STATUS_BY_STATE: Record<string, ChannelConnectionStatus> = {
+  open: 'connected',
+  connecting: 'connecting',
+};
 const LID_SUFFIX = '@lid';
 const PHONE_SUFFIX = '@s.whatsapp.net';
 
 @Injectable()
 export class EvolutionConnector implements ChannelConnector {
+  async statusOf(
+    connection: ChannelConnection,
+  ): Promise<ChannelConnectionStatus> {
+    const { instanceName } = settingsOf(connection);
+    const body = (await this.request(
+      connection,
+      `/instance/connectionState/${instanceName}`,
+    )) as { instance?: { state?: string } };
+    return STATUS_BY_STATE[body.instance?.state ?? ''] ?? 'disconnected';
+  }
+
+  private async request(
+    connection: ChannelConnection,
+    path: string,
+  ): Promise<unknown> {
+    const { baseUrl } = settingsOf(connection);
+    try {
+      const response = await fetch(`${baseUrl}${path}`, {
+        headers: { apikey: connection.connectorSecrets.apiKey ?? '' },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok)
+        throw new Error(`Evolution answered ${response.status}`);
+      return await response.json();
+    } catch (error) {
+      throw new ChannelProviderUnavailableError(connection.id, error);
+    }
+  }
+
   normalizeInbound(payload: unknown): ChannelInbound {
     const webhook = payload as EvolutionWebhook;
 
@@ -117,4 +154,14 @@ function contentOf({ message }: EvolutionMessage): MessageContent | undefined {
 
 function unsupported(reason: UnsupportedReason): ChannelInbound {
   return { kind: 'unsupported', reason };
+}
+
+function settingsOf(connection: ChannelConnection): {
+  baseUrl: string;
+  instanceName: string;
+} {
+  return connection.connectorSettings as {
+    baseUrl: string;
+    instanceName: string;
+  };
 }

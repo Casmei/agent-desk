@@ -1,21 +1,37 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
 import {
+  BadGatewayException,
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBadGatewayResponse,
   ApiBadRequestResponse,
   ApiCreatedResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiSecurity,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { GetChannelConnectionStatus } from '../application/get-channel-connection-status.use-case.js';
 import { ListChannelConnections } from '../application/list-channel-connections.use-case.js';
 import {
   RegisterChannelConnection,
   type ChannelConnectionOutput,
   type RegisteredChannelConnection,
 } from '../application/register-channel-connection.use-case.js';
+import { ChannelConnectionNotFoundError } from '../domain/channel-connection-not-found.error.js';
+import type { ChannelConnectionStatus } from '../domain/channel-connection-status.js';
+import { ChannelProviderUnavailableError } from '../domain/channel-provider-unavailable.error.js';
 import {
   ChannelConnectionResponseDto,
+  ChannelConnectionStatusResponseDto,
   RegisteredChannelConnectionResponseDto,
 } from './channel-connection-response.dto.js';
 import { RegisterEvolutionConnectionDto } from './register-evolution-connection.dto.js';
@@ -30,6 +46,7 @@ export class ChannelConnectionsController {
   constructor(
     private readonly registerChannelConnection: RegisterChannelConnection,
     private readonly listChannelConnections: ListChannelConnections,
+    private readonly getChannelConnectionStatus: GetChannelConnectionStatus,
   ) {}
 
   @Get()
@@ -37,6 +54,31 @@ export class ChannelConnectionsController {
   @ApiOkResponse({ type: [ChannelConnectionResponseDto] })
   list(): Promise<ChannelConnectionOutput[]> {
     return this.listChannelConnections.execute();
+  }
+
+  @Get(':id/status')
+  @ApiOperation({ summary: 'Consulta o status da conexão no provedor' })
+  @ApiOkResponse({ type: ChannelConnectionStatusResponseDto })
+  @ApiNotFoundResponse({ description: 'Conexão não encontrada.' })
+  @ApiBadGatewayResponse({
+    description: 'O provedor não respondeu ou respondeu com erro.',
+  })
+  async status(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<{ status: ChannelConnectionStatus }> {
+    try {
+      return await this.getChannelConnectionStatus.execute({
+        connectionId: id,
+      });
+    } catch (error) {
+      if (error instanceof ChannelConnectionNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      if (error instanceof ChannelProviderUnavailableError) {
+        throw new BadGatewayException(error.message, { cause: error });
+      }
+      throw error;
+    }
   }
 
   @Post('evolution')
