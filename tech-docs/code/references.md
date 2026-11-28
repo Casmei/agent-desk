@@ -18,6 +18,7 @@ O ponto de partida é o que o `nest new` (template ESM) e o `nest g` geram. Na d
 | Logger | [Logger](https://docs.nestjs.com/techniques/logger) |
 | Validação de entrada | [Validation](https://docs.nestjs.com/techniques/validation) |
 | Documentação da API (Swagger) | [OpenAPI](https://docs.nestjs.com/openapi/introduction) |
+| Filas (BullMQ) | [Queues](https://docs.nestjs.com/techniques/queues) |
 | Testes | [Testing](https://docs.nestjs.com/fundamentals/testing) |
 | CLI, build e watch | [CLI overview](https://docs.nestjs.com/cli/overview) e [SWC](https://docs.nestjs.com/recipes/swc) |
 
@@ -28,6 +29,7 @@ O ponto de partida é o que o `nest new` (template ESM) e o `nest g` geram. Na d
 | Drizzle ORM e drizzle-kit | [Documentação do Drizzle](https://orm.drizzle.team/docs/overview) |
 | node-postgres | [Documentação do node-postgres](https://node-postgres.com) |
 | ioredis | [Documentação do ioredis](https://redis.github.io/ioredis/) |
+| BullMQ | [Documentação do BullMQ](https://docs.bullmq.io) |
 | envalid | [README do envalid](https://github.com/af/envalid) |
 | class-validator | [README do class-validator](https://github.com/typestack/class-validator) |
 | Vitest | [Guia do Vitest](https://vitest.dev/guide/) |

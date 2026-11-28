@@ -4,6 +4,7 @@ import { ChannelsModule } from './modules/channels/channels.module.js';
 import { AdminTokenModule } from './shared/admin-token/admin-token.module.js';
 import { DatabaseModule } from './shared/database/database.module.js';
 import { HealthModule } from './shared/health/health.module.js';
+import { QueueModule } from './shared/queue/queue.module.js';
 import { RedisModule } from './shared/redis/redis.module.js';
 import { SecretEncryptionModule } from './shared/secret-encryption/secret-encryption.module.js';
 
@@ -12,6 +13,7 @@ import { SecretEncryptionModule } from './shared/secret-encryption/secret-encryp
     AdminTokenModule,
     DatabaseModule,
     RedisModule,
+    QueueModule,
     SecretEncryptionModule,
     HealthModule,
     ChannelsModule,
