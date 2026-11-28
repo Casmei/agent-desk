@@ -94,9 +94,9 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ### REQ-CV-02 Dono inicial configurável
 
-**Enunciado.** O dono de uma conversa nova (`ConversationOwner`) é configurável: agente ou humano. O padrão é o agente.
+**Enunciado.** O dono de uma conversa nova (`ConversationOwner`) é configurável: agente ou humano. O padrão é o agente, se houver um agente configurado; senão, humano. Antes do M3, não existe agente, então toda conversa nova nasce com humano.
 
-**Critério de aceite.** Sem configuração, uma conversa nova nasce com o agente como dono. Com a configuração em humano, nasce com humano. A troca da configuração não altera conversas existentes.
+**Critério de aceite.** Sem agente configurado, uma conversa nova nasce com humano como dono. Com um agente configurado e sem configuração do dono inicial, nasce com o agente. Com a configuração em humano, nasce com humano. A troca da configuração não altera conversas existentes.
 
 ### REQ-CV-03 Humano assume ao falar
 

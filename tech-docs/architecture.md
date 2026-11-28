@@ -81,6 +81,8 @@ flowchart TD
 
 Um módulo só usa outro **pela camada `application` dele**, nunca por `domain` nem por `infrastructure`. Se `conversations` precisa de algo de `channels`, ele depende de um caso de uso ou de uma porta exposta pela `application` de `channels`.
 
+A única exceção é a FK entre tabelas de módulos diferentes, descrita em [`code/layers.md`](code/layers.md).
+
 ### Regras de fundação
 
 - **Portas são classes abstratas**, usadas diretamente como token de injeção do Nest. Não há tokens em string.
