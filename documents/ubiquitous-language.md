@@ -14,7 +14,8 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Conector | `ChannelConnector` | Implementação de um provedor de canal (Evolution; no futuro, OpenWA, GOWA, Z-API, Meta, Baileys). Interface + adaptadores. |
 | Conexão | `ChannelConnection` | O número (ou a conta) do negócio conectado por um conector. Guarda o canal, o conector e os dados de acesso do conector. |
 | Entrada do canal | `ChannelInbound` | O que chega do provedor do canal (webhook) traduzido para o formato único do canal: mensagem do contato, mensagem do próprio número, grupo, ligação, status ou algo não suportado. |
-| Contato | `Contact` | A pessoa do outro lado, identificada pelo endereço no canal (telefone/JID). |
+| Contato | `Contact` | A pessoa do outro lado, identificada pelo endereço no canal: um identificador opaco, escolhido pelo conector (no WhatsApp, o LID ou o JID do telefone). |
+| Dados do canal do contato | `ContactDetails` | Dados de exibição do contato, num formato próprio de cada canal (no WhatsApp, o nome do perfil e o telefone). |
 | Conversa | `Conversation` | A thread entre uma conexão e um contato. Tem um dono atual. |
 | Mensagem | `Message` | Uma mensagem da conversa. Tem direção e autor. |
 | Autor | `MessageAuthor` | `contact`, `agent` ou `human`. |

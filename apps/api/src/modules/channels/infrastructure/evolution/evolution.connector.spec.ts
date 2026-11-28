@@ -9,6 +9,8 @@ import {
   groupMessage,
   newsletterMessage,
   ownMessage,
+  phoneAddressedContactText,
+  phoneOnlyContactText,
   statusMessage,
 } from './evolution-webhook.fixtures.js';
 
@@ -20,10 +22,43 @@ describe('EvolutionConnector', () => {
       kind: 'contact_message',
       externalId: 'TESTMSG00000001',
       contactAddress: '100000000000001@lid',
-      contactName: 'Contato Teste',
+      contactAlternativeAddress: '5511900000001@s.whatsapp.net',
+      contactDetails: {
+        channel: 'whatsapp',
+        profileName: 'Contato Teste',
+        phone: '+5511900000001',
+      },
       content: { type: 'text', text: 'Oi, vocês têm esse produto?' },
       sentAt: new Date(1795800000 * 1000),
     });
+  });
+
+  it('uses the phone address as the main address when there is no LID', () => {
+    expect(connector.normalizeInbound(phoneOnlyContactText)).toMatchObject({
+      contactAddress: '5511900000001@s.whatsapp.net',
+      contactAlternativeAddress: undefined,
+      contactDetails: { phone: '+5511900000001' },
+    });
+  });
+
+  it('uses the LID as the main address when it arrives as the alternative', () => {
+    expect(connector.normalizeInbound(phoneAddressedContactText)).toMatchObject(
+      {
+        contactAddress: '100000000000001@lid',
+        contactAlternativeAddress: '5511900000001@s.whatsapp.net',
+        contactDetails: { phone: '+5511900000001' },
+      },
+    );
+  });
+
+  it('leaves the phone out when only the LID is known', () => {
+    expect(connector.normalizeInbound(contactAudio)).toMatchObject({
+      contactAddress: '100000000000001@lid',
+      contactDetails: { channel: 'whatsapp', profileName: 'Contato Teste' },
+    });
+    expect(connector.normalizeInbound(contactAudio)).not.toHaveProperty(
+      'contactDetails.phone',
+    );
   });
 
   it('normalizes an audio message from the contact', () => {
@@ -39,6 +74,8 @@ describe('EvolutionConnector', () => {
       kind: 'own_message',
       externalId: 'TESTMSG00000003',
       contactAddress: '100000000000001@lid',
+      contactAlternativeAddress: '5511900000001@s.whatsapp.net',
+      contactDetails: { channel: 'whatsapp', phone: '+5511900000001' },
       content: { type: 'text', text: 'Já te respondo!' },
       sentAt: new Date(1795800000 * 1000),
     });

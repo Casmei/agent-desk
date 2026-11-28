@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ChannelConnector } from '../../application/channel-connector.port.js';
 import type {
   ChannelInbound,
+  ContactDetails,
   MessageContent,
   UnsupportedReason,
 } from '../../domain/channel-inbound.js';
@@ -12,7 +13,12 @@ interface EvolutionWebhook {
 }
 
 interface EvolutionMessage {
-  key: { remoteJid: string; fromMe: boolean; id: string };
+  key: {
+    remoteJid: string;
+    remoteJidAlt?: string;
+    fromMe: boolean;
+    id: string;
+  };
   pushName?: string;
   message?: {
     conversation?: string;
@@ -24,6 +30,8 @@ interface EvolutionMessage {
 
 const CALL_EVENTS = ['call', 'CALL'];
 const NEW_MESSAGE_EVENTS = ['messages.upsert', 'MESSAGES_UPSERT'];
+const LID_SUFFIX = '@lid';
+const PHONE_SUFFIX = '@s.whatsapp.net';
 
 @Injectable()
 export class EvolutionConnector implements ChannelConnector {
@@ -48,12 +56,23 @@ export class EvolutionConnector implements ChannelConnector {
     if (!content) return unsupported('unsupported_content');
 
     const sentAt = new Date(message.messageTimestamp * 1000);
+    const addresses = [message.key.remoteJid, message.key.remoteJidAlt];
+    const lid = addresses.find((address) => address?.endsWith(LID_SUFFIX));
+    const phoneAddress = addresses.find((address) =>
+      address?.endsWith(PHONE_SUFFIX),
+    );
+    const contact = {
+      contactAddress: lid ?? chat,
+      contactAlternativeAddress: lid ? phoneAddress : undefined,
+    };
 
     if (message.key.fromMe) {
       return {
         kind: 'own_message',
         externalId: message.key.id,
-        contactAddress: chat,
+        ...contact,
+        // On a message sent by the business number, pushName is the business name.
+        contactDetails: contactDetailsOf({ phoneAddress }),
         content,
         sentAt,
       };
@@ -62,12 +81,31 @@ export class EvolutionConnector implements ChannelConnector {
     return {
       kind: 'contact_message',
       externalId: message.key.id,
-      contactAddress: chat,
-      contactName: message.pushName,
+      ...contact,
+      contactDetails: contactDetailsOf({
+        phoneAddress,
+        profileName: message.pushName,
+      }),
       content,
       sentAt,
     };
   }
+}
+
+function contactDetailsOf({
+  phoneAddress,
+  profileName,
+}: {
+  phoneAddress: string | undefined;
+  profileName?: string | undefined;
+}): ContactDetails {
+  return {
+    channel: 'whatsapp',
+    ...(profileName && { profileName }),
+    ...(phoneAddress && {
+      phone: `+${phoneAddress.slice(0, -PHONE_SUFFIX.length)}`,
+    }),
+  };
 }
 
 function contentOf({ message }: EvolutionMessage): MessageContent | undefined {
