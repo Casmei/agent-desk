@@ -31,6 +31,13 @@ export class ReceiveChannelInbound {
       connectionId,
       kind: inbound.kind,
     });
+    this.logger.debug('channel inbound normalized', {
+      connectionId,
+      kind: inbound.kind,
+      hasAlternativeAddress:
+        'contactAlternativeAddress' in inbound &&
+        inbound.contactAlternativeAddress !== undefined,
+    });
 
     if (inbound.kind === 'contact_message') {
       await this.recordInboundMessage.execute({
