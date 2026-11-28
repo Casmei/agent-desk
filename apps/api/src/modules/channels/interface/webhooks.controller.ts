@@ -38,10 +38,10 @@ export class WebhooksController {
   @ApiUnauthorizedResponse({
     description: 'Sem o x-webhook-token ou com valor errado para a conexão.',
   })
-  receiveEvolution(
+  async receiveEvolution(
     @Param('connectionId', ParseUUIDPipe) connectionId: string,
     @Body() payload: EvolutionWebhookDto,
-  ): void {
-    this.receiveChannelInbound.execute({ connectionId, payload });
+  ): Promise<void> {
+    await this.receiveChannelInbound.execute({ connectionId, payload });
   }
 }

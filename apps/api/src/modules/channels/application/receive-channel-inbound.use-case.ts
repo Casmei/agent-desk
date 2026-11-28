@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { RecordInboundMessage } from '../../conversations/application/record-inbound-message.use-case.js';
 import { discardReasonOf } from '../domain/inbound-discard-reason.js';
 import { ChannelConnector } from './channel-connector.port.js';
 
@@ -6,15 +7,18 @@ import { ChannelConnector } from './channel-connector.port.js';
 export class ReceiveChannelInbound {
   private readonly logger = new Logger(ReceiveChannelInbound.name);
 
-  constructor(private readonly connector: ChannelConnector) {}
+  constructor(
+    private readonly connector: ChannelConnector,
+    private readonly recordInboundMessage: RecordInboundMessage,
+  ) {}
 
-  execute({
+  async execute({
     connectionId,
     payload,
   }: {
     connectionId: string;
     payload: unknown;
-  }): void {
+  }): Promise<void> {
     const inbound = this.connector.normalizeInbound(payload);
 
     const reason = discardReasonOf(inbound);
@@ -27,5 +31,13 @@ export class ReceiveChannelInbound {
       connectionId,
       kind: inbound.kind,
     });
+
+    if (inbound.kind === 'contact_message') {
+      await this.recordInboundMessage.execute({
+        connectionId,
+        contactAddress: inbound.contactAddress,
+        contactDetails: inbound.contactDetails,
+      });
+    }
   }
 }

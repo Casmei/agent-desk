@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConversationsModule } from '../conversations/conversations.module.js';
 import { ChannelConnectionPort } from './application/channel-connection.port.js';
 import { ChannelConnector } from './application/channel-connector.port.js';
 import { ListChannelConnections } from './application/list-channel-connections.use-case.js';
@@ -12,6 +13,7 @@ import { WebhookTokenGuard } from './interface/webhook-token.guard.js';
 import { WebhooksController } from './interface/webhooks.controller.js';
 
 @Module({
+  imports: [ConversationsModule],
   controllers: [ChannelConnectionsController, WebhooksController],
   providers: [
     RegisterChannelConnection,

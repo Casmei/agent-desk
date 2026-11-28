@@ -15,6 +15,15 @@ export class EvolutionMessageKeyDto {
   @IsString()
   remoteJid!: string;
 
+  @ApiPropertyOptional({
+    description:
+      'O outro endereço do contato: o JID do telefone quando o remoteJid é o LID, ou o contrário.',
+    example: '5511999999999@s.whatsapp.net',
+  })
+  @IsOptional()
+  @IsString()
+  remoteJidAlt?: string;
+
   @ApiProperty()
   @IsBoolean()
   fromMe!: boolean;
