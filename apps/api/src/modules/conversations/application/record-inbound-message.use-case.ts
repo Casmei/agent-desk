@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Contact } from '../domain/contact.entity.js';
 import { Conversation } from '../domain/conversation.entity.js';
 import { ContactPort } from './contact.port.js';
@@ -12,6 +12,8 @@ export interface RecordInboundMessageInput {
 
 @Injectable()
 export class RecordInboundMessage {
+  private readonly logger = new Logger(RecordInboundMessage.name);
+
   constructor(
     private readonly contacts: ContactPort,
     private readonly conversations: ConversationPort,
@@ -27,26 +29,52 @@ export class RecordInboundMessage {
       input.connectionId,
       input.contactAddress,
     );
-    if (known) return known;
+    if (known) {
+      this.logger.debug('contact found', {
+        connectionId: input.connectionId,
+        contactId: known.id,
+      });
+      return known;
+    }
 
-    return this.contacts.addIfAbsent(
-      Contact.create({
-        channelConnectionId: input.connectionId,
-        address: input.contactAddress,
-        channelDetails: input.contactDetails,
-      }),
+    const created = Contact.create({
+      channelConnectionId: input.connectionId,
+      address: input.contactAddress,
+      channelDetails: input.contactDetails,
+    });
+    const stored = await this.contacts.addIfAbsent(created);
+    // Another webhook may have stored the same contact first.
+    this.logger.debug(
+      stored.id === created.id ? 'contact created' : 'contact found',
+      { connectionId: input.connectionId, contactId: stored.id },
     );
+    return stored;
   }
 
   private async conversationOf(contact: Contact): Promise<Conversation> {
     const known = await this.conversations.findByContact(contact.id);
-    if (known) return known;
+    if (known) {
+      this.logDebugOf('conversation found', known);
+      return known;
+    }
 
-    return this.conversations.addIfAbsent(
-      Conversation.start({
-        channelConnectionId: contact.channelConnectionId,
-        contactId: contact.id,
-      }),
+    const started = Conversation.start({
+      channelConnectionId: contact.channelConnectionId,
+      contactId: contact.id,
+    });
+    const stored = await this.conversations.addIfAbsent(started);
+    this.logDebugOf(
+      stored.id === started.id ? 'conversation created' : 'conversation found',
+      stored,
     );
+    return stored;
+  }
+
+  private logDebugOf(message: string, conversation: Conversation): void {
+    this.logger.debug(message, {
+      connectionId: conversation.channelConnectionId,
+      contactId: conversation.contactId,
+      conversationId: conversation.id,
+    });
   }
 }
