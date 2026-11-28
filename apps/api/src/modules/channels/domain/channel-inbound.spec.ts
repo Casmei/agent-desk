@@ -4,6 +4,8 @@ import { type ChannelInbound, discardReasonOf } from './channel-inbound.js';
 const message = {
   externalId: 'TESTMSG00000001',
   contactAddress: '100000000000001@lid',
+  contactAlternativeAddress: undefined,
+  contactDetails: { channel: 'whatsapp' as const },
   content: { type: 'text' as const, text: 'Oi' },
   sentAt: new Date(),
 };
@@ -12,7 +14,6 @@ describe('discardReasonOf', () => {
   it('keeps a message from the contact', () => {
     const inbound: ChannelInbound = {
       kind: 'contact_message',
-      contactName: undefined,
       ...message,
     };
 

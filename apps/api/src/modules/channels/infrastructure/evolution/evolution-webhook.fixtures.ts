@@ -1,6 +1,8 @@
 // Evolution v2 webhook payloads with fake values. The message shapes (key fields,
 // @lid addressing with remoteJidAlt, @newsletter) mirror records of a real instance;
 // status and call follow the Evolution and Baileys docs, since none was stored.
+// The phone-addressed message with the LID in remoteJidAlt also follows the
+// Baileys docs.
 
 export const contactText = {
   event: 'messages.upsert',
@@ -28,6 +30,33 @@ export const contactText = {
   sender: '5511900000000@s.whatsapp.net',
   server_url: 'https://evolution.example',
   apikey: 'fake-instance-api-key',
+};
+
+export const phoneOnlyContactText = {
+  ...contactText,
+  data: {
+    ...contactText.data,
+    key: {
+      remoteJid: '5511900000001@s.whatsapp.net',
+      fromMe: false,
+      id: 'TESTMSG00000008',
+    },
+  },
+};
+
+export const phoneAddressedContactText = {
+  ...contactText,
+  data: {
+    ...contactText.data,
+    key: {
+      remoteJid: '5511900000001@s.whatsapp.net',
+      fromMe: false,
+      id: 'TESTMSG00000009',
+      remoteJidAlt: '100000000000001@lid',
+      addressingMode: 'pn',
+      participant: '',
+    },
+  },
 };
 
 export const contactAudio = {

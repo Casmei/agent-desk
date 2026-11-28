@@ -1,5 +1,11 @@
 export type MessageContent = { type: 'text'; text: string } | { type: 'audio' };
 
+export type ContactDetails = {
+  channel: 'whatsapp';
+  profileName?: string;
+  phone?: string;
+};
+
 export type UnsupportedReason =
   'newsletter' | 'unsupported_content' | 'unsupported_event';
 
@@ -8,7 +14,8 @@ export type ChannelInbound =
       kind: 'contact_message';
       externalId: string;
       contactAddress: string;
-      contactName: string | undefined;
+      contactAlternativeAddress: string | undefined;
+      contactDetails: ContactDetails;
       content: MessageContent;
       sentAt: Date;
     }
@@ -16,6 +23,8 @@ export type ChannelInbound =
       kind: 'own_message';
       externalId: string;
       contactAddress: string;
+      contactAlternativeAddress: string | undefined;
+      contactDetails: ContactDetails;
       content: MessageContent;
       sentAt: Date;
     }
