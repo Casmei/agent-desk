@@ -77,6 +77,13 @@ Cada item tem um título e os campos que se aplicam a ele:
 
 ## Conversas e contatos
 
+### Uma conversa por pessoa, em qualquer canal
+
+- **O que é:** a mesma pessoa tem uma única conversa, venha ela pelo WhatsApp (por qualquer conector: Evolution, GOWA, Meta), pelo Instagram, pelo Telegram ou pelo Discord. Entra um conceito acima do `Contact`: a pessoa, que reúne os contatos dela em cada canal, e a conversa passa a ser da pessoa.
+- **Por que ficou fora:** no MVP, o `Contact` é o endereço num canal, único por conexão, e a `Conversation` é única por conexão e contato. Só há um canal, então cada pessoa já tem uma conversa só.
+- **Depende de:** um jeito de descobrir que dois contatos são a mesma pessoa (por um dado em comum, como telefone ou e-mail, manualmente, ou pelo agente perguntando) e uma regra de por qual canal responder (por exemplo, o último que a pessoa usou).
+- **O que já prepara:** o endereço do contato é opaco para o domínio, e os dados de exibição ficam por canal (`ContactDetails`). As unicidades por conexão (`contacts` e `conversations`) serão as que mudam.
+
 ### Lista de bloqueio de contatos e modo teste
 
 - **O que é:** proteger contatos específicos e testar sem falar com clientes reais.
