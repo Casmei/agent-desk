@@ -11,6 +11,7 @@ describe('ReceiveChannelInbound', () => {
         received = payload;
         return { kind: 'group' };
       },
+      statusOf: async () => 'connected',
     };
     const payload = { event: 'messages.upsert' };
 

@@ -5,6 +5,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
 import { AppModule } from '../src/app.module.js';
+import {
+  type FakeEvolutionServer,
+  startFakeEvolution,
+} from '../src/modules/channels/infrastructure/evolution/fake-evolution-server.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
 import { env } from '../src/shared/config/env.js';
 
@@ -124,6 +128,59 @@ describe('channel connections', () => {
       expect(response.text).not.toContain('ad-v1-');
       expect(response.text).not.toContain('ad-wh-');
       expect(response.text).not.toContain('webhookTokenHash');
+    });
+  });
+
+  describe('GET /channel-connections/:id/status', () => {
+    let evolution: FakeEvolutionServer;
+
+    beforeAll(async () => {
+      evolution = await startFakeEvolution();
+    });
+
+    afterAll(async () => {
+      await evolution.close();
+    });
+
+    async function registerTo(baseUrl: string): Promise<string> {
+      const response = await request(server)
+        .post('/channel-connections/evolution')
+        .set('x-admin-token', env.ADMIN_TOKEN)
+        .send({ ...evolutionConnection, baseUrl })
+        .expect(201);
+      return response.body.id;
+    }
+
+    it('returns the status reported by the provider', async () => {
+      evolution.respond('/instance/connectionState/store', 200, {
+        instance: { instanceName: 'store', state: 'open' },
+      });
+      const id = await registerTo(evolution.baseUrl);
+
+      const response = await request(server)
+        .get(`/channel-connections/${id}/status`)
+        .set('x-admin-token', env.ADMIN_TOKEN)
+        .expect(200);
+
+      expect(response.body).toEqual({ status: 'connected' });
+    });
+
+    it('answers 404 for an unknown connection', async () => {
+      await request(server)
+        .get('/channel-connections/0197c4e0-0000-7000-8000-000000000000/status')
+        .set('x-admin-token', env.ADMIN_TOKEN)
+        .expect(404);
+    });
+
+    it('answers 502 when the provider is unreachable', async () => {
+      const id = await registerTo('http://127.0.0.1:1');
+
+      const response = await request(server)
+        .get(`/channel-connections/${id}/status`)
+        .set('x-admin-token', env.ADMIN_TOKEN)
+        .expect(502);
+
+      expect(response.body.message).toBe('Channel provider unavailable');
     });
   });
 });

@@ -13,6 +13,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Canal | `Channel` | Tipo de meio de comunicação (WhatsApp; no futuro, Instagram). |
 | Conector | `ChannelConnector` | Implementação de um provedor de canal (Evolution; no futuro, OpenWA, GOWA, Z-API, Meta, Baileys). Interface + adaptadores. |
 | Conexão | `ChannelConnection` | O número (ou a conta) do negócio conectado por um conector. Guarda o canal, o conector e os dados de acesso do conector. |
+| Status da conexão | `ChannelConnectionStatus` | O estado da conexão informado pelo provedor: `connected`, `connecting` ou `disconnected`. |
 | Entrada do canal | `ChannelInbound` | O que chega do provedor do canal (webhook) traduzido para o formato único do canal: mensagem do contato, mensagem do próprio número, grupo, ligação, status ou algo não suportado. |
 | Contato | `Contact` | A pessoa do outro lado, identificada pelo endereço no canal: um identificador opaco, escolhido pelo conector (no WhatsApp, o LID ou o JID do telefone). |
 | Dados do canal do contato | `ContactDetails` | Dados de exibição do contato, num formato próprio de cada canal (no WhatsApp, o nome do perfil e o telefone). |
@@ -42,6 +43,12 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Provedor de modelo | `LlmProvider` | Interface para chamar o modelo. OpenRouter é a primeira implementação. |
 
 ## Valores enumerados
+
+### Status da conexão (`ChannelConnectionStatus`)
+
+- `connected`: o número está conectado e recebe e envia mensagens.
+- `connecting`: o provedor está conectando (por exemplo, esperando o pareamento).
+- `disconnected`: o número está desconectado.
 
 ### Tipos de entrada do canal (`ChannelInbound.kind`)
 

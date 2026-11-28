@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Channel } from '../domain/channel-connection.entity.js';
+import type { ChannelConnectionStatus } from '../domain/channel-connection-status.js';
 import type {
   ChannelConnectionOutput,
   RegisteredChannelConnection,
@@ -38,4 +39,9 @@ export class RegisteredChannelConnectionResponseDto
     example: 'ad-wh-…',
   })
   webhookToken!: string;
+}
+
+export class ChannelConnectionStatusResponseDto {
+  @ApiProperty({ enum: ['connected', 'connecting', 'disconnected'] })
+  status!: ChannelConnectionStatus;
 }
