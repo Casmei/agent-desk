@@ -96,6 +96,8 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 **Enunciado.** O dono de uma conversa nova (`ConversationOwner`) é configurável: agente ou humano. O padrão é o agente, se houver um agente configurado; senão, humano. Antes do M3, não existe agente, então toda conversa nova nasce com humano.
 
+**Entrega.** Em duas partes: o M1.4 entrega o caso sem agente (a conversa nasce com humano), e o M3.2 entrega o padrão com agente e a configuração.
+
 **Critério de aceite.** Sem agente configurado, uma conversa nova nasce com humano como dono. Com um agente configurado e sem configuração do dono inicial, nasce com o agente. Com a configuração em humano, nasce com humano. A troca da configuração não altera conversas existentes.
 
 ### REQ-CV-03 Humano assume ao falar

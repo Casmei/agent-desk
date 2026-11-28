@@ -19,7 +19,7 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 - [x] **M1.1** Registrar a conexão Evolution. (REQ-CH-01, REQ-CH-02, REQ-NF-06)
 - [x] **M1.2** Receber e normalizar o webhook: texto, áudio, `fromMe`, grupo, ligação e status. (REQ-CH-03)
 - [x] **M1.3** Descartar grupo, ligação e status com log. (REQ-CH-04)
-- [ ] **M1.4** Gravar a mensagem de forma idempotente, criando `Contact` e `Conversation`, com dono inicial configurável. (REQ-CV-01, REQ-CV-02)
+- [x] **M1.4** Gravar a mensagem de forma idempotente, criando `Contact` e `Conversation`. Sem agente, a conversa nasce com humano como dono; a configuração do dono inicial vai para o M3.2. (REQ-CV-01, REQ-CV-02 em parte)
 - [ ] **M1.5** Enviar texto e registrar o id externo. (REQ-CH-05)
 - [ ] **M1.6** Consultar o status da conexão. (REQ-CH-06)
 
@@ -36,7 +36,7 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 **Pronto quando:** a chave do OpenRouter está cadastrada e o agente, com instruções e skills, responde com debounce, interrupção por mensagem nova e simulação de digitação (com padrões fixos).
 
 - [ ] **M3.1** Cadastrar a chave do OpenRouter cifrada. (REQ-ST-02, REQ-NF-06)
-- [ ] **M3.2** Configurar o agente: modelo, instruções, máximo de iterações, máximo de interrupções e N de histórico. (REQ-AG-01)
+- [ ] **M3.2** Configurar o agente: modelo, instruções, máximo de iterações, máximo de interrupções e N de histórico. Com o agente configurado, a conversa nova passa a nascer com o agente, e o dono inicial passa a ser configurável (agente ou humano). (REQ-AG-01, REQ-CV-02)
 - [ ] **M3.3** Skills e associação ao agente. (REQ-AG-02)
 - [ ] **M3.4** Abrir e reiniciar a janela de debounce. (REQ-AG-03, REQ-AG-04)
 - [ ] **M3.5** Executar a `AgentRun` e obter a resposta. (REQ-AG-05)
