@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { ChannelConnector } from '../../application/channel-connector.port.js';
 import type {
   ChannelInbound,
-  ContactDetails,
   MessageContent,
   UnsupportedReason,
 } from '../../domain/channel-inbound.js';
+import type { ContactDetails } from '../../domain/contact-details.js';
 
 interface EvolutionWebhook {
   event: string;
