@@ -66,6 +66,13 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 
 A direção nasce junto com o autor: o contato é sempre `inbound`; o agente e o humano, sempre `outbound`.
 
+### Status da mensagem (`MessageStatus`)
+
+- `received`: a mensagem chegou do contato.
+- `pending`: a mensagem de saída foi gravada e espera a entrega pela fila.
+- `sent`: o provedor aceitou a mensagem e devolveu o id externo.
+- `failed`: a entrega falhou depois de todas as tentativas.
+
 ### Autor da mensagem (`MessageAuthor`)
 
 - `contact`: o contato.

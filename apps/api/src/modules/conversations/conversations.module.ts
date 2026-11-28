@@ -8,15 +8,19 @@ import {
 } from './application/message-delivery.port.js';
 import { MessagePort } from './application/message.port.js';
 import { RecordInboundMessage } from './application/record-inbound-message.use-case.js';
+import { SendConversationMessage } from './application/send-conversation-message.use-case.js';
 import { ContactRepository } from './infrastructure/contact.repository.js';
 import { ConversationRepository } from './infrastructure/conversation.repository.js';
 import { MessageDeliveryQueue } from './infrastructure/message-delivery.queue.js';
 import { MessageRepository } from './infrastructure/message.repository.js';
+import { ConversationMessagesController } from './interface/conversation-messages.controller.js';
 
 @Module({
   imports: [BullModule.registerQueue({ name: MESSAGE_DELIVERY_QUEUE })],
+  controllers: [ConversationMessagesController],
   providers: [
     RecordInboundMessage,
+    SendConversationMessage,
     { provide: ContactPort, useClass: ContactRepository },
     { provide: ConversationPort, useClass: ConversationRepository },
     { provide: MessagePort, useClass: MessageRepository },

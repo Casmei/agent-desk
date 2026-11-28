@@ -19,6 +19,7 @@ describe('Message', () => {
       ...received,
       direction: 'inbound',
       author: 'contact',
+      status: 'received',
       content: 'Oi, vocês têm esse produto?',
     });
   });
@@ -30,5 +31,22 @@ describe('Message', () => {
     });
 
     expect(message.content).toBe('[mensagem em áudio]');
+  });
+
+  it('sends a message as outbound and pending, without an external id yet', () => {
+    const message = Message.send({
+      channelConnectionId: received.channelConnectionId,
+      conversationId: received.conversationId,
+      author: 'human',
+      text: 'Temos sim!',
+    });
+
+    expect(message).toMatchObject({
+      direction: 'outbound',
+      author: 'human',
+      status: 'pending',
+      externalId: null,
+      content: 'Temos sim!',
+    });
   });
 });

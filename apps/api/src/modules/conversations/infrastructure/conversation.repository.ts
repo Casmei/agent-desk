@@ -11,6 +11,14 @@ type ConversationRow = typeof conversations.$inferSelect;
 export class ConversationRepository implements ConversationPort {
   constructor(private readonly database: DatabaseClient) {}
 
+  async findById(id: string): Promise<Conversation | null> {
+    const [row] = await this.database.db
+      .select()
+      .from(conversations)
+      .where(eq(conversations.id, id));
+    return row ? toEntity(row) : null;
+  }
+
   async findByContact(contactId: string): Promise<Conversation | null> {
     const [row] = await this.database.db
       .select()

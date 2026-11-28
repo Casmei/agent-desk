@@ -28,6 +28,7 @@ function toRow(message: Message): MessageRow {
     externalId: message.externalId,
     direction: message.direction,
     author: message.author,
+    status: message.status,
     content: message.content,
     sentAt: message.sentAt,
     createdAt: message.createdAt,
