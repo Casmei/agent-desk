@@ -48,7 +48,9 @@ Entidades tracejadas pertencem a outro contexto.
 
 Regras:
 
-- Toda mensagem recebida é gravada de forma **idempotente pelo id externo**, encontrando ou criando `Contact` e `Conversation`.
+- Toda mensagem recebida é gravada de forma **idempotente pelo id externo**, encontrando ou criando `Contact` e `Conversation`. O id externo é único dentro da conexão: o mesmo webhook processado duas vezes resulta numa única `Message`. É a mesma busca que reconhecerá o eco das mensagens do sistema (REQ-CV-04).
+- A `Message` guarda a direção (`MessageDirection`) e o autor (`MessageAuthor`), sempre coerentes entre si, e a hora do envio no canal (`sentAt`), que dá a ordem da conversa mesmo quando os webhooks chegam atrasados.
+- O conteúdo é o texto que foi escrito. A mensagem de áudio é gravada com o conteúdo fixo `[mensagem em áudio]`, porque no MVP o áudio não é baixado nem transcrito.
 - O `Contact` é **único por conexão e endereço**, e a `Conversation` é **única por conexão e contato**. Uma mensagem de um endereço novo cria os dois; as seguintes reutilizam. Dois webhooks simultâneos do mesmo endereço não duplicam nada.
 - Até o M5, só a mensagem do contato chega a este contexto. A mensagem do próprio número fica só no log do canal, porque sem o reconhecimento do eco não dá para saber se ela é eco do sistema ou fala do humano.
 - O dono da conversa nova é configurável (agente ou humano). O padrão é o agente, se houver um agente configurado; senão, humano. Assim, o dono sempre é alguém que existe, e as conversas anteriores ao primeiro agente (M3) ficam com o humano até ele devolvê-las.

@@ -1,13 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Contact } from '../domain/contact.entity.js';
 import { Conversation } from '../domain/conversation.entity.js';
+import { Message, type MessageContent } from '../domain/message.entity.js';
 import { ContactPort } from './contact.port.js';
 import { ConversationPort } from './conversation.port.js';
+import { MessagePort } from './message.port.js';
 
 export interface RecordInboundMessageInput {
   connectionId: string;
   contactAddress: string;
   contactDetails: Record<string, unknown>;
+  externalId: string;
+  content: MessageContent;
+  sentAt: Date;
 }
 
 @Injectable()
@@ -17,11 +22,21 @@ export class RecordInboundMessage {
   constructor(
     private readonly contacts: ContactPort,
     private readonly conversations: ConversationPort,
+    private readonly messages: MessagePort,
   ) {}
 
   async execute(input: RecordInboundMessageInput): Promise<void> {
     const contact = await this.contactOf(input);
-    await this.conversationOf(contact);
+    const conversation = await this.conversationOf(contact);
+    await this.messages.addIfAbsent(
+      Message.receive({
+        channelConnectionId: input.connectionId,
+        conversationId: conversation.id,
+        externalId: input.externalId,
+        content: input.content,
+        sentAt: input.sentAt,
+      }),
+    );
   }
 
   private async contactOf(input: RecordInboundMessageInput): Promise<Contact> {

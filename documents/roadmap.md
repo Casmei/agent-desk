@@ -31,6 +31,7 @@ Cada item tem um título e os campos que se aplicam a ele:
 
 - **O que é:** transcrever o áudio do contato para o agente entender.
 - **Por que ficou fora:** no MVP, o agente só recebe a indicação de que há um áudio que ele não consegue ouvir.
+- **O que já prepara:** a mensagem de áudio é gravada com o conteúdo fixo `[mensagem em áudio]`. O desenho combinado, no padrão do Chatwoot, é: o arquivo vai para um storage, e uma tabela `attachments` (uma linha por arquivo, ligada à mensagem) guarda o tipo (`audio`), a URL e um `meta` (`jsonb`) com os dados próprios da mídia, como a duração e a transcrição. O `content` da mensagem continua sendo só o que foi escrito. As mensagens antigas de áudio são encontradas por `content = '[mensagem em áudio]'`.
 
 ### Skill que melhora instruções
 

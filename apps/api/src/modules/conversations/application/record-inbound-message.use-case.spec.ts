@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { Contact } from '../domain/contact.entity.js';
 import { Conversation } from '../domain/conversation.entity.js';
+import type { Message } from '../domain/message.entity.js';
 import type { ContactPort } from './contact.port.js';
 import type { ConversationPort } from './conversation.port.js';
+import type { MessagePort } from './message.port.js';
 import { RecordInboundMessage } from './record-inbound-message.use-case.js';
 
 const input = {
   connectionId: '00000000-0000-7000-8000-000000000001',
   contactAddress: '100000000000001@lid',
   contactDetails: { channel: 'whatsapp', profileName: 'Contato Teste' },
+  externalId: 'TESTMSG00000001',
+  content: { type: 'text' as const, text: 'Oi' },
+  sentAt: new Date(1795800000 * 1000),
 };
 
 function recordWith({
@@ -18,10 +23,11 @@ function recordWith({
   contact: Contact | null;
   conversation: Conversation | null;
 }) {
-  const added: { contacts: Contact[]; conversations: Conversation[] } = {
-    contacts: [],
-    conversations: [],
-  };
+  const added: {
+    contacts: Contact[];
+    conversations: Conversation[];
+    messages: Message[];
+  } = { contacts: [], conversations: [], messages: [] };
   const contacts: ContactPort = {
     findByAddress: async () => contact,
     addIfAbsent: async (newContact) => {
@@ -36,7 +42,15 @@ function recordWith({
       return newConversation;
     },
   };
-  return { record: new RecordInboundMessage(contacts, conversations), added };
+  const messages: MessagePort = {
+    addIfAbsent: async (message) => {
+      added.messages.push(message);
+    },
+  };
+  return {
+    record: new RecordInboundMessage(contacts, conversations, messages),
+    added,
+  };
 }
 
 describe('RecordInboundMessage', () => {
@@ -75,5 +89,28 @@ describe('RecordInboundMessage', () => {
 
     expect(added.contacts).toHaveLength(0);
     expect(added.conversations).toHaveLength(0);
+  });
+
+  it('records the message in the conversation of the contact', async () => {
+    const contact = Contact.create({
+      channelConnectionId: input.connectionId,
+      address: input.contactAddress,
+      channelDetails: input.contactDetails,
+    });
+    const conversation = Conversation.start({
+      channelConnectionId: input.connectionId,
+      contactId: contact.id,
+    });
+    const { record, added } = recordWith({ contact, conversation });
+
+    await record.execute(input);
+
+    expect(added.messages).toHaveLength(1);
+    expect(added.messages[0]).toMatchObject({
+      channelConnectionId: input.connectionId,
+      conversationId: conversation.id,
+      externalId: input.externalId,
+      content: 'Oi',
+    });
   });
 });

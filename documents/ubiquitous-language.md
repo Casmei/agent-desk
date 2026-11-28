@@ -52,6 +52,13 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 - `status`: status/broadcast.
 - `unsupported`: algo que o MVP não trata, com o motivo: `newsletter` para os Canais do WhatsApp, `unsupported_content` para conteúdo que o MVP não trata, como imagem, e `unsupported_event` para outros eventos do provedor.
 
+### Direção da mensagem (`MessageDirection`)
+
+- `inbound`: a mensagem chegou do contato.
+- `outbound`: a mensagem saiu pelo número do negócio (do agente ou do humano).
+
+A direção nasce junto com o autor: o contato é sempre `inbound`; o agente e o humano, sempre `outbound`.
+
 ### Autor da mensagem (`MessageAuthor`)
 
 - `contact`: o contato.
