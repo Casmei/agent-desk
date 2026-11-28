@@ -35,6 +35,7 @@ O módulo Nest (`<module>.module.ts`) é só fiação: liga cada porta à sua im
 - **Erros de domínio são classes tipadas** (`*.error.ts`). A camada `interface` os traduz para HTTP (veja [`api.md`](api.md)) e, por isso, pode importar os erros de domínio do próprio módulo (`../domain/*.error.js`). O resto do `domain` continua bloqueado para ela.
 - **O `domain` só usa `node:crypto` entre os builtins do Node,** para gerar IDs (uuid v7) com `randomUUIDv7` e para emitir e conferir tokens (`randomBytes`, `createHash` e `timingSafeEqual`), como o token de webhook da `ChannelConnection`. Todos os outros `node:*` ficam fora do domínio.
 - **Entre módulos,** um módulo só usa outro pela `application` dele, nunca por `domain` nem por `infrastructure`.
+  - **Exceção: FK entre schemas.** O `*.schema.ts` de um módulo pode importar a tabela do `*.schema.ts` de outro só para declarar uma FK (`references(() => tabela.id)`), porque o Drizzle precisa do objeto da tabela e a migration nunca é editada à mão. Os testes de integração podem importar essas tabelas para preparar e limpar os dados. Nenhum outro código da `infrastructure` de um módulo usa a de outro: nada de join nem de leitura da tabela alheia. Primeiro uso: `contacts` e `conversations` apontam para `channel_connections` (M1.4).
 - Controllers e consumidores só chamam casos de uso.
 
 ## Proibido

@@ -13,6 +13,8 @@ Convenções do banco (PostgreSQL, acessado por Drizzle). Nomes seguem o [gloss�
 | Dinheiro e custo | Em micro-dólares, `bigint`. Nunca ponto flutuante. |
 | Segredos | Colunas com sufixo `*_encrypted`. Nunca em texto puro e nunca em log. |
 | Tokens emitidos pelo sistema | Colunas com sufixo `*_hash` (SHA-256). O token só aparece na resposta de criação. |
+| Índices | Índice único: `<tabela>_<colunas>_key`. Índice comum: `<tabela>_<colunas>_idx`. Toda FK tem um índice que começa por ela (o Postgres não cria sozinho); um índice único que já começa pela coluna da FK serve. |
+| Unicidade concorrente | Quando dois pedidos podem criar a mesma linha ao mesmo tempo (por exemplo, dois webhooks seguidos do mesmo contato), o repositório grava com `insert ... on conflict do nothing` sobre o índice único e, se a linha já existia, lê a existente. |
 
 Tipos do Drizzle não saem da infraestrutura: o domínio vê entidades, não linhas.
 
@@ -31,3 +33,31 @@ A conexão (`ChannelConnection`): o número ou a conta do negócio conectado por
 | `connector_secrets_encrypted` | `text` | JSON com todos os segredos do conector, cifrado no formato `ad-v1-...` ([ADR 0016](decisions/0016-secret-encryption.md)). Na Evolution: `{ apiKey }`. |
 | `webhook_token_hash` | `text` | Hash SHA-256 (hex) do token do webhook da conexão. O token aparece só na resposta do registro. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+### `contacts` (módulo `conversations`, M1.4)
+
+O contato (`Contact`): a pessoa do outro lado, num canal, dentro de uma conexão. Único por conexão e endereço.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `channel_connection_id` | `uuid` | FK para `channel_connections` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
+| `address` | `text` | Endereço do contato no canal, opaco para o domínio. No WhatsApp, o LID (`...@lid`) ou o JID do telefone (`...@s.whatsapp.net`). |
+| `channel_details` | `jsonb` | Dados do canal do contato (`ContactDetails`), discriminados por `channel`. No WhatsApp: `{ channel: 'whatsapp', profileName?, phone? }`. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `contacts_channel_connection_id_address_key` (único), que também cobre a FK e a busca pelo endereço.
+
+### `conversations` (módulo `conversations`, M1.4)
+
+A conversa (`Conversation`): a thread entre uma conexão e um contato. Única por conexão e contato.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `channel_connection_id` | `uuid` | FK para `channel_connections` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
+| `contact_id` | `uuid` | FK para `contacts`. |
+| `owner_type` | `text` | Tipo do dono da conversa (`ConversationOwner`): `agent` ou `human`. O id do agente entra no M3, numa coluna `owner_agent_id`. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `conversations_channel_connection_id_contact_id_key` (único), que também cobre a FK da conexão, e `conversations_contact_id_idx`, para a FK do contato e a busca da conversa de um contato.
