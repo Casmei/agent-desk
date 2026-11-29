@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { DatabaseModule } from '../../../shared/database/database.module.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
+import { credentials } from '../../credentials/infrastructure/credentials.schema.js';
 import { ChannelConnectionNotFoundError } from '../domain/channel-connection-not-found.error.js';
 import { SendingGuardSettings } from '../domain/sending-guard-settings.entity.js';
 import { SendingGuardSettingsRepository } from './sending-guard-settings.repository.js';
@@ -18,17 +19,28 @@ describe('SendingGuardSettingsRepository', () => {
   async function clearTables() {
     await database.db.delete(sendingGuardSettings);
     await database.db.delete(channelConnections);
+    await database.db.delete(credentials);
   }
 
   async function aChannelConnection(): Promise<string> {
     const id = randomUUIDv7();
     const now = new Date();
+    const credentialId = randomUUIDv7();
+    await database.db.insert(credentials).values({
+      id: credentialId,
+      type: 'evolution',
+      name: 'Evolution da loja',
+      settings: {},
+      secretsEncrypted: 'ad-v1-fake',
+      createdAt: now,
+      updatedAt: now,
+    });
     await database.db.insert(channelConnections).values({
       id,
       channel: 'whatsapp',
       connector: 'evolution',
       connectorSettings: {},
-      connectorSecretsEncrypted: 'ad-v1-fake',
+      credentialId,
       webhookTokenHash: 'fake-hash',
       createdAt: now,
       updatedAt: now,

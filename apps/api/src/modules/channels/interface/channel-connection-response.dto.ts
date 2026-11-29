@@ -18,9 +18,15 @@ export class ChannelConnectionResponseDto implements ChannelConnectionOutput {
 
   @ApiProperty({
     description: 'Configuração do conector, sem segredos.',
-    example: { baseUrl: 'http://evolution:8080', instanceName: 'store' },
+    example: { instanceName: 'store' },
   })
   connectorSettings!: Record<string, unknown>;
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Credencial que dá acesso ao provedor.',
+  })
+  credentialId!: string;
 
   @ApiProperty()
   createdAt!: Date;

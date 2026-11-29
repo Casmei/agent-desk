@@ -49,7 +49,7 @@ Entidades tracejadas pertencem a outro contexto.
 - **`AgentRunDiscarded`**: execução que não enviou, com motivo (`superseded_by_new_message` ou `human_takeover`).
 - **`TypingSimulation`**: "digitando…" mais um atraso proporcional ao tamanho da resposta.
 - **`LlmProvider`**: interface para chamar o modelo. O OpenRouter é a primeira implementação.
-- **`LlmProviderKey`**: a chave de API do provedor de modelo, cadastrada pelo usuário em `PUT /llm-provider-keys/openrouter`. Uma por provedor: cadastrar de novo troca a chave. Fica cifrada no banco e nunca volta em resposta nem em log; `GET /llm-provider-keys` só mostra quais provedores têm chave.
+- **Credencial do agente:** o agente aponta para uma [credencial](credentials.md) do tipo `openrouter` (`credentialId`, informado ao criar ou atualizar o agente). Uma credencial que não existe ou é de outro tipo responde `404`. Sem credencial, o agente não responde.
 
 Regras:
 
@@ -67,7 +67,7 @@ Regras:
 - **Skills do agente:** a skill é associada em `PUT /agents/:agentId/skills/:skillId` e desassociada em `DELETE` na mesma rota, sem ser apagada; `GET /agents/:agentId/skills` lista as associadas. Nas instruções do agente, cada skill associada vira uma seção `## <nome>` depois do texto-base, na ordem em que foi associada. Uma skill desassociada não aparece. Remover a skill remove as associações dela.
 - **Montagem do contexto:** as instruções do agente com as skills associadas vão como mensagem de sistema. Depois vêm as últimas N mensagens da conversa até o fim do lote, da mais antiga para a mais nova: as do contato como `user`; as do agente e do humano como `assistant`, porque os dois falam pelo número do negócio.
 - **Entrega da resposta:** com a resposta do modelo, o agente confere primeiro as travas de envio ([sending-guards](sending-guards.md)): com a pausa ligada ou o limite do dia atingido, nada é enviado e a execução termina descartada (`sending_paused` ou `daily_limit_reached`). Depois, mostra "digitando…" (se o conector tiver a capacidade) e espera o tempo da simulação: 25 caracteres por segundo, no mínimo 1 s e no máximo 8 s. Depois da espera, confere o dono de novo. Se o agente ainda é o dono, a resposta vai pelo mesmo caminho do envio do humano, com autor `agent`. Se virou humano, nada é enviado, e a execução termina `discarded` com `human_takeover`.
-- **Fim da execução:** com a resposta entregue, a execução termina `completed`. Com erro ou recusa do provedor, ou sem chave cadastrada, termina `failed`, e nada é enviado. Uma execução que segue `running` há mais de 5 minutos (o processo caiu no meio) é marcada `failed` quando a próxima janela da conversa fecha, para não travar a conversa.
+- **Fim da execução:** com a resposta entregue, a execução termina `completed`. Com erro ou recusa do provedor, ou com o agente sem credencial, termina `failed`, e nada é enviado. Uma execução que segue `running` há mais de 5 minutos (o processo caiu no meio) é marcada `failed` quando a próxima janela da conversa fecha, para não travar a conversa.
 - O modelo pode chamar ferramentas em sequência até o máximo de iterações por execução. Passou disso, a execução termina e é feito handoff para humano.
 - A resposta final é enviada pelo conector como texto.
 - Sem frameworks de agente: a chamada é direta à API compatível com OpenAI do OpenRouter, atrás da interface `LlmProvider`.

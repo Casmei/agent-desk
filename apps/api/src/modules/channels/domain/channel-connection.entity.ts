@@ -12,7 +12,7 @@ export interface ChannelConnectionProps {
   channel: Channel;
   connector: string;
   connectorSettings: Record<string, unknown>;
-  connectorSecrets: Record<string, string>;
+  credentialId: string;
   webhookTokenHash: string;
   createdAt: Date;
   updatedAt: Date;
@@ -20,7 +20,7 @@ export interface ChannelConnectionProps {
 
 export type NewChannelConnection = Pick<
   ChannelConnectionProps,
-  'channel' | 'connector' | 'connectorSettings' | 'connectorSecrets'
+  'channel' | 'connector' | 'connectorSettings' | 'credentialId'
 >;
 
 export class ChannelConnection {
@@ -28,7 +28,7 @@ export class ChannelConnection {
   readonly channel: Channel;
   readonly connector: string;
   readonly connectorSettings: Record<string, unknown>;
-  readonly connectorSecrets: Record<string, string>;
+  readonly credentialId: string;
   readonly webhookTokenHash: string;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -38,7 +38,7 @@ export class ChannelConnection {
     this.channel = props.channel;
     this.connector = props.connector;
     this.connectorSettings = props.connectorSettings;
-    this.connectorSecrets = props.connectorSecrets;
+    this.credentialId = props.credentialId;
     this.webhookTokenHash = props.webhookTokenHash;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;

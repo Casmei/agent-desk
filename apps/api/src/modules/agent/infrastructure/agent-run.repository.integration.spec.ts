@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { DatabaseModule } from '../../../shared/database/database.module.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
+import { credentials } from '../../credentials/infrastructure/credentials.schema.js';
 import {
   contacts,
   conversationOwners,
@@ -18,6 +19,7 @@ import { agents } from './agents.schema.js';
 
 const channelConnectionId = '00000000-0000-7000-8000-0000000000b1';
 const contactId = '00000000-0000-7000-8000-0000000000b2';
+const credentialId = '00000000-0000-7000-8000-0000000000b4';
 const conversationId = '00000000-0000-7000-8000-0000000000b3';
 
 describe('AgentRunRepository', () => {
@@ -32,6 +34,7 @@ describe('AgentRunRepository', () => {
     await database.db.delete(conversations);
     await database.db.delete(contacts);
     await database.db.delete(channelConnections);
+    await database.db.delete(credentials);
     await database.db.delete(agents);
   }
 
@@ -55,12 +58,21 @@ describe('AgentRunRepository', () => {
       instructions: 'Você atende os clientes da loja.',
     });
     await app.get(AgentRepository).save(agent);
+    await database.db.insert(credentials).values({
+      id: credentialId,
+      type: 'evolution',
+      name: 'Evolution da loja',
+      settings: {},
+      secretsEncrypted: 'ad-v1-fake',
+      createdAt: now,
+      updatedAt: now,
+    });
     await database.db.insert(channelConnections).values({
       id: channelConnectionId,
       channel: 'whatsapp',
       connector: 'evolution',
       connectorSettings: {},
-      connectorSecretsEncrypted: 'ad-v1-fake',
+      credentialId,
       webhookTokenHash: 'fake-hash',
       createdAt: now,
       updatedAt: now,

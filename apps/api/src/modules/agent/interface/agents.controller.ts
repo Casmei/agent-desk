@@ -25,6 +25,7 @@ import { CreateAgent } from '../application/create-agent.use-case.js';
 import { ListAgents } from '../application/list-agents.use-case.js';
 import { UpdateAgent } from '../application/update-agent.use-case.js';
 import { AgentAlreadyExistsError } from '../domain/agent-already-exists.error.js';
+import { AgentCredentialNotFoundError } from '../domain/agent-credential-not-found.error.js';
 import { AgentNotFoundError } from '../domain/agent-not-found.error.js';
 import {
   AgentResponseDto,
@@ -59,6 +60,9 @@ export class AgentsController {
   @ApiCreatedResponse({ type: AgentResponseDto })
   @ApiBadRequestResponse({ description: 'Corpo inválido.' })
   @ApiConflictResponse({ description: 'Já existe um agente.' })
+  @ApiNotFoundResponse({
+    description: 'Credencial do provedor de modelo não encontrada.',
+  })
   async create(@Body() dto: CreateAgentDto): Promise<AgentOutput> {
     try {
       return await this.createAgent.execute({
@@ -69,10 +73,14 @@ export class AgentsController {
         maxIterations: dto.maxIterations,
         maxInterruptions: dto.maxInterruptions,
         takesNewConversations: dto.takesNewConversations,
+        credentialId: dto.credentialId,
       });
     } catch (error) {
       if (error instanceof AgentAlreadyExistsError) {
         throw new ConflictException(error.message);
+      }
+      if (error instanceof AgentCredentialNotFoundError) {
+        throw new NotFoundException(error.message);
       }
       throw error;
     }
@@ -82,7 +90,9 @@ export class AgentsController {
   @ApiOperation({ summary: 'Atualiza os campos informados do agente' })
   @ApiOkResponse({ type: AgentResponseDto })
   @ApiBadRequestResponse({ description: 'Corpo inválido.' })
-  @ApiNotFoundResponse({ description: 'Agente não encontrado.' })
+  @ApiNotFoundResponse({
+    description: 'Agente ou credencial do provedor de modelo não encontrados.',
+  })
   async update(
     @Param('agentId', ParseUUIDPipe) agentId: string,
     @Body() dto: UpdateAgentDto,
@@ -97,9 +107,13 @@ export class AgentsController {
         maxIterations: dto.maxIterations,
         maxInterruptions: dto.maxInterruptions,
         takesNewConversations: dto.takesNewConversations,
+        credentialId: dto.credentialId,
       });
     } catch (error) {
-      if (error instanceof AgentNotFoundError) {
+      if (
+        error instanceof AgentNotFoundError ||
+        error instanceof AgentCredentialNotFoundError
+      ) {
         throw new NotFoundException(error.message);
       }
       throw error;

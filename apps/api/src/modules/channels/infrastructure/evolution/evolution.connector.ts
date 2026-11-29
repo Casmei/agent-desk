@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { CredentialWithSecrets } from '../../../credentials/application/find-credential.use-case.js';
 import { ChannelConnector } from '../../application/channel-connector.port.js';
 import type { ChannelConnection } from '../../domain/channel-connection.entity.js';
 import type { ChannelConnectionStatus } from '../../domain/channel-connection-status.js';
@@ -43,12 +44,16 @@ const PHONE_SUFFIX = '@s.whatsapp.net';
 
 @Injectable()
 export class EvolutionConnector implements ChannelConnector {
+  readonly credentialType = 'evolution';
+
   async statusOf(
     connection: ChannelConnection,
+    credential: CredentialWithSecrets,
   ): Promise<ChannelConnectionStatus> {
     const { instanceName } = settingsOf(connection);
     const body = (await this.request(
       connection,
+      credential,
       `/instance/connectionState/${instanceName}`,
     )) as { instance?: { state?: string } };
     return STATUS_BY_STATE[body.instance?.state ?? ''] ?? 'disconnected';
@@ -56,11 +61,13 @@ export class EvolutionConnector implements ChannelConnector {
 
   async sendText(
     connection: ChannelConnection,
+    credential: CredentialWithSecrets,
     message: { address: string; text: string },
   ): Promise<{ externalId: string }> {
     const { instanceName } = settingsOf(connection);
     const body = (await this.request(
       connection,
+      credential,
       `/message/sendText/${instanceName}`,
       { number: message.address, text: message.text },
     )) as { key: { id: string } };
@@ -69,12 +76,14 @@ export class EvolutionConnector implements ChannelConnector {
 
   async showTyping(
     connection: ChannelConnection,
+    credential: CredentialWithSecrets,
     presence: { address: string; durationMs: number },
   ): Promise<void> {
     const { instanceName } = settingsOf(connection);
     // Evolution holds the answer while it shows typing, so the wait covers the whole delay.
     await this.request(
       connection,
+      credential,
       `/chat/sendPresence/${instanceName}`,
       {
         number: presence.address,
@@ -87,16 +96,17 @@ export class EvolutionConnector implements ChannelConnector {
 
   private async request(
     connection: ChannelConnection,
+    credential: CredentialWithSecrets,
     path: string,
     body?: object,
     timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<unknown> {
-    const { baseUrl } = settingsOf(connection);
+    const { baseUrl } = credential.settings as { baseUrl: string };
     try {
       const response = await fetch(`${baseUrl}${path}`, {
         method: body ? 'POST' : 'GET',
         headers: {
-          apikey: connection.connectorSecrets.apiKey ?? '',
+          apikey: credential.secrets.apiKey ?? '',
           'content-type': 'application/json',
         },
         ...(body && { body: JSON.stringify(body) }),
@@ -208,12 +218,6 @@ function unsupported(reason: UnsupportedReason): ChannelInbound {
   return { kind: 'unsupported', reason };
 }
 
-function settingsOf(connection: ChannelConnection): {
-  baseUrl: string;
-  instanceName: string;
-} {
-  return connection.connectorSettings as {
-    baseUrl: string;
-    instanceName: string;
-  };
+function settingsOf(connection: ChannelConnection): { instanceName: string } {
+  return connection.connectorSettings as { instanceName: string };
 }

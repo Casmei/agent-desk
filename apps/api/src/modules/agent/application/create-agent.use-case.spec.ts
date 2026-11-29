@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import type { FindCredential } from '../../credentials/application/find-credential.use-case.js';
 import { Agent } from '../domain/agent.entity.js';
 import { AgentAlreadyExistsError } from '../domain/agent-already-exists.error.js';
 import type { AgentPort } from './agent.port.js';
 import { CreateAgent } from './create-agent.use-case.js';
+import type { LlmProvider } from './llm-provider.port.js';
+
+// No test here creates the agent with a credential; UpdateAgent covers the check.
+const findCredential = {
+  execute: async () => null,
+} as unknown as FindCredential;
+const llm: LlmProvider = {
+  credentialType: 'openrouter',
+  complete: async () => ({ text: 'unused' }),
+};
 
 function createWith(existing: Agent[]) {
   const saved: Agent[] = [];
@@ -13,7 +24,7 @@ function createWith(existing: Agent[]) {
       saved.push(agent);
     },
   };
-  return { create: new CreateAgent(agents), saved };
+  return { create: new CreateAgent(agents, findCredential, llm), saved };
 }
 
 const store = {

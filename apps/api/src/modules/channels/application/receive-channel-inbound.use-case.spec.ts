@@ -37,6 +37,7 @@ function receiveWith({
   const recorded: RecordInboundMessageInput[] = [];
   const openedWindows: string[] = [];
   const connector: ChannelConnector = {
+    credentialType: 'evolution',
     normalizeInbound: (payload) => {
       normalized.push(payload);
       return inbound;

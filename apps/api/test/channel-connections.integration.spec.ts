@@ -3,8 +3,9 @@ import type { INestApplication, LoggerService } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
 import { AppModule } from '../src/app.module.js';
+import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
+import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
 import {
   type FakeEvolutionServer,
   startFakeEvolution,
@@ -13,11 +14,6 @@ import { DatabaseClient } from '../src/shared/database/database-client.js';
 import { env } from '../src/shared/config/env.js';
 
 const apiKey = 'evo-api-key-123';
-const evolutionConnection = {
-  baseUrl: 'http://localhost:8080',
-  instanceName: 'store',
-  apiKey,
-};
 
 class CapturingLogger implements LoggerService {
   readonly entries: string[] = [];
@@ -41,8 +37,24 @@ describe('channel connections', () => {
     server = app.getHttpServer() as Server;
   });
 
+  let credentialId: string;
+  let evolutionConnection: { credentialId: string; instanceName: string };
+
+  async function createCredential(baseUrl: string): Promise<string> {
+    const response = await request(server)
+      .post('/credentials/evolution')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({ name: 'Evolution da loja', baseUrl, apiKey })
+      .expect(201);
+    return response.body.id;
+  }
+
   beforeEach(async () => {
-    await app.get(DatabaseClient).db.delete(channelConnections);
+    const { db } = app.get(DatabaseClient);
+    await db.delete(channelConnections);
+    await db.delete(credentials);
+    credentialId = await createCredential('http://localhost:8080');
+    evolutionConnection = { credentialId, instanceName: 'store' };
   });
 
   afterAll(async () => {
@@ -57,7 +69,7 @@ describe('channel connections', () => {
         .expect(401);
     });
 
-    it('registers an Evolution connection without returning its secret', async () => {
+    it('registers an Evolution connection pointing to the credential', async () => {
       const response = await request(server)
         .post('/channel-connections/evolution')
         .set('x-admin-token', env.ADMIN_TOKEN)
@@ -68,35 +80,33 @@ describe('channel connections', () => {
         id: expect.any(String),
         channel: 'whatsapp',
         connector: 'evolution',
-        connectorSettings: {
-          baseUrl: 'http://localhost:8080',
-          instanceName: 'store',
-        },
+        credentialId,
+        connectorSettings: { instanceName: 'store' },
       });
       expect(response.body.webhookToken).toMatch(/^ad-wh-[0-9a-f]{64}$/);
       expect(response.text).not.toContain(apiKey);
-      expect(response.text).not.toContain('ad-v1-');
+      expect(logger.entries.join('\n')).toContain(
+        'channel connection registered',
+      );
     });
 
     it('rejects an invalid body', async () => {
       await request(server)
         .post('/channel-connections/evolution')
         .set('x-admin-token', env.ADMIN_TOKEN)
-        .send({ ...evolutionConnection, baseUrl: 'not-a-url' })
+        .send({ ...evolutionConnection, credentialId: 'not-a-uuid' })
         .expect(400);
     });
 
-    it('does not log the connector secret', async () => {
+    it('answers 404 for an unknown credential', async () => {
       await request(server)
         .post('/channel-connections/evolution')
         .set('x-admin-token', env.ADMIN_TOKEN)
-        .send(evolutionConnection)
-        .expect(201);
-
-      const logs = logger.entries.join('\n');
-      expect(logs).toContain('channel connection registered');
-      expect(logs).not.toContain(apiKey);
-      expect(logs).not.toContain('ad-v1-');
+        .send({
+          ...evolutionConnection,
+          credentialId: '0197c4e0-0000-7000-8000-000000000000',
+        })
+        .expect(404);
     });
   });
 
@@ -105,7 +115,7 @@ describe('channel connections', () => {
       await request(server).get('/channel-connections').expect(401);
     });
 
-    it('lists a registered connection without its secret', async () => {
+    it('lists a registered connection without the webhook token', async () => {
       const created = await request(server)
         .post('/channel-connections/evolution')
         .set('x-admin-token', env.ADMIN_TOKEN)
@@ -124,8 +134,6 @@ describe('channel connections', () => {
           connector: 'evolution',
         }),
       );
-      expect(response.text).not.toContain(apiKey);
-      expect(response.text).not.toContain('ad-v1-');
       expect(response.text).not.toContain('ad-wh-');
       expect(response.text).not.toContain('webhookTokenHash');
     });
@@ -146,7 +154,10 @@ describe('channel connections', () => {
       const response = await request(server)
         .post('/channel-connections/evolution')
         .set('x-admin-token', env.ADMIN_TOKEN)
-        .send({ ...evolutionConnection, baseUrl })
+        .send({
+          ...evolutionConnection,
+          credentialId: await createCredential(baseUrl),
+        })
         .expect(201);
       return response.body.id;
     }

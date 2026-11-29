@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { CredentialWithSecrets } from '../../../credentials/application/find-credential.use-case.js';
 import { ChannelProviderUnavailableError } from '../../domain/channel-provider-unavailable.error.js';
 import { ChannelConnection } from '../../domain/channel-connection.entity.js';
 import { EvolutionConnector } from './evolution.connector.js';
@@ -7,13 +8,21 @@ import {
   startFakeEvolution,
 } from './fake-evolution-server.js';
 
-function connectionTo(baseUrl: string): ChannelConnection {
-  return ChannelConnection.register({
+// The base URL and the API key come from the credential, the instance from the connection.
+function accessTo(baseUrl: string): [ChannelConnection, CredentialWithSecrets] {
+  const credential: CredentialWithSecrets = {
+    id: '0197c4e0-0000-7000-8000-0000000000c1',
+    type: 'evolution',
+    settings: { baseUrl },
+    secrets: { apiKey: 'evo-api-key-123' },
+  };
+  const { connection } = ChannelConnection.register({
     channel: 'whatsapp',
     connector: 'evolution',
-    connectorSettings: { baseUrl, instanceName: 'store' },
-    connectorSecrets: { apiKey: 'evo-api-key-123' },
-  }).connection;
+    connectorSettings: { instanceName: 'store' },
+    credentialId: credential.id,
+  });
+  return [connection, credential];
 }
 
 describe('EvolutionConnector against an Evolution server', () => {
@@ -28,12 +37,12 @@ describe('EvolutionConnector against an Evolution server', () => {
     await evolution.close();
   });
 
-  it('reads the connection state of the instance', async () => {
+  it('reads the connection state with the base URL and API key of the credential', async () => {
     evolution.respond('/instance/connectionState/store', 200, {
       instance: { instanceName: 'store', state: 'open' },
     });
 
-    const status = await connector.statusOf(connectionTo(evolution.baseUrl));
+    const status = await connector.statusOf(...accessTo(evolution.baseUrl));
 
     expect(status).toBe('connected');
     expect(evolution.requests.at(-1)?.headers.apikey).toBe('evo-api-key-123');
@@ -44,14 +53,14 @@ describe('EvolutionConnector against an Evolution server', () => {
       instance: { instanceName: 'store', state: 'close' },
     });
 
-    expect(await connector.statusOf(connectionTo(evolution.baseUrl))).toBe(
+    expect(await connector.statusOf(...accessTo(evolution.baseUrl))).toBe(
       'disconnected',
     );
   });
 
   it('fails with a clear error when the Evolution is unreachable', async () => {
     await expect(
-      connector.statusOf(connectionTo('http://127.0.0.1:1')),
+      connector.statusOf(...accessTo('http://127.0.0.1:1')),
     ).rejects.toBeInstanceOf(ChannelProviderUnavailableError);
   });
 
@@ -60,7 +69,7 @@ describe('EvolutionConnector against an Evolution server', () => {
       key: { remoteJid: '100000000000001@lid', fromMe: true, id: '3EB0ABC' },
     });
 
-    const sent = await connector.sendText(connectionTo(evolution.baseUrl), {
+    const sent = await connector.sendText(...accessTo(evolution.baseUrl), {
       address: '100000000000001@lid',
       text: 'Temos sim!',
     });
@@ -77,7 +86,7 @@ describe('EvolutionConnector against an Evolution server', () => {
     evolution.respond('/message/sendText/store', 500, { error: 'boom' });
 
     await expect(
-      connector.sendText(connectionTo(evolution.baseUrl), {
+      connector.sendText(...accessTo(evolution.baseUrl), {
         address: '100000000000001@lid',
         text: 'Temos sim!',
       }),
@@ -87,7 +96,7 @@ describe('EvolutionConnector against an Evolution server', () => {
   it('shows typing to the contact for the given time', async () => {
     evolution.respond('/chat/sendPresence/store', 201, {});
 
-    await connector.showTyping(connectionTo(evolution.baseUrl), {
+    await connector.showTyping(...accessTo(evolution.baseUrl), {
       address: '100000000000001@lid',
       durationMs: 1500,
     });
@@ -107,7 +116,7 @@ describe('EvolutionConnector against an Evolution server', () => {
     evolution.respond('/chat/sendPresence/store', 201, {}, 5500);
 
     await expect(
-      connector.showTyping(connectionTo(evolution.baseUrl), {
+      connector.showTyping(...accessTo(evolution.baseUrl), {
         address: '100000000000001@lid',
         durationMs: 6000,
       }),

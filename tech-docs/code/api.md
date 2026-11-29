@@ -22,26 +22,25 @@
 
 // interface/register-evolution-connection.dto.ts
 export class RegisterEvolutionConnectionDto {
-  @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] }) baseUrl!: string;
+  @IsUUID() credentialId!: string;
   @IsString() @IsNotEmpty() instanceName!: string;
-  @IsString() @IsNotEmpty() apiKey!: string;
 }
 
 // POST /channel-connections/evolution: DTO -> input simples, depois o caso de uso
 return this.registerChannelConnection.execute({
   channel: 'whatsapp',
   connector: 'evolution',
-  connectorSettings: { baseUrl: dto.baseUrl, instanceName: dto.instanceName },
-  connectorSecrets: { apiKey: dto.apiKey },
+  connectorSettings: { instanceName: dto.instanceName },
+  credentialId: dto.credentialId,
 });
 ```
 
-O caso de uso devolve um tipo de saída da `application`, nunca a entidade (o *response model* da skill `clean-architecture`; a `nestjs-best-practices` também proíbe devolver entidade do controller). O tipo é **derivado da entidade**, sem repetir campos, e é ali que os segredos saem:
+O caso de uso devolve um tipo de saída da `application`, nunca a entidade (o *response model* da skill `clean-architecture`; a `nestjs-best-practices` também proíbe devolver entidade do controller). O tipo é **derivado da entidade**, sem repetir campos, e é ali que sai o que não pode voltar (o hash do token do webhook, os segredos de uma credencial):
 
 ```ts
-export type ChannelConnectionOutput = Omit<ChannelConnectionProps, 'connectorSecrets'>;
+export type ChannelConnectionOutput = Omit<ChannelConnectionProps, 'webhookTokenHash'>;
 
-const { connectorSecrets, ...output } = connection;
+const { webhookTokenHash, ...output } = connection;
 return output;
 ```
 

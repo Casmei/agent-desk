@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -65,6 +66,15 @@ export class CreateAgentDto {
   @IsOptional()
   @IsBoolean()
   takesNewConversations?: boolean;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Credencial do provedor de modelo (tipo openrouter). Sem ela, o agente não responde.',
+  })
+  @IsOptional()
+  @IsUUID()
+  credentialId?: string;
 }
 
 export class UpdateAgentDto extends PartialType(CreateAgentDto) {}
@@ -93,6 +103,9 @@ export class AgentResponseDto implements AgentOutput {
 
   @ApiProperty()
   takesNewConversations!: boolean;
+
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  credentialId!: string | null;
 
   @ApiProperty()
   createdAt!: Date;

@@ -7,6 +7,10 @@ import type {
   ConversationHistoryMessage,
   ListConversationHistory,
 } from '../../conversations/application/list-conversation-history.use-case.js';
+import type {
+  CredentialWithSecrets,
+  FindCredential,
+} from '../../credentials/application/find-credential.use-case.js';
 import { Agent } from '../domain/agent.entity.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
 import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.error.js';
@@ -19,11 +23,18 @@ import { ExecuteAgentRun } from './execute-agent-run.use-case.js';
 import type { OpenDebounceWindow } from './open-debounce-window.use-case.js';
 import type { LlmCompletionInput, LlmProvider } from './llm-provider.port.js';
 
+const credential: CredentialWithSecrets = {
+  id: '00000000-0000-7000-8000-0000000000c9',
+  type: 'openrouter',
+  settings: {},
+  secrets: { apiKey: 'sk-or-v1-secret' },
+};
 const agent = Agent.create({
   name: 'Atendente da loja',
   model: 'openai/gpt-4o-mini',
   instructions: 'Você atende os clientes da loja.',
   historyMessageCount: 3,
+  credentialId: credential.id,
 });
 const exchanges = Skill.create({
   name: 'Política de trocas',
@@ -60,6 +71,7 @@ function executeWith({
   delivered = 'sent',
   newMessages = [],
   consecutiveSuperseded = 0,
+  runAgent = agent,
 }: {
   complete?: LlmProvider['complete'];
   delivered?:
@@ -70,6 +82,7 @@ function executeWith({
     | 'daily_limit_reached';
   newMessages?: ContactMessage[];
   consecutiveSuperseded?: number;
+  runAgent?: Agent;
 } = {}) {
   const deliveries: { text: string; interruptibleAfter: Date | null }[] = [];
   const reopenedWindows: string[] = [];
@@ -77,8 +90,8 @@ function executeWith({
   const finished: AgentRun[] = [];
   const historyAsked: { until: Date; limit: number }[] = [];
   const agents: AgentPort = {
-    list: async () => [agent],
-    findById: async () => agent,
+    list: async () => [runAgent],
+    findById: async () => runAgent,
     save: async () => {},
   };
   const agentSkills: AgentSkillPort = {
@@ -95,7 +108,12 @@ function executeWith({
   const listContactMessages = {
     execute: async () => newMessages,
   } as unknown as ListContactMessages;
+  const findCredential = {
+    execute: async ({ credentialId }: { credentialId: string }) =>
+      credentialId === credential.id ? credential : null,
+  } as unknown as FindCredential;
   const llm: LlmProvider = {
+    credentialType: 'openrouter',
     complete: async (input) => {
       calls.push(input);
       return complete(input);
@@ -133,6 +151,7 @@ function executeWith({
       agentSkills,
       listConversationHistory,
       listContactMessages,
+      findCredential,
       llm,
       agentRuns,
       deliverAgentReply,
@@ -161,6 +180,7 @@ describe('ExecuteAgentRun', () => {
     expect(historyAsked).toEqual([{ until: run.batchUntil, limit: 3 }]);
     expect(calls).toEqual([
       {
+        credential,
         model: 'openai/gpt-4o-mini',
         messages: [
           {
@@ -187,6 +207,26 @@ describe('ExecuteAgentRun', () => {
     expect(executed).toEqual({ outcome: 'replied', text: 'Temos sim!' });
     expect(finished[0]).toMatchObject({ id: run.id, status: 'completed' });
     expect(finished[0]?.finishedAt).toBeInstanceOf(Date);
+  });
+
+  it('fails the run when the agent has no credential', async () => {
+    const withoutCredential = Agent.create({
+      name: 'Atendente da loja',
+      model: 'openai/gpt-4o-mini',
+      instructions: 'Você atende os clientes da loja.',
+    });
+    const { execute, calls, finished } = executeWith({
+      runAgent: withoutCredential,
+    });
+
+    const executed = await execute.execute(run);
+
+    expect(executed).toEqual({
+      outcome: 'failed',
+      reason: 'LlmCredentialMissingError',
+    });
+    expect(calls).toHaveLength(0);
+    expect(finished[0]).toMatchObject({ id: run.id, status: 'failed' });
   });
 
   it('fails the run when the model provider fails', async () => {

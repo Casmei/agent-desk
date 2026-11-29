@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { ShowTypingJob } from '../../conversations/application/message-delivery.port.js';
+import { FindCredential } from '../../credentials/application/find-credential.use-case.js';
 import { ChannelConnectionNotFoundError } from '../domain/channel-connection-not-found.error.js';
+import { ConnectionCredentialNotFoundError } from '../domain/connection-credential-not-found.error.js';
 import { ChannelConnectionPort } from './channel-connection.port.js';
 import { ChannelConnector } from './channel-connector.port.js';
 
@@ -10,6 +12,7 @@ export class ShowTypingInChannel {
 
   constructor(
     private readonly connections: ChannelConnectionPort,
+    private readonly findCredential: FindCredential,
     private readonly connector: ChannelConnector,
   ) {}
 
@@ -22,7 +25,14 @@ export class ShowTypingInChannel {
     if (!connection) {
       throw new ChannelConnectionNotFoundError(typing.channelConnectionId);
     }
-    await this.connector.showTyping(connection, {
+    const credential = await this.findCredential.execute({
+      credentialId: connection.credentialId,
+      type: this.connector.credentialType,
+    });
+    if (!credential) {
+      throw new ConnectionCredentialNotFoundError(connection.credentialId);
+    }
+    await this.connector.showTyping(connection, credential, {
       address: typing.contactAddress,
       durationMs: typing.durationMs,
     });

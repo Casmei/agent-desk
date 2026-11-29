@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import type { CredentialPort } from '../../credentials/application/credential.port.js';
+import { FindCredential } from '../../credentials/application/find-credential.use-case.js';
+import { Credential } from '../../credentials/domain/credential.entity.js';
 import { ChannelConnection } from '../domain/channel-connection.entity.js';
 import type { ChannelConnectionPort } from './channel-connection.port.js';
 import type { ChannelConnector } from './channel-connector.port.js';
 import { ShowTypingInChannel } from './show-typing.use-case.js';
 
+const credential = Credential.register({
+  type: 'evolution',
+  name: 'Evolution da loja',
+  settings: { baseUrl: 'http://evolution:8080' },
+  secrets: { apiKey: 'evo-api-key-123' },
+});
+
 const connection = ChannelConnection.register({
   channel: 'whatsapp',
   connector: 'evolution',
-  connectorSettings: {
-    baseUrl: 'http://localhost:8080',
-    instanceName: 'store',
-  },
-  connectorSecrets: { apiKey: 'evo-api-key-123' },
+  connectorSettings: { instanceName: 'store' },
+  credentialId: credential.id,
 }).connection;
 
 const typing = {
@@ -22,6 +29,7 @@ const typing = {
 
 function connectorWith(showTyping?: ChannelConnector['showTyping']) {
   const connector: ChannelConnector = {
+    credentialType: 'evolution',
     normalizeInbound: () => ({ kind: 'group' }),
     statusOf: async () => 'connected',
     sendText: async () => ({ externalId: 'unused' }),
@@ -36,14 +44,31 @@ const connections: ChannelConnectionPort = {
   findById: async () => connection,
 };
 
+const credentials: CredentialPort = {
+  list: async () => [],
+  findById: async () => credential,
+  save: async () => {},
+  remove: async () => {},
+};
+
+function showTypingWith(connector: ChannelConnector) {
+  return new ShowTypingInChannel(
+    connections,
+    new FindCredential(credentials),
+    connector,
+  );
+}
+
 describe('ShowTypingInChannel', () => {
   it('shows typing to the contact when the connector can', async () => {
     const shown: { address: string; durationMs: number }[] = [];
-    const connector = connectorWith(async (_connection, presence) => {
-      shown.push(presence);
-    });
+    const connector = connectorWith(
+      async (_connection, _credential, presence) => {
+        shown.push(presence);
+      },
+    );
 
-    await new ShowTypingInChannel(connections, connector).execute(typing);
+    await showTypingWith(connector).execute(typing);
 
     expect(shown).toEqual([
       { address: '100000000000001@lid', durationMs: 1500 },
@@ -52,7 +77,7 @@ describe('ShowTypingInChannel', () => {
 
   it('does nothing when the connector cannot show typing', async () => {
     await expect(
-      new ShowTypingInChannel(connections, connectorWith()).execute(typing),
+      showTypingWith(connectorWith()).execute(typing),
     ).resolves.toBeUndefined();
   });
 });

@@ -8,6 +8,7 @@ export const REDACTED_KEYS = [
   'token',
   'password',
   'secret',
+  'secrets',
 ];
 
 export function buildLoggerOptions(

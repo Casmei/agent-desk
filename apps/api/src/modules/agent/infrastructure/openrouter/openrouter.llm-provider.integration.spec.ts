@@ -1,9 +1,7 @@
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { LlmProviderKeyPort } from '../../application/llm-provider-key.port.js';
-import { LlmProviderKey } from '../../domain/llm-provider-key.entity.js';
-import { LlmProviderKeyMissingError } from '../../domain/llm-provider-key-missing.error.js';
+import type { CredentialWithSecrets } from '../../../credentials/application/find-credential.use-case.js';
 import { LlmProviderUnavailableError } from '../../domain/llm-provider-unavailable.error.js';
 import { OpenRouterLlmProvider } from './openrouter.llm-provider.js';
 
@@ -33,19 +31,12 @@ afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-function providerWith(key: LlmProviderKey | null) {
-  const keys: LlmProviderKeyPort = {
-    findByProvider: async () => key,
-    list: async () => [],
-    save: async () => {},
-  };
-  return new OpenRouterLlmProvider(keys, baseUrl);
-}
-
-const storedKey = LlmProviderKey.register({
-  provider: 'openrouter',
-  apiKey: 'sk-or-v1-secret',
-});
+const credential: CredentialWithSecrets = {
+  id: '00000000-0000-7000-8000-0000000000c9',
+  type: 'openrouter',
+  settings: {},
+  secrets: { apiKey: 'sk-or-v1-secret' },
+};
 
 const completion = (text: string) => ({
   id: 'gen-1',
@@ -62,10 +53,11 @@ const completion = (text: string) => ({
 });
 
 describe('OpenRouterLlmProvider', () => {
-  it('sends the model and the messages with the stored key and returns the reply', async () => {
+  it('sends the model and the messages with the API key of the credential', async () => {
     response = { status: 200, body: completion('Temos sim!') };
 
-    const reply = await providerWith(storedKey).complete({
+    const reply = await new OpenRouterLlmProvider(baseUrl).complete({
+      credential,
       model: 'openai/gpt-4o-mini',
       messages: [
         { role: 'system', content: 'Você atende os clientes da loja.' },
@@ -84,18 +76,15 @@ describe('OpenRouterLlmProvider', () => {
     });
   });
 
-  it('fails when no OpenRouter key is registered', async () => {
-    await expect(
-      providerWith(null).complete({ model: 'x/y', messages: [] }),
-    ).rejects.toBeInstanceOf(LlmProviderKeyMissingError);
-    expect(requests).toHaveLength(0);
-  });
-
   it('fails with a provider error when OpenRouter refuses the call', async () => {
     response = { status: 401, body: { error: { message: 'No auth' } } };
 
     await expect(
-      providerWith(storedKey).complete({ model: 'x/y', messages: [] }),
+      new OpenRouterLlmProvider(baseUrl).complete({
+        credential,
+        model: 'x/y',
+        messages: [],
+      }),
     ).rejects.toBeInstanceOf(LlmProviderUnavailableError);
   });
 });

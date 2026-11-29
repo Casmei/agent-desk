@@ -29,6 +29,7 @@ import {
 import { ChannelConnectionNotFoundError } from '../domain/channel-connection-not-found.error.js';
 import type { ChannelConnectionStatus } from '../domain/channel-connection-status.js';
 import { ChannelProviderUnavailableError } from '../domain/channel-provider-unavailable.error.js';
+import { ConnectionCredentialNotFoundError } from '../domain/connection-credential-not-found.error.js';
 import {
   ChannelConnectionResponseDto,
   ChannelConnectionStatusResponseDto,
@@ -85,17 +86,24 @@ export class ChannelConnectionsController {
   @ApiOperation({ summary: 'Cadastra uma conexão de WhatsApp pela Evolution' })
   @ApiCreatedResponse({ type: RegisteredChannelConnectionResponseDto })
   @ApiBadRequestResponse({ description: 'Corpo inválido.' })
-  registerEvolution(
+  @ApiNotFoundResponse({
+    description: 'Credencial da Evolution não encontrada.',
+  })
+  async registerEvolution(
     @Body() dto: RegisterEvolutionConnectionDto,
   ): Promise<RegisteredChannelConnection> {
-    return this.registerChannelConnection.execute({
-      channel: 'whatsapp',
-      connector: 'evolution',
-      connectorSettings: {
-        baseUrl: dto.baseUrl,
-        instanceName: dto.instanceName,
-      },
-      connectorSecrets: { apiKey: dto.apiKey },
-    });
+    try {
+      return await this.registerChannelConnection.execute({
+        channel: 'whatsapp',
+        connector: 'evolution',
+        connectorSettings: { instanceName: dto.instanceName },
+        credentialId: dto.credentialId,
+      });
+    } catch (error) {
+      if (error instanceof ConnectionCredentialNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
   }
 }

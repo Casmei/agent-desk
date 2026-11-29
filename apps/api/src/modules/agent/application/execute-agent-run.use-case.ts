@@ -4,6 +4,7 @@ import {
   type ConversationHistoryMessage,
   ListConversationHistory,
 } from '../../conversations/application/list-conversation-history.use-case.js';
+import { FindCredential } from '../../credentials/application/find-credential.use-case.js';
 import type { Agent } from '../domain/agent.entity.js';
 import { agentInstructions } from '../domain/agent-instructions.js';
 import { AUDIO_INDICATION } from '../domain/audio-indication.js';
@@ -12,7 +13,7 @@ import type {
   AgentRunDiscardReason,
 } from '../domain/agent-run.entity.js';
 import { AgentNotFoundError } from '../domain/agent-not-found.error.js';
-import { LlmProviderKeyMissingError } from '../domain/llm-provider-key-missing.error.js';
+import { LlmCredentialMissingError } from '../domain/llm-credential-missing.error.js';
 import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.error.js';
 import { AgentRunPort } from './agent-run.port.js';
 import { AgentSkillPort } from './agent-skill.port.js';
@@ -38,6 +39,7 @@ export class ExecuteAgentRun {
     private readonly agentSkills: AgentSkillPort,
     private readonly listConversationHistory: ListConversationHistory,
     private readonly listContactMessages: ListContactMessages,
+    private readonly findCredential: FindCredential,
     private readonly llm: LlmProvider,
     private readonly agentRuns: AgentRunPort,
     private readonly deliverAgentReply: DeliverAgentReply,
@@ -102,6 +104,14 @@ export class ExecuteAgentRun {
   }
 
   private async reply(run: AgentRun, agent: Agent): Promise<string> {
+    const credential = agent.credentialId
+      ? await this.findCredential.execute({
+          credentialId: agent.credentialId,
+          type: this.llm.credentialType,
+        })
+      : null;
+    if (!credential) throw new LlmCredentialMissingError(agent.id);
+
     const skills = await this.agentSkills.skillsOf(agent.id);
     const history = await this.listConversationHistory.execute({
       conversationId: run.conversationId,
@@ -109,6 +119,7 @@ export class ExecuteAgentRun {
       limit: agent.historyMessageCount,
     });
     const completion = await this.llm.complete({
+      credential,
       model: agent.model,
       messages: [
         { role: 'system', content: agentInstructions(agent, skills) },
@@ -161,12 +172,10 @@ function toLlmMessage(message: ConversationHistoryMessage): LlmMessage {
 function isExpectedFailure(
   error: unknown,
 ): error is
-  | LlmProviderUnavailableError
-  | LlmProviderKeyMissingError
-  | AgentNotFoundError {
+  LlmProviderUnavailableError | LlmCredentialMissingError | AgentNotFoundError {
   return (
     error instanceof LlmProviderUnavailableError ||
-    error instanceof LlmProviderKeyMissingError ||
+    error instanceof LlmCredentialMissingError ||
     error instanceof AgentNotFoundError
   );
 }

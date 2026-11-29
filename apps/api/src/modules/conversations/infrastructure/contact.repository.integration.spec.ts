@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { DatabaseModule } from '../../../shared/database/database.module.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
+import { credentials } from '../../credentials/infrastructure/credentials.schema.js';
 import { Contact } from '../domain/contact.entity.js';
 import { ContactRepository } from './contact.repository.js';
 import {
@@ -23,17 +24,28 @@ describe('ContactRepository', () => {
     await database.db.delete(conversations);
     await database.db.delete(contacts);
     await database.db.delete(channelConnections);
+    await database.db.delete(credentials);
   }
 
   async function aConnection(): Promise<string> {
     const id = randomUUIDv7();
     const now = new Date();
+    const credentialId = randomUUIDv7();
+    await database.db.insert(credentials).values({
+      id: credentialId,
+      type: 'evolution',
+      name: 'Evolution da loja',
+      settings: {},
+      secretsEncrypted: 'ad-v1-fake',
+      createdAt: now,
+      updatedAt: now,
+    });
     await database.db.insert(channelConnections).values({
       id,
       channel: 'whatsapp',
       connector: 'evolution',
       connectorSettings: {},
-      connectorSecretsEncrypted: 'ad-v1-fake',
+      credentialId,
       webhookTokenHash: 'fake-hash',
       createdAt: now,
       updatedAt: now,

@@ -1,9 +1,15 @@
+import type {
+  CredentialType,
+  CredentialWithSecrets,
+} from '../../credentials/application/find-credential.use-case.js';
+
 export interface LlmMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
 }
 
 export interface LlmCompletionInput {
+  credential: CredentialWithSecrets;
   model: string;
   messages: LlmMessage[];
 }
@@ -13,9 +19,8 @@ export interface LlmCompletion {
 }
 
 export abstract class LlmProvider {
-  /**
-   * Fails with LlmProviderKeyMissingError when no key is registered and with
-   * LlmProviderUnavailableError when the provider fails or refuses the call.
-   */
+  /** The credential type the provider is called with. */
+  abstract readonly credentialType: CredentialType;
+  /** Fails with LlmProviderUnavailableError when the provider fails or refuses the call. */
   abstract complete(input: LlmCompletionInput): Promise<LlmCompletion>;
 }

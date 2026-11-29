@@ -1,6 +1,6 @@
 # 0016. Cifra de segredos em repouso com AES-256-GCM
 
-- **Status:** Aceita
+- **Status:** Aceita. A alternativa da tabela central foi revista pela [ADR 0026](0026-centralized-credentials.md), que criou a credencial.
 - **Data:** 2026-11-27
 - **Quem decidiu:** dono do projeto
 

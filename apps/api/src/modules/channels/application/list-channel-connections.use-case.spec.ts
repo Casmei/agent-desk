@@ -4,15 +4,12 @@ import type { ChannelConnectionPort } from './channel-connection.port.js';
 import { ListChannelConnections } from './list-channel-connections.use-case.js';
 
 describe('ListChannelConnections', () => {
-  it('lists the connections without their secrets', async () => {
+  it('lists the connections without the webhook token hash', async () => {
     const connection = ChannelConnection.register({
       channel: 'whatsapp',
       connector: 'evolution',
-      connectorSettings: {
-        baseUrl: 'http://localhost:8080',
-        instanceName: 'store',
-      },
-      connectorSecrets: { apiKey: 'evo-api-key-123' },
+      connectorSettings: { instanceName: 'store' },
+      credentialId: '0197c4e0-0000-7000-8000-0000000000c1',
     }).connection;
     const connections: ChannelConnectionPort = {
       save: async () => {},
@@ -24,8 +21,6 @@ describe('ListChannelConnections', () => {
 
     expect(output).toHaveLength(1);
     expect(output[0]).toMatchObject({ id: connection.id });
-    expect(output[0]).not.toHaveProperty('connectorSecrets');
     expect(output[0]).not.toHaveProperty('webhookTokenHash');
-    expect(JSON.stringify(output)).not.toContain('evo-api-key-123');
   });
 });
