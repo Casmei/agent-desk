@@ -266,4 +266,31 @@ describe('MessageRepository', () => {
       ),
     ).toBe(false);
   });
+
+  it('finds the pending outbound message whose echo arrives before its external id is recorded', async () => {
+    const conversation = await aConversation();
+    const pending = Message.send({
+      channelConnectionId: conversation.channelConnectionId,
+      conversationId: conversation.id,
+      author: 'agent',
+      text: 'Temos sim!',
+    });
+    await repository.addIfAbsent(pending);
+    const pendingOutbound = (text: string) =>
+      repository.hasPendingOutbound({
+        channelConnectionId: conversation.channelConnectionId,
+        contactAddress: '100000000000001@lid',
+        text,
+      });
+
+    expect(await pendingOutbound('Temos sim!')).toBe(true);
+    expect(await pendingOutbound('Outro texto')).toBe(false);
+
+    await repository.recordDelivery(pending.id, {
+      status: 'sent',
+      externalId: 'SENTMSG00000001',
+    });
+
+    expect(await pendingOutbound('Temos sim!')).toBe(false);
+  });
 });

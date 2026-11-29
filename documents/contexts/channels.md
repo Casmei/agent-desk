@@ -49,7 +49,7 @@ Regras:
 - **Status da conexão** (`ChannelConnectionStatus`): o usuário consulta pela API de gestão (`GET /channel-connections/:id/status`) o status que o provedor informa: `connected`, `connecting` ou `disconnected`. Na Evolution, `open` é `connected` e `close` é `disconnected`. Se o provedor não responde em 5 s ou responde com erro, a API devolve `502` com uma mensagem clara, sem cair.
 - O conector envia texto pela conexão e devolve o id externo do provedor. Quem chama é o consumidor da fila `message-delivery`, que entrega as mensagens de saída gravadas pelas [conversas](conversations.md) ([ADR 0022](../../tech-docs/decisions/0022-conversation-records-queue-delivers.md)): ele envia, grava `sent` com o id externo e, depois de 3 tentativas sem sucesso, grava `failed`, com log de erro. Uma mensagem que já não está `pending` não é enviada de novo. Esse id permite reconhecer o eco da mensagem depois.
 - O número do negócio é o número conectado (`ChannelConnection`). O humano "fala na conversa" quando responde pelo WhatsApp desse mesmo número (celular ou WhatsApp Web).
-- O eco de uma mensagem enviada pelo sistema pode chegar antes de o envio terminar. O conector precisa tratar esse caso.
+- O eco de uma mensagem enviada pelo sistema pode chegar antes de o envio terminar. O `RecognizeEcho` trata esse caso pela mensagem de saída ainda `pending` (ver [conversas](conversations.md)).
 - O "digitando…" é uma **capacidade opcional** do conector. Um conector sem ela só aplica o atraso da simulação de digitação.
 - O usuário consulta o status da conexão pela API de gestão.
 

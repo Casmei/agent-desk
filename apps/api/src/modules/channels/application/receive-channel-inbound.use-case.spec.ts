@@ -6,7 +6,10 @@ import type {
   RecordInboundMessage,
   RecordInboundMessageInput,
 } from '../../conversations/application/record-inbound-message.use-case.js';
-import type { RecognizeEcho } from '../../conversations/application/recognize-echo.use-case.js';
+import type {
+  RecognizeEcho,
+  RecognizeEchoInput,
+} from '../../conversations/application/recognize-echo.use-case.js';
 import type { ChannelInbound } from '../domain/channel-inbound.js';
 import type { ChannelConnector } from './channel-connector.port.js';
 import { ReceiveChannelInbound } from './receive-channel-inbound.use-case.js';
@@ -43,7 +46,7 @@ function receiveWith({
   const normalized: unknown[] = [];
   const recorded: RecordInboundMessageInput[] = [];
   const openedWindows: string[] = [];
-  const echoChecks: { channelConnectionId: string; externalId: string }[] = [];
+  const echoChecks: RecognizeEchoInput[] = [];
   const connector: ChannelConnector = {
     credentialType: 'evolution',
     normalizeInbound: (payload) => {
@@ -68,10 +71,7 @@ function receiveWith({
     execute: async () => agent,
   } as unknown as FindAgentForNewConversations;
   const recognizeEcho = {
-    execute: async (input: {
-      channelConnectionId: string;
-      externalId: string;
-    }) => {
+    execute: async (input: RecognizeEchoInput) => {
       echoChecks.push(input);
       return true;
     },
@@ -186,7 +186,12 @@ describe('ReceiveChannelInbound', () => {
     await receive.execute({ connectionId: 'connection-id', payload: {} });
 
     expect(echoChecks).toEqual([
-      { channelConnectionId: 'connection-id', externalId: 'SENTMSG00000001' },
+      {
+        channelConnectionId: 'connection-id',
+        contactAddress: '100000000000001@lid',
+        externalId: 'SENTMSG00000001',
+        content: { type: 'text', text: 'Oi' },
+      },
     ]);
     expect(recorded).toEqual([]);
     expect(openedWindows).toEqual([]);
