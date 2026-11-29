@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { AgentRunPort } from '../application/agent-run.port.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
@@ -33,6 +33,32 @@ export class AgentRunRepository implements AgentRunPort {
       .returning({ id: agentRuns.id });
     return inserted.length > 0;
   }
+
+  async finish(run: AgentRun): Promise<void> {
+    await this.database.db
+      .update(agentRuns)
+      .set({
+        status: run.status,
+        finishedAt: run.finishedAt,
+        discardReason: run.discardReason,
+        updatedAt: run.updatedAt,
+      })
+      .where(eq(agentRuns.id, run.id));
+  }
+
+  async failStale(conversationId: string, startedBefore: Date): Promise<void> {
+    const now = new Date();
+    await this.database.db
+      .update(agentRuns)
+      .set({ status: 'failed', finishedAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(agentRuns.conversationId, conversationId),
+          eq(agentRuns.status, 'running'),
+          lt(agentRuns.startedAt, startedBefore),
+        ),
+      );
+  }
 }
 
 function toRow(run: AgentRun): AgentRunRow {
@@ -44,6 +70,7 @@ function toRow(run: AgentRun): AgentRunRow {
     batchUntil: run.batchUntil,
     startedAt: run.startedAt,
     finishedAt: run.finishedAt,
+    discardReason: run.discardReason,
     createdAt: run.createdAt,
     updatedAt: run.updatedAt,
   };

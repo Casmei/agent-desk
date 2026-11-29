@@ -51,6 +51,8 @@ Regras:
 - O "digitando…" é uma **capacidade opcional** do conector. Um conector sem ela só aplica o atraso da simulação de digitação.
 - O usuário consulta o status da conexão pela API de gestão.
 
+- **"Digitando…" (capacidade opcional do conector, REQ-CH-07):** o pedido chega pela fila de entrega, como o job `show-typing`, sem novas tentativas (perder um "digitando…" não faz mal). O conector que tem a capacidade mostra a presença ao contato; na Evolution, `POST /chat/sendPresence/{instância}` com `presence: composing`. Sem a capacidade, nada é enviado, e o atraso da simulação continua valendo.
+
 ## Eventos que emite / consome
 
 - **Emite:** nenhum evento do domínio próprio. O resultado da normalização segue para o contexto de [conversas](conversations.md), que grava a mensagem.

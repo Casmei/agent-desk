@@ -83,4 +83,23 @@ describe('EvolutionConnector against an Evolution server', () => {
       }),
     ).rejects.toBeInstanceOf(ChannelProviderUnavailableError);
   });
+
+  it('shows typing to the contact for the given time', async () => {
+    evolution.respond('/chat/sendPresence/store', 201, {});
+
+    await connector.showTyping(connectionTo(evolution.baseUrl), {
+      address: '100000000000001@lid',
+      durationMs: 1500,
+    });
+
+    expect(evolution.requests.at(-1)).toMatchObject({
+      method: 'POST',
+      path: '/chat/sendPresence/store',
+      body: {
+        number: '100000000000001@lid',
+        presence: 'composing',
+        delay: 1500,
+      },
+    });
+  });
 });

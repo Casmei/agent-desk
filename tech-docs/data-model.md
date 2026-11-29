@@ -177,10 +177,11 @@ A execução do agente (`AgentRun`): um ciclo do agente sobre um lote de mensage
 | `id` | `uuid` | uuid v7, gerado no domínio. |
 | `conversation_id` | `uuid` | FK para `conversations` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
 | `agent_id` | `uuid` | FK para `agents`. |
-| `status` | `text` | Estado da execução. No M3.4, só `running`; os estados de fim entram nos itens seguintes. |
+| `status` | `text` | Estado da execução (`AgentRunStatus`): `running`, `completed`, `failed` ou `discarded`. |
 | `batch_until` | `timestamptz` | `sent_at` da última mensagem do contato do lote. O lote da próxima execução começa depois dele. |
 | `started_at` | `timestamptz` | Início da execução. |
 | `finished_at` | `timestamptz`, anulável | Fim da execução. Nulo enquanto ela roda. |
+| `discard_reason` | `text`, anulável | Motivo do descarte (`AgentRunDiscarded`): `human_takeover`. Preenchido se, e só se, `status = 'discarded'`. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `agent_runs_conversation_id_key` (único parcial, `where status = 'running'`), que garante uma execução rodando por conversa; `agent_runs_conversation_id_idx` (`conversation_id`, `started_at`), para a FK e a busca da última execução; e `agent_runs_agent_id_idx`, para a FK do agente.
+Índices: `agent_runs_conversation_id_key` (único parcial, `where status = 'running'`), que garante uma execução rodando por conversa; `agent_runs_conversation_id_idx` (`conversation_id`, `started_at`), para a FK e a busca da última execução; e `agent_runs_agent_id_idx`, para a FK do agente. Restrição: `agent_runs_status_discard_reason_check`, que amarra o motivo ao status `discarded`.

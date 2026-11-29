@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  ConversationHistoryMessage,
+  ListConversationHistory,
+} from '../../conversations/application/list-conversation-history.use-case.js';
+import { Agent } from '../domain/agent.entity.js';
+import { AgentRun } from '../domain/agent-run.entity.js';
+import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.error.js';
+import { Skill } from '../domain/skill.entity.js';
+import type { AgentRunPort } from './agent-run.port.js';
+import type { AgentSkillPort } from './agent-skill.port.js';
+import type { AgentPort } from './agent.port.js';
+import type { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
+import { ExecuteAgentRun } from './execute-agent-run.use-case.js';
+import type { LlmCompletionInput, LlmProvider } from './llm-provider.port.js';
+
+const agent = Agent.create({
+  name: 'Atendente da loja',
+  model: 'openai/gpt-4o-mini',
+  instructions: 'Você atende os clientes da loja.',
+  historyMessageCount: 3,
+});
+const exchanges = Skill.create({
+  name: 'Política de trocas',
+  instructions: 'Trocas em até 7 dias com nota fiscal.',
+});
+const run = AgentRun.start({
+  conversationId: '00000000-0000-7000-8000-0000000000c1',
+  agentId: agent.id,
+  batchUntil: new Date(1795800010_000),
+});
+const history: ConversationHistoryMessage[] = [
+  { author: 'contact', content: 'Oi', sentAt: new Date(1795800000_000) },
+  {
+    author: 'human',
+    content: 'Olá! Já te ajudo.',
+    sentAt: new Date(1795800005_000),
+  },
+  {
+    author: 'contact',
+    content: 'Tem camiseta azul?',
+    sentAt: new Date(1795800010_000),
+  },
+];
+
+function executeWith(
+  complete: LlmProvider['complete'],
+  delivered: 'sent' | 'owner_is_human' = 'sent',
+) {
+  const deliveredTexts: string[] = [];
+  const calls: LlmCompletionInput[] = [];
+  const finished: AgentRun[] = [];
+  const historyAsked: { until: Date; limit: number }[] = [];
+  const agents: AgentPort = {
+    list: async () => [agent],
+    findById: async () => agent,
+    save: async () => {},
+  };
+  const agentSkills: AgentSkillPort = {
+    associate: async () => {},
+    dissociate: async () => {},
+    skillsOf: async () => [exchanges],
+  };
+  const listConversationHistory = {
+    execute: async ({ until, limit }: { until: Date; limit: number }) => {
+      historyAsked.push({ until, limit });
+      return history;
+    },
+  } as unknown as ListConversationHistory;
+  const llm: LlmProvider = {
+    complete: async (input) => {
+      calls.push(input);
+      return complete(input);
+    },
+  };
+  const agentRuns: AgentRunPort = {
+    lastOf: async () => null,
+    startIfIdle: async () => true,
+    finish: async (finishedRun) => {
+      finished.push(finishedRun);
+    },
+    failStale: async () => {},
+  };
+  const deliverAgentReply = {
+    execute: async ({ text }: { text: string }) => {
+      deliveredTexts.push(text);
+      return delivered;
+    },
+  } as unknown as DeliverAgentReply;
+  return {
+    execute: new ExecuteAgentRun(
+      agents,
+      agentSkills,
+      listConversationHistory,
+      llm,
+      agentRuns,
+      deliverAgentReply,
+    ),
+    deliveredTexts,
+    calls,
+    finished,
+    historyAsked,
+  };
+}
+
+describe('ExecuteAgentRun', () => {
+  it('asks the model with the instructions, the skills and the recent history', async () => {
+    const { execute, calls, historyAsked } = executeWith(async () => ({
+      text: 'Temos sim!',
+    }));
+
+    await execute.execute(run);
+
+    expect(historyAsked).toEqual([{ until: run.batchUntil, limit: 3 }]);
+    expect(calls).toEqual([
+      {
+        model: 'openai/gpt-4o-mini',
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Você atende os clientes da loja.\n\n## Política de trocas\n\nTrocas em até 7 dias com nota fiscal.',
+          },
+          { role: 'user', content: 'Oi' },
+          { role: 'assistant', content: 'Olá! Já te ajudo.' },
+          { role: 'user', content: 'Tem camiseta azul?' },
+        ],
+      },
+    ]);
+  });
+
+  it('delivers the reply of the model and completes the run', async () => {
+    const { execute, finished, deliveredTexts } = executeWith(async () => ({
+      text: 'Temos sim!',
+    }));
+
+    const executed = await execute.execute(run);
+
+    expect(deliveredTexts).toEqual(['Temos sim!']);
+    expect(executed).toEqual({ outcome: 'replied', text: 'Temos sim!' });
+    expect(finished[0]).toMatchObject({ id: run.id, status: 'completed' });
+    expect(finished[0]?.finishedAt).toBeInstanceOf(Date);
+  });
+
+  it('fails the run when the model provider fails', async () => {
+    const { execute, finished } = executeWith(async () => {
+      throw new LlmProviderUnavailableError();
+    });
+
+    const executed = await execute.execute(run);
+
+    expect(executed).toEqual({
+      outcome: 'failed',
+      reason: 'LlmProviderUnavailableError',
+    });
+    expect(finished[0]).toMatchObject({ id: run.id, status: 'failed' });
+  });
+
+  it('discards the run when a human took the conversation before the reply went out', async () => {
+    const { execute, finished } = executeWith(
+      async () => ({ text: 'Temos sim!' }),
+      'owner_is_human',
+    );
+
+    const executed = await execute.execute(run);
+
+    expect(executed).toEqual({
+      outcome: 'discarded',
+      reason: 'human_takeover',
+    });
+    expect(finished[0]).toMatchObject({
+      status: 'discarded',
+      discardReason: 'human_takeover',
+    });
+  });
+});

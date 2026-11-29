@@ -7,6 +7,7 @@ import { MessagePort } from './message.port.js';
 
 export interface SendConversationMessageInput {
   conversationId: string;
+  author: 'agent' | 'human';
   text: string;
 }
 
@@ -39,7 +40,7 @@ export class SendConversationMessage {
     const message = Message.send({
       channelConnectionId: conversation.channelConnectionId,
       conversationId: conversation.id,
-      author: 'human',
+      author: input.author,
       text: input.text,
     });
     await this.messages.addIfAbsent(message);

@@ -46,4 +46,23 @@ describe('MessageDeliveryQueue', () => {
       opts: { attempts: 3, backoff: { type: 'exponential', delay: 1000 } },
     });
   });
+
+  it('schedules showing typing to the contact once, without retries', async () => {
+    await delivery.showTyping({
+      channelConnectionId: 'connection-id',
+      contactAddress: '100000000000001@lid',
+      durationMs: 1500,
+    });
+
+    const [job] = await queue.getJobs(['waiting']);
+    expect(job).toMatchObject({
+      name: 'show-typing',
+      data: {
+        channelConnectionId: 'connection-id',
+        contactAddress: '100000000000001@lid',
+        durationMs: 1500,
+      },
+      opts: { attempts: 1 },
+    });
+  });
 });

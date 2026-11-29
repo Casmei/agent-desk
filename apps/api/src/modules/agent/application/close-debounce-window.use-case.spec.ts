@@ -6,6 +6,7 @@ import type {
 } from '../../conversations/application/list-contact-messages.use-case.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
 import type { AgentRunPort } from './agent-run.port.js';
+import type { ExecuteAgentRun } from './execute-agent-run.use-case.js';
 import { CloseDebounceWindow } from './close-debounce-window.use-case.js';
 
 const conversationId = '00000000-0000-7000-8000-0000000000c1';
@@ -31,6 +32,8 @@ function closeWith({
 }) {
   const asked: { sentAfter: Date | null }[] = [];
   const started: AgentRun[] = [];
+  const executed: AgentRun[] = [];
+  const staleChecks: { conversationId: string; startedBefore: Date }[] = [];
   const getConversationOwner = {
     execute: async () => owner,
   } as unknown as GetConversationOwner;
@@ -46,15 +49,28 @@ function closeWith({
       if (idle) started.push(run);
       return idle;
     },
+    finish: async () => {},
+    failStale: async (staleConversationId, startedBefore) => {
+      staleChecks.push({ conversationId: staleConversationId, startedBefore });
+    },
   };
+  const executeAgentRun = {
+    execute: async (run: AgentRun) => {
+      executed.push(run);
+      return { outcome: 'replied', text: 'Oi!' };
+    },
+  } as unknown as ExecuteAgentRun;
   return {
     close: new CloseDebounceWindow(
       getConversationOwner,
       listContactMessages,
       agentRuns,
+      executeAgentRun,
     ),
     asked,
     started,
+    executed,
+    staleChecks,
   };
 }
 
@@ -77,6 +93,7 @@ describe('CloseDebounceWindow', () => {
       outcome: 'agent_run_started',
       agentRunId: started[0]?.id,
       messageIds: ['m1', 'm2', 'm3'],
+      executed: { outcome: 'replied', text: 'Oi!' },
     });
   });
 
@@ -126,5 +143,28 @@ describe('CloseDebounceWindow', () => {
     expect(await close.execute({ conversationId })).toEqual({
       outcome: 'agent_run_in_progress',
     });
+  });
+
+  it('executes the agent run it started', async () => {
+    const { close, started, executed } = closeWith({
+      messages: [message('m1', 0)],
+    });
+
+    await close.execute({ conversationId });
+
+    expect(executed).toEqual(started);
+  });
+
+  it('fails a run stuck for more than 5 minutes before starting a new one', async () => {
+    const { close, staleChecks } = closeWith({ messages: [message('m1', 0)] });
+    const before = Date.now();
+
+    await close.execute({ conversationId });
+
+    expect(staleChecks).toHaveLength(1);
+    expect(staleChecks[0]?.conversationId).toBe(conversationId);
+    expect(
+      before - (staleChecks[0]?.startedBefore.getTime() ?? 0),
+    ).toBeGreaterThanOrEqual(5 * 60 * 1000);
   });
 });

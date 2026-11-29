@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { env } from '../../shared/config/env.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { CloseDebounceWindow } from './application/close-debounce-window.use-case.js';
 import {
@@ -26,14 +27,18 @@ import { SkillPort } from './application/skill.port.js';
 import { UpdateSkill } from './application/update-skill.use-case.js';
 import { SkillRepository } from './infrastructure/skill.repository.js';
 import { SkillsController } from './interface/skills.controller.js';
+import { DeliverAgentReply } from './application/deliver-agent-reply.use-case.js';
+import { ExecuteAgentRun } from './application/execute-agent-run.use-case.js';
 import { FindAgentForNewConversations } from './application/find-agent-for-new-conversations.use-case.js';
 import { ListAgents } from './application/list-agents.use-case.js';
 import { UpdateAgent } from './application/update-agent.use-case.js';
 import { AgentRepository } from './infrastructure/agent.repository.js';
 import { AgentsController } from './interface/agents.controller.js';
 import { ListLlmProviderKeys } from './application/list-llm-provider-keys.use-case.js';
+import { LlmProvider } from './application/llm-provider.port.js';
 import { LlmProviderKeyPort } from './application/llm-provider-key.port.js';
 import { SaveLlmProviderKey } from './application/save-llm-provider-key.use-case.js';
+import { OpenRouterLlmProvider } from './infrastructure/openrouter/openrouter.llm-provider.js';
 import { LlmProviderKeyRepository } from './infrastructure/llm-provider-key.repository.js';
 import { LlmProviderKeysController } from './interface/llm-provider-keys.controller.js';
 
@@ -55,6 +60,8 @@ import { LlmProviderKeysController } from './interface/llm-provider-keys.control
     FindAgentForNewConversations,
     OpenDebounceWindow,
     CloseDebounceWindow,
+    ExecuteAgentRun,
+    DeliverAgentReply,
     DebounceWindowConsumer,
     { provide: DebounceWindowPort, useClass: DebounceWindowQueue },
     { provide: AgentRunPort, useClass: AgentRunRepository },
@@ -71,6 +78,12 @@ import { LlmProviderKeysController } from './interface/llm-provider-keys.control
     SaveLlmProviderKey,
     ListLlmProviderKeys,
     { provide: LlmProviderKeyPort, useClass: LlmProviderKeyRepository },
+    {
+      provide: LlmProvider,
+      useFactory: (keys: LlmProviderKeyPort) =>
+        new OpenRouterLlmProvider(keys, env.OPENROUTER_BASE_URL),
+      inject: [LlmProviderKeyPort],
+    },
   ],
   exports: [FindAgentForNewConversations, OpenDebounceWindow],
 })

@@ -42,6 +42,7 @@ function recordWith({
   };
   const conversations: ConversationPort = {
     findById: async () => null,
+    destinationOf: async () => null,
     findByContact: async () => conversation,
     addIfAbsent: async (newConversation) => {
       added.conversations.push(newConversation);
@@ -50,6 +51,7 @@ function recordWith({
   };
   const messages: MessagePort = {
     contactMessagesOf: async () => [],
+    historyOf: async () => [],
     findDelivery: async () => null,
     recordDelivery: async () => {},
     addIfAbsent: async (message) => {
