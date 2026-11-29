@@ -20,9 +20,16 @@ import {
   ReleaseConversation,
   type ReleasedConversation,
 } from '../application/release-conversation.use-case.js';
+import {
+  TakeOverConversation,
+  type TakenOverConversation,
+} from '../application/take-over-conversation.use-case.js';
 import { ConversationNeverHadAgentError } from '../domain/conversation-never-had-agent.error.js';
 import { ConversationNotFoundError } from '../domain/conversation-not-found.error.js';
-import { ReleasedConversationResponseDto } from './release-conversation.dto.js';
+import {
+  ReleasedConversationResponseDto,
+  TakenOverConversationResponseDto,
+} from './conversation-owner.dto.js';
 
 @ApiTags('conversations')
 @ApiSecurity('admin-token')
@@ -30,8 +37,32 @@ import { ReleasedConversationResponseDto } from './release-conversation.dto.js';
   description: 'Sem o x-admin-token ou com valor errado.',
 })
 @Controller('conversations')
-export class ConversationReleaseController {
-  constructor(private readonly releaseConversation: ReleaseConversation) {}
+export class ConversationOwnerController {
+  constructor(
+    private readonly releaseConversation: ReleaseConversation,
+    private readonly takeOverConversation: TakeOverConversation,
+  ) {}
+
+  @Post(':conversationId/takeover')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'O humano assume a conversa; o agente fica em silêncio até a devolução',
+  })
+  @ApiOkResponse({ type: TakenOverConversationResponseDto })
+  @ApiNotFoundResponse({ description: 'Conversa não encontrada.' })
+  async takeOver(
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+  ): Promise<TakenOverConversation> {
+    try {
+      return await this.takeOverConversation.execute({ conversationId });
+    } catch (error) {
+      if (error instanceof ConversationNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
 
   @Post(':conversationId/release')
   @HttpCode(200)

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface SaveLlmProviderKeyDto {
-  apiKey: string;
-}
+/**
+ * Dados do canal do contato (`ContactDetails`).
+ */
+export type ContactResponseDtoDetails = { [key: string]: unknown };

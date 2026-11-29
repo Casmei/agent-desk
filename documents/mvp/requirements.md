@@ -102,7 +102,7 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ### REQ-CV-03 Humano assume ao falar
 
-**Enunciado.** Quando chega pelo conector uma mensagem enviada pelo número do negócio que não foi enviada pelo sistema, ocorre um `HumanTakeover`: o dono da conversa passa a ser humano e a mensagem é gravada com autor `human`.
+**Enunciado.** Quando chega pelo conector uma mensagem enviada pelo número do negócio que não foi enviada pelo sistema, ocorre um `HumanTakeover`: o dono da conversa passa a ser humano e a mensagem é gravada com autor `human`. O humano também assume pelo painel, por um endpoint da API (`POST /conversations/:conversationId/takeover`), antes de responder por ele.
 
 **Critério de aceite.** Uma mensagem `fromMe` desconhecida em uma conversa cujo dono é o agente muda o dono para humano e emite o evento de handoff. Uma `AgentRun` em andamento nessa conversa é descartada com o motivo `human_takeover`.
 

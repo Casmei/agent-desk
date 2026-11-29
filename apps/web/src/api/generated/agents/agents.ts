@@ -26,6 +26,7 @@ import type {
 
 import type {
   AgentResponseDto,
+  AgentToolResponseDto,
   CreateAgentDto,
   SkillResponseDto,
   UpdateAgentDto
@@ -561,4 +562,250 @@ export const useAgentSkillsDissociate = <TError = void,
         TContext
       > => {
       return useMutation(getAgentSkillsDissociateMutationOptions(options), queryClient);
+    }
+    export const getAgentToolsListUrl = (agentId: string,) => {
+
+
+
+
+  return `/agents/${agentId}/tools`
+}
+
+/**
+ * @summary Lista as ferramentas do agente, na ordem em que foram associadas
+ */
+export const agentToolsList = async (agentId: string, options?: Parameters<typeof httpClient>[1]): Promise<AgentToolResponseDto[]> => {
+
+  return httpClient<AgentToolResponseDto[]>(getAgentToolsListUrl(agentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAgentToolsListQueryKey = (agentId: string,) => {
+    return [
+    `/agents/${agentId}/tools`
+    ] as const;
+    }
+
+
+export const getAgentToolsListQueryOptions = <TData = Awaited<ReturnType<typeof agentToolsList>>, TError = void>(agentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentToolsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAgentToolsListQueryKey(agentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof agentToolsList>>> = ({ signal }) => agentToolsList(agentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: agentId !== null && agentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof agentToolsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AgentToolsListQueryResult = NonNullable<Awaited<ReturnType<typeof agentToolsList>>>
+export type AgentToolsListQueryError = void
+
+
+/** @summary Lista as ferramentas do agente, na ordem em que foram associadas */
+export function useAgentToolsList<TData = Awaited<ReturnType<typeof agentToolsList>>, TError = void>(
+ agentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentToolsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof agentToolsList>>,
+          TError,
+          Awaited<ReturnType<typeof agentToolsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as ferramentas do agente, na ordem em que foram associadas */
+export function useAgentToolsList<TData = Awaited<ReturnType<typeof agentToolsList>>, TError = void>(
+ agentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentToolsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof agentToolsList>>,
+          TError,
+          Awaited<ReturnType<typeof agentToolsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as ferramentas do agente, na ordem em que foram associadas */
+export function useAgentToolsList<TData = Awaited<ReturnType<typeof agentToolsList>>, TError = void>(
+ agentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentToolsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as ferramentas do agente, na ordem em que foram associadas */
+export function useAgentToolsList<TData = Awaited<ReturnType<typeof agentToolsList>>, TError = void>(
+ agentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentToolsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAgentToolsListQueryOptions(agentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAgentToolsAssociateUrl = (agentId: string,
+    toolId: string,) => {
+
+
+
+
+  return `/agents/${agentId}/tools/${toolId}`
+}
+
+/**
+ * @summary Associa a ferramenta ao agente (idempotente)
+ */
+export const agentToolsAssociate = async (agentId: string,
+    toolId: string, options?: Parameters<typeof httpClient>[1]): Promise<void> => {
+
+  return httpClient<void>(getAgentToolsAssociateUrl(agentId,toolId),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getAgentToolsAssociateMutationKey = () => ['agentToolsAssociate'] as const;
+
+export const getAgentToolsAssociateMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agentToolsAssociate>>, TError,AgentToolsAssociateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof agentToolsAssociate>>, TError,AgentToolsAssociateMutationVariables, TContext> => {
+
+const mutationKey = getAgentToolsAssociateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof agentToolsAssociate>>, AgentToolsAssociateMutationVariables> = (props) => {
+          const {agentId,toolId} = props ?? {};
+
+          return  agentToolsAssociate(agentId,toolId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AgentToolsAssociateMutationResult = NonNullable<Awaited<ReturnType<typeof agentToolsAssociate>>>
+
+    export type AgentToolsAssociateMutationError = void
+    export type AgentToolsAssociateMutationVariables = {agentId: string;toolId: string}
+
+    /** @summary Associa a ferramenta ao agente (idempotente) */
+export const useAgentToolsAssociate = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agentToolsAssociate>>, TError,AgentToolsAssociateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof agentToolsAssociate>>,
+        TError,
+        AgentToolsAssociateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAgentToolsAssociateMutationOptions(options), queryClient);
+    }
+    export const getAgentToolsDissociateUrl = (agentId: string,
+    toolId: string,) => {
+
+
+
+
+  return `/agents/${agentId}/tools/${toolId}`
+}
+
+/**
+ * @summary Desassocia a ferramenta do agente, sem apagá-la (idempotente)
+ */
+export const agentToolsDissociate = async (agentId: string,
+    toolId: string, options?: Parameters<typeof httpClient>[1]): Promise<void> => {
+
+  return httpClient<void>(getAgentToolsDissociateUrl(agentId,toolId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAgentToolsDissociateMutationKey = () => ['agentToolsDissociate'] as const;
+
+export const getAgentToolsDissociateMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agentToolsDissociate>>, TError,AgentToolsDissociateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof agentToolsDissociate>>, TError,AgentToolsDissociateMutationVariables, TContext> => {
+
+const mutationKey = getAgentToolsDissociateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof agentToolsDissociate>>, AgentToolsDissociateMutationVariables> = (props) => {
+          const {agentId,toolId} = props ?? {};
+
+          return  agentToolsDissociate(agentId,toolId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AgentToolsDissociateMutationResult = NonNullable<Awaited<ReturnType<typeof agentToolsDissociate>>>
+
+    export type AgentToolsDissociateMutationError = void
+    export type AgentToolsDissociateMutationVariables = {agentId: string;toolId: string}
+
+    /** @summary Desassocia a ferramenta do agente, sem apagá-la (idempotente) */
+export const useAgentToolsDissociate = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agentToolsDissociate>>, TError,AgentToolsDissociateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof agentToolsDissociate>>,
+        TError,
+        AgentToolsDissociateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAgentToolsDissociateMutationOptions(options), queryClient);
     }

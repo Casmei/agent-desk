@@ -6,18 +6,35 @@
  * OpenAPI spec version: 1.0.0
  */
 import {
-  useMutation
+  useMutation,
+  useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
   QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
-  UseMutationResult
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  ConversationListPageResponseDto,
+  ConversationMessagePageResponseDto,
+  ConversationMessagesListParams,
+  ConversationOwnershipResponseDto,
+  ConversationSummaryResponseDto,
+  ConversationsListParams,
   MessageResponseDto,
-  SendMessageDto
+  ReleasedConversationResponseDto,
+  SendMessageDto,
+  TakenOverConversationResponseDto
 } from '../model';
 
 import { httpClient } from '../../http-client.ts';
@@ -45,6 +62,443 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   }
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
+
+export const getConversationsListUrl = (params?: ConversationsListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/conversations?${stringifiedParams}` : `/conversations`
+}
+
+/**
+ * @summary Lista as conversas pela última mensagem, da mais nova para a mais antiga
+ */
+export const conversationsList = async (params?: ConversationsListParams, options?: Parameters<typeof httpClient>[1]): Promise<ConversationListPageResponseDto> => {
+
+  return httpClient<ConversationListPageResponseDto>(getConversationsListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getConversationsListQueryKey = (params?: ConversationsListParams,) => {
+    return [
+    `/conversations`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getConversationsListQueryOptions = <TData = Awaited<ReturnType<typeof conversationsList>>, TError = void>(params?: ConversationsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getConversationsListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof conversationsList>>> = ({ signal }) => conversationsList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof conversationsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ConversationsListQueryResult = NonNullable<Awaited<ReturnType<typeof conversationsList>>>
+export type ConversationsListQueryError = void
+
+
+/** @summary Lista as conversas pela última mensagem, da mais nova para a mais antiga */
+export function useConversationsList<TData = Awaited<ReturnType<typeof conversationsList>>, TError = void>(
+ params: undefined |  ConversationsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof conversationsList>>,
+          TError,
+          Awaited<ReturnType<typeof conversationsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as conversas pela última mensagem, da mais nova para a mais antiga */
+export function useConversationsList<TData = Awaited<ReturnType<typeof conversationsList>>, TError = void>(
+ params?: ConversationsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof conversationsList>>,
+          TError,
+          Awaited<ReturnType<typeof conversationsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as conversas pela última mensagem, da mais nova para a mais antiga */
+export function useConversationsList<TData = Awaited<ReturnType<typeof conversationsList>>, TError = void>(
+ params?: ConversationsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as conversas pela última mensagem, da mais nova para a mais antiga */
+export function useConversationsList<TData = Awaited<ReturnType<typeof conversationsList>>, TError = void>(
+ params?: ConversationsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getConversationsListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getConversationsGetUrl = (conversationId: string,) => {
+
+
+
+
+  return `/conversations/${conversationId}`
+}
+
+/**
+ * @summary Mostra uma conversa: contato, dono e última mensagem
+ */
+export const conversationsGet = async (conversationId: string, options?: Parameters<typeof httpClient>[1]): Promise<ConversationSummaryResponseDto> => {
+
+  return httpClient<ConversationSummaryResponseDto>(getConversationsGetUrl(conversationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getConversationsGetQueryKey = (conversationId: string,) => {
+    return [
+    `/conversations/${conversationId}`
+    ] as const;
+    }
+
+
+export const getConversationsGetQueryOptions = <TData = Awaited<ReturnType<typeof conversationsGet>>, TError = void>(conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsGet>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getConversationsGetQueryKey(conversationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof conversationsGet>>> = ({ signal }) => conversationsGet(conversationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: conversationId !== null && conversationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof conversationsGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ConversationsGetQueryResult = NonNullable<Awaited<ReturnType<typeof conversationsGet>>>
+export type ConversationsGetQueryError = void
+
+
+/** @summary Mostra uma conversa: contato, dono e última mensagem */
+export function useConversationsGet<TData = Awaited<ReturnType<typeof conversationsGet>>, TError = void>(
+ conversationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof conversationsGet>>,
+          TError,
+          Awaited<ReturnType<typeof conversationsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Mostra uma conversa: contato, dono e última mensagem */
+export function useConversationsGet<TData = Awaited<ReturnType<typeof conversationsGet>>, TError = void>(
+ conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof conversationsGet>>,
+          TError,
+          Awaited<ReturnType<typeof conversationsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Mostra uma conversa: contato, dono e última mensagem */
+export function useConversationsGet<TData = Awaited<ReturnType<typeof conversationsGet>>, TError = void>(
+ conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsGet>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Mostra uma conversa: contato, dono e última mensagem */
+export function useConversationsGet<TData = Awaited<ReturnType<typeof conversationsGet>>, TError = void>(
+ conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsGet>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getConversationsGetQueryOptions(conversationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getConversationsOwnershipsUrl = (conversationId: string,) => {
+
+
+
+
+  return `/conversations/${conversationId}/ownerships`
+}
+
+/**
+ * @summary Lista as posses da conversa, da mais antiga até a do dono atual
+ */
+export const conversationsOwnerships = async (conversationId: string, options?: Parameters<typeof httpClient>[1]): Promise<ConversationOwnershipResponseDto[]> => {
+
+  return httpClient<ConversationOwnershipResponseDto[]>(getConversationsOwnershipsUrl(conversationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getConversationsOwnershipsQueryKey = (conversationId: string,) => {
+    return [
+    `/conversations/${conversationId}/ownerships`
+    ] as const;
+    }
+
+
+export const getConversationsOwnershipsQueryOptions = <TData = Awaited<ReturnType<typeof conversationsOwnerships>>, TError = void>(conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsOwnerships>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getConversationsOwnershipsQueryKey(conversationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof conversationsOwnerships>>> = ({ signal }) => conversationsOwnerships(conversationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: conversationId !== null && conversationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof conversationsOwnerships>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ConversationsOwnershipsQueryResult = NonNullable<Awaited<ReturnType<typeof conversationsOwnerships>>>
+export type ConversationsOwnershipsQueryError = void
+
+
+/** @summary Lista as posses da conversa, da mais antiga até a do dono atual */
+export function useConversationsOwnerships<TData = Awaited<ReturnType<typeof conversationsOwnerships>>, TError = void>(
+ conversationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsOwnerships>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof conversationsOwnerships>>,
+          TError,
+          Awaited<ReturnType<typeof conversationsOwnerships>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as posses da conversa, da mais antiga até a do dono atual */
+export function useConversationsOwnerships<TData = Awaited<ReturnType<typeof conversationsOwnerships>>, TError = void>(
+ conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsOwnerships>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof conversationsOwnerships>>,
+          TError,
+          Awaited<ReturnType<typeof conversationsOwnerships>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as posses da conversa, da mais antiga até a do dono atual */
+export function useConversationsOwnerships<TData = Awaited<ReturnType<typeof conversationsOwnerships>>, TError = void>(
+ conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsOwnerships>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as posses da conversa, da mais antiga até a do dono atual */
+export function useConversationsOwnerships<TData = Awaited<ReturnType<typeof conversationsOwnerships>>, TError = void>(
+ conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationsOwnerships>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getConversationsOwnershipsQueryOptions(conversationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getConversationMessagesListUrl = (conversationId: string,
+    params?: ConversationMessagesListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/conversations/${conversationId}/messages?${stringifiedParams}` : `/conversations/${conversationId}/messages`
+}
+
+/**
+ * @summary Lista as mensagens da conversa, da mais nova para a mais antiga
+ */
+export const conversationMessagesList = async (conversationId: string,
+    params?: ConversationMessagesListParams, options?: Parameters<typeof httpClient>[1]): Promise<ConversationMessagePageResponseDto> => {
+
+  return httpClient<ConversationMessagePageResponseDto>(getConversationMessagesListUrl(conversationId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getConversationMessagesListQueryKey = (conversationId: string,
+    params?: ConversationMessagesListParams,) => {
+    return [
+    `/conversations/${conversationId}/messages`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getConversationMessagesListQueryOptions = <TData = Awaited<ReturnType<typeof conversationMessagesList>>, TError = void>(conversationId: string,
+    params?: ConversationMessagesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationMessagesList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getConversationMessagesListQueryKey(conversationId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof conversationMessagesList>>> = ({ signal }) => conversationMessagesList(conversationId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: conversationId !== null && conversationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof conversationMessagesList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ConversationMessagesListQueryResult = NonNullable<Awaited<ReturnType<typeof conversationMessagesList>>>
+export type ConversationMessagesListQueryError = void
+
+
+/** @summary Lista as mensagens da conversa, da mais nova para a mais antiga */
+export function useConversationMessagesList<TData = Awaited<ReturnType<typeof conversationMessagesList>>, TError = void>(
+ conversationId: string,
+    params: undefined |  ConversationMessagesListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationMessagesList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof conversationMessagesList>>,
+          TError,
+          Awaited<ReturnType<typeof conversationMessagesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as mensagens da conversa, da mais nova para a mais antiga */
+export function useConversationMessagesList<TData = Awaited<ReturnType<typeof conversationMessagesList>>, TError = void>(
+ conversationId: string,
+    params?: ConversationMessagesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationMessagesList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof conversationMessagesList>>,
+          TError,
+          Awaited<ReturnType<typeof conversationMessagesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as mensagens da conversa, da mais nova para a mais antiga */
+export function useConversationMessagesList<TData = Awaited<ReturnType<typeof conversationMessagesList>>, TError = void>(
+ conversationId: string,
+    params?: ConversationMessagesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationMessagesList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Lista as mensagens da conversa, da mais nova para a mais antiga */
+export function useConversationMessagesList<TData = Awaited<ReturnType<typeof conversationMessagesList>>, TError = void>(
+ conversationId: string,
+    params?: ConversationMessagesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof conversationMessagesList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getConversationMessagesListQueryOptions(conversationId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
 
 
 export const getConversationMessagesSendUrl = (conversationId: string,) => {
@@ -118,4 +572,146 @@ export const useConversationMessagesSend = <TError = void,
         TContext
       > => {
       return useMutation(getConversationMessagesSendMutationOptions(options), queryClient);
+    }
+    export const getConversationOwnerTakeOverUrl = (conversationId: string,) => {
+
+
+
+
+  return `/conversations/${conversationId}/takeover`
+}
+
+/**
+ * @summary O humano assume a conversa; o agente fica em silêncio até a devolução
+ */
+export const conversationOwnerTakeOver = async (conversationId: string, options?: Parameters<typeof httpClient>[1]): Promise<TakenOverConversationResponseDto> => {
+
+  return httpClient<TakenOverConversationResponseDto>(getConversationOwnerTakeOverUrl(conversationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConversationOwnerTakeOverMutationKey = () => ['conversationOwnerTakeOver'] as const;
+
+export const getConversationOwnerTakeOverMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof conversationOwnerTakeOver>>, TError,ConversationOwnerTakeOverMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof conversationOwnerTakeOver>>, TError,ConversationOwnerTakeOverMutationVariables, TContext> => {
+
+const mutationKey = getConversationOwnerTakeOverMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof conversationOwnerTakeOver>>, ConversationOwnerTakeOverMutationVariables> = (props) => {
+          const {conversationId} = props ?? {};
+
+          return  conversationOwnerTakeOver(conversationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConversationOwnerTakeOverMutationResult = NonNullable<Awaited<ReturnType<typeof conversationOwnerTakeOver>>>
+
+    export type ConversationOwnerTakeOverMutationError = void
+    export type ConversationOwnerTakeOverMutationVariables = {conversationId: string}
+
+    /** @summary O humano assume a conversa; o agente fica em silêncio até a devolução */
+export const useConversationOwnerTakeOver = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof conversationOwnerTakeOver>>, TError,ConversationOwnerTakeOverMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof conversationOwnerTakeOver>>,
+        TError,
+        ConversationOwnerTakeOverMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConversationOwnerTakeOverMutationOptions(options), queryClient);
+    }
+    export const getConversationOwnerReleaseUrl = (conversationId: string,) => {
+
+
+
+
+  return `/conversations/${conversationId}/release`
+}
+
+/**
+ * @summary Devolve a conversa ao último agente que foi dono dela
+ */
+export const conversationOwnerRelease = async (conversationId: string, options?: Parameters<typeof httpClient>[1]): Promise<ReleasedConversationResponseDto> => {
+
+  return httpClient<ReleasedConversationResponseDto>(getConversationOwnerReleaseUrl(conversationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConversationOwnerReleaseMutationKey = () => ['conversationOwnerRelease'] as const;
+
+export const getConversationOwnerReleaseMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof conversationOwnerRelease>>, TError,ConversationOwnerReleaseMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof conversationOwnerRelease>>, TError,ConversationOwnerReleaseMutationVariables, TContext> => {
+
+const mutationKey = getConversationOwnerReleaseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof conversationOwnerRelease>>, ConversationOwnerReleaseMutationVariables> = (props) => {
+          const {conversationId} = props ?? {};
+
+          return  conversationOwnerRelease(conversationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConversationOwnerReleaseMutationResult = NonNullable<Awaited<ReturnType<typeof conversationOwnerRelease>>>
+
+    export type ConversationOwnerReleaseMutationError = void
+    export type ConversationOwnerReleaseMutationVariables = {conversationId: string}
+
+    /** @summary Devolve a conversa ao último agente que foi dono dela */
+export const useConversationOwnerRelease = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof conversationOwnerRelease>>, TError,ConversationOwnerReleaseMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof conversationOwnerRelease>>,
+        TError,
+        ConversationOwnerReleaseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConversationOwnerReleaseMutationOptions(options), queryClient);
     }

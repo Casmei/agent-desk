@@ -1,7 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { LogOutIcon } from 'lucide-react';
+import { LogOutIcon, MessagesSquareIcon } from 'lucide-react';
 import { adminToken } from '@/auth/admin-token';
 import { BrandMark } from '@/components/brand-mark';
+import { ConnectionStatus } from '@/components/connection-status';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -23,7 +24,21 @@ export function AppHeader() {
         <BrandMark className="size-7 rounded-lg" />
       </Link>
 
+      <nav aria-label="Principal">
+        <Link
+          to="/conversations"
+          className="flex items-center gap-1.5 rounded-lg px-3 py-[7px] text-[13px] font-medium text-[#52525B] hover:bg-muted"
+          activeProps={{
+            className:
+              'bg-accent font-semibold text-primary outline-1 -outline-offset-1 outline-[#DCE7FD] hover:bg-accent',
+          }}
+        >
+          <MessagesSquareIcon className="size-4" />
+          Conversas
+        </Link>
+      </nav>
       <div className="flex-1" />
+      <ConnectionStatus />
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

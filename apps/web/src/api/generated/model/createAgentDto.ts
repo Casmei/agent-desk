@@ -30,4 +30,6 @@ export interface CreateAgentDto {
   maxInterruptions?: number;
   /** Se o agente assume as conversas novas. Desligado, elas nascem com humano. */
   takesNewConversations?: boolean;
+  /** Credencial do provedor de modelo (tipo openrouter). Sem ela, o agente não responde. */
+  credentialId?: string;
 }

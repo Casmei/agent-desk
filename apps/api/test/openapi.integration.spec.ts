@@ -47,6 +47,7 @@ describe('GET /docs-json', () => {
       '/conversations/{conversationId}/messages',
       '/conversations/{conversationId}/ownerships',
       '/conversations/{conversationId}/release',
+      '/conversations/{conversationId}/takeover',
       '/credentials',
       '/credentials/evolution',
       '/credentials/evolution/{credentialId}',

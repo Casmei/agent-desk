@@ -1,0 +1,264 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  ConversationMessageResponseDto,
+  ConversationOwnerResponseDto,
+  ConversationSummaryResponseDto,
+} from '@/api/generated/model';
+import { adminToken } from '@/auth/admin-token';
+import { renderAt } from '@/test/render-app';
+import { stubFetch } from '@/test/stub-fetch';
+
+const agentId = '00000000-0000-7000-8000-0000000000a1';
+const conversationId = '00000000-0000-7000-8000-0000000000c1';
+
+function aSummary(
+  owner: ConversationOwnerResponseDto,
+): ConversationSummaryResponseDto {
+  return {
+    id: conversationId,
+    channelConnectionId: 'connection-1',
+    lastMessageAt: '2026-11-29T14:32:00-03:00',
+    contact: {
+      id: 'contact-1',
+      address: '100000000000001@lid',
+      details: { channel: 'whatsapp', profileName: 'Mariana Souza' },
+    },
+    lastMessage: {
+      author: 'contact',
+      content: 'Tem o tênis 38 na cor preta?',
+      isAudio: false,
+      status: 'received',
+      sentAt: '2026-11-29T14:32:00-03:00',
+    },
+    owner,
+  };
+}
+
+function aMessage(
+  author: ConversationMessageResponseDto['author'],
+  content: string,
+  sentAt: string,
+): ConversationMessageResponseDto {
+  return {
+    id: `${author}-${sentAt}`,
+    direction: author === 'contact' ? 'inbound' : 'outbound',
+    author,
+    content,
+    isAudio: false,
+    status: author === 'contact' ? 'received' : 'sent',
+    sentAt,
+  };
+}
+
+/** The API of an open conversation; `owner` is read on every request, so a test can change it. */
+function stubInbox(state: { owner: ConversationOwnerResponseDto }) {
+  return stubFetch([
+    {
+      method: 'GET',
+      path: '/channel-connections',
+      status: 200,
+      body: [{ id: 'connection-1' }],
+    },
+    {
+      method: 'GET',
+      path: '/channel-connections/connection-1/status',
+      status: 200,
+      body: { status: 'connected' },
+    },
+    {
+      method: 'GET',
+      path: '/agents',
+      status: 200,
+      body: [{ id: agentId, name: 'Agente de vendas' }],
+    },
+    {
+      method: 'GET',
+      path: '/conversations',
+      status: 200,
+      body: () => ({ items: [aSummary(state.owner)], nextCursor: null }),
+    },
+    {
+      method: 'GET',
+      path: '/conversations?owner=human',
+      status: 200,
+      body: { items: [], nextCursor: null },
+    },
+    {
+      method: 'GET',
+      path: `/conversations/${conversationId}`,
+      status: 200,
+      body: () => aSummary(state.owner),
+    },
+    {
+      method: 'GET',
+      path: `/conversations/${conversationId}/messages`,
+      status: 200,
+      body: {
+        items: [
+          aMessage(
+            'human',
+            'Consegue sim, Mariana!',
+            '2026-11-29T14:29:00-03:00',
+          ),
+          aMessage(
+            'agent',
+            'Tenho sim: 3 unidades.',
+            '2026-11-29T14:21:30-03:00',
+          ),
+          aMessage(
+            'contact',
+            'Oi! Tem o tênis 38?',
+            '2026-11-29T14:21:00-03:00',
+          ),
+        ],
+        nextCursor: null,
+      },
+    },
+    {
+      method: 'GET',
+      path: `/conversations/${conversationId}/ownerships`,
+      status: 200,
+      body: [
+        {
+          owner: { type: 'agent', agentId },
+          startedAt: '2026-11-29T14:00:00-03:00',
+          endedAt: '2026-11-29T14:28:00-03:00',
+        },
+        {
+          owner: { type: 'human' },
+          startedAt: '2026-11-29T14:28:00-03:00',
+          endedAt: null,
+        },
+      ],
+    },
+    {
+      method: 'POST',
+      path: `/conversations/${conversationId}/takeover`,
+      status: 200,
+      body: () => {
+        state.owner = { type: 'human' };
+        return { conversationId, owner: state.owner, takenOver: true };
+      },
+    },
+    {
+      method: 'POST',
+      path: `/conversations/${conversationId}/release`,
+      status: 200,
+      body: () => {
+        state.owner = { type: 'agent', agentId };
+        return { conversationId, owner: state.owner, released: true };
+      },
+    },
+    {
+      method: 'POST',
+      path: `/conversations/${conversationId}/messages`,
+      status: 202,
+      body: aMessage('human', 'Já separei o seu.', '2026-11-29T14:40:00-03:00'),
+    },
+  ]);
+}
+
+function requestsTo(fetchMock: ReturnType<typeof stubFetch>, method: string) {
+  return fetchMock.mock.calls
+    .filter(([, init]) => (init?.method ?? 'GET') === method)
+    .map(([url, init]) => ({ url: String(url), body: init?.body }));
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ['Date'],
+    now: new Date('2026-11-29T15:00:00-03:00'),
+  });
+  adminToken.save('valid-token', { remember: true });
+});
+
+describe('inbox', () => {
+  it('lists the conversations with the contact and the last message', async () => {
+    stubInbox({ owner: { type: 'human' } });
+
+    renderAt('/conversations');
+
+    const row = await screen.findByRole('link', { name: /Mariana Souza/ });
+    expect(within(row).getByText('Tem o tênis 38 na cor preta?')).toBeTruthy();
+    expect(within(row).getByText('14:32')).toBeTruthy();
+  });
+
+  it('asks only for the conversations with a human when "Com humano" is chosen', async () => {
+    const fetchMock = stubInbox({ owner: { type: 'human' } });
+    renderAt('/conversations');
+    await screen.findByRole('link', { name: /Mariana Souza/ });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Com humano' }));
+
+    expect(
+      await screen.findByText('Nenhuma conversa com humano agora.'),
+    ).toBeTruthy();
+    expect(
+      requestsTo(fetchMock, 'GET').map((request) => request.url),
+    ).toContain('/api/conversations?owner=human');
+  });
+
+  it('shows the thread with each author and when the human took over', async () => {
+    stubInbox({ owner: { type: 'human' } });
+
+    renderAt(`/conversations/${conversationId}`);
+
+    expect(await screen.findByText('Oi! Tem o tênis 38?')).toBeTruthy();
+    expect(await screen.findByText('Agente de vendas')).toBeTruthy();
+    expect(screen.getByText('Você')).toBeTruthy();
+    expect(screen.getByText('Você assumiu a conversa · 14:28')).toBeTruthy();
+  });
+
+  it('takes the conversation over from the agent and opens the composer', async () => {
+    const fetchMock = stubInbox({ owner: { type: 'agent', agentId } });
+    renderAt(`/conversations/${conversationId}`);
+    expect(
+      await screen.findByText('O agente está respondendo esta conversa.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Mensagem' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Assumir conversa' }));
+
+    expect(
+      await screen.findByRole('textbox', { name: 'Mensagem' }),
+    ).toBeTruthy();
+    expect(requestsTo(fetchMock, 'POST').map((request) => request.url)).toEqual(
+      [`/api/conversations/${conversationId}/takeover`],
+    );
+  });
+
+  it('sends what the human writes when Enter is pressed', async () => {
+    const fetchMock = stubInbox({ owner: { type: 'human' } });
+    renderAt(`/conversations/${conversationId}`);
+    const input = await screen.findByRole('textbox', { name: 'Mensagem' });
+
+    fireEvent.change(input, { target: { value: 'Já separei o seu.' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await vi.waitFor(() =>
+      expect(requestsTo(fetchMock, 'POST')).toEqual([
+        {
+          url: `/api/conversations/${conversationId}/messages`,
+          body: JSON.stringify({ text: 'Já separei o seu.' }),
+        },
+      ]),
+    );
+  });
+
+  it('hands the conversation back to the agent', async () => {
+    const fetchMock = stubInbox({ owner: { type: 'human' } });
+    renderAt(`/conversations/${conversationId}`);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Devolver ao agente' }),
+    );
+
+    expect(
+      await screen.findByText('O agente está respondendo esta conversa.'),
+    ).toBeTruthy();
+    expect(requestsTo(fetchMock, 'POST').map((request) => request.url)).toEqual(
+      [`/api/conversations/${conversationId}/release`],
+    );
+  });
+});

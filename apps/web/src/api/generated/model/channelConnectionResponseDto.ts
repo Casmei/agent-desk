@@ -14,6 +14,8 @@ export interface ChannelConnectionResponseDto {
   connector: string;
   /** Configuração do conector, sem segredos. */
   connectorSettings: ChannelConnectionResponseDtoConnectorSettings;
+  /** Credencial que dá acesso ao provedor. */
+  credentialId: string;
   createdAt: string;
   updatedAt: string;
 }

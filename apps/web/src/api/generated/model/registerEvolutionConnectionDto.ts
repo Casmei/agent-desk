@@ -7,10 +7,8 @@
  */
 
 export interface RegisterEvolutionConnectionDto {
-  /** Endereço da Evolution, com http ou https. */
-  baseUrl: string;
+  /** Credencial da Evolution (tipo evolution), com a URL e a chave de API. */
+  credentialId: string;
   /** Nome da instância na Evolution. */
   instanceName: string;
-  /** Chave de API da Evolution. Guardada cifrada e nunca devolvida. */
-  apiKey: string;
 }
