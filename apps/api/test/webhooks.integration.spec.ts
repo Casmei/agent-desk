@@ -19,6 +19,7 @@ import {
 import { DEBOUNCE_WINDOW_QUEUE } from '../src/modules/agent/application/debounce-window.port.js';
 import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
+import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
 import {
   contacts,
   conversationOwners,
@@ -50,6 +51,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     await db.delete(conversations);
     await db.delete(contacts);
     await db.delete(channelConnections);
+    await db.delete(credentials);
     await db.delete(agents);
   }
 
@@ -75,14 +77,19 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   beforeEach(async () => {
     await clearTables();
     await debounceQueue.obliterate({ force: true });
+    const credential = await request(server)
+      .post('/credentials/evolution')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({
+        name: 'Evolution da loja',
+        baseUrl: 'http://localhost:8080',
+        apiKey: 'evo-api-key-123',
+      })
+      .expect(201);
     const created = await request(server)
       .post('/channel-connections/evolution')
       .set('x-admin-token', env.ADMIN_TOKEN)
-      .send({
-        baseUrl: 'http://localhost:8080',
-        instanceName: 'store',
-        apiKey: 'evo-api-key-123',
-      })
+      .send({ credentialId: credential.body.id, instanceName: 'store' })
       .expect(201);
     url = `/webhooks/evolution/${created.body.id}`;
     webhookToken = created.body.webhookToken;

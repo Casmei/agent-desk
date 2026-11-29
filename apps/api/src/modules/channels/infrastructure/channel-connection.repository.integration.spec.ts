@@ -1,26 +1,22 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomUUIDv7 } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { credentials } from '../../credentials/infrastructure/credentials.schema.js';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { DatabaseModule } from '../../../shared/database/database.module.js';
-import { SecretEncryptionModule } from '../../../shared/secret-encryption/secret-encryption.module.js';
 import { ChannelConnection } from '../domain/channel-connection.entity.js';
 import { ChannelConnectionRepository } from './channel-connection.repository.js';
 import { channelConnections } from './channel-connections.schema.js';
 
-const apiKey = 'evo-api-key-123';
+const credentialId = randomUUIDv7();
 
 function evolutionConnection(): ChannelConnection {
   return ChannelConnection.register({
     channel: 'whatsapp',
     connector: 'evolution',
-    connectorSettings: {
-      baseUrl: 'http://localhost:8080',
-      instanceName: 'store',
-    },
-    connectorSecrets: { apiKey },
+    connectorSettings: { instanceName: 'store' },
+    credentialId,
   }).connection;
 }
 
@@ -31,7 +27,7 @@ describe('ChannelConnectionRepository', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [DatabaseModule, SecretEncryptionModule],
+      imports: [DatabaseModule],
       providers: [ChannelConnectionRepository],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -42,13 +38,23 @@ describe('ChannelConnectionRepository', () => {
 
   beforeEach(async () => {
     await database.db.delete(channelConnections);
+    await database.db.delete(credentials);
+    await database.db.insert(credentials).values({
+      id: credentialId,
+      type: 'evolution',
+      name: 'Evolution da loja',
+      settings: { baseUrl: 'http://localhost:8080' },
+      secretsEncrypted: 'ad-v1-fake',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it('lists a saved connection with its decrypted secrets', async () => {
+  it('lists a saved connection with its credential', async () => {
     const connection = evolutionConnection();
 
     await repository.save(connection);
@@ -65,18 +71,5 @@ describe('ChannelConnectionRepository', () => {
 
   it('returns null for an unknown id', async () => {
     expect(await repository.findById(randomUUID())).toBeNull();
-  });
-
-  it('stores the connector secrets encrypted', async () => {
-    const connection = evolutionConnection();
-
-    await repository.save(connection);
-
-    const [row] = await database.db
-      .select()
-      .from(channelConnections)
-      .where(eq(channelConnections.id, connection.id));
-    expect(row?.connectorSecretsEncrypted).toMatch(/^ad-v1-/);
-    expect(row?.connectorSecretsEncrypted).not.toContain(apiKey);
   });
 });

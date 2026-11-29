@@ -18,6 +18,7 @@ import { agentRuns } from '../src/modules/agent/infrastructure/agent-runs.schema
 import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
 import { contactText } from '../src/modules/channels/infrastructure/evolution/evolution-webhook.fixtures.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
+import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
 import {
   contacts,
   conversationOwners,
@@ -32,6 +33,7 @@ import { DatabaseClient } from '../src/shared/database/database-client.js';
 const llmCalls: LlmCompletionInput[] = [];
 let whileThinking: () => Promise<unknown> = async () => {};
 const llm: LlmProvider = {
+  credentialType: 'openrouter',
   complete: async (input) => {
     llmCalls.push(input);
     await whileThinking();
@@ -59,6 +61,7 @@ describe('agent run started by the debounce window', () => {
     await db.delete(sendingGuardSettings);
     await db.delete(channelConnections);
     await db.delete(agents);
+    await db.delete(credentials);
   }
 
   function sendContactText(externalId: string, text: string, seconds: number) {
@@ -93,6 +96,11 @@ describe('agent run started by the debounce window', () => {
     await clearTables();
     await debounceQueue.obliterate({ force: true });
     await deliveryQueue.obliterate({ force: true });
+    const openRouter = await request(server)
+      .post('/credentials/openrouter')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({ name: 'OpenRouter da loja', apiKey: 'sk-or-v1-secret' })
+      .expect(201);
     await request(server)
       .post('/agents')
       .set('x-admin-token', env.ADMIN_TOKEN)
@@ -100,16 +108,22 @@ describe('agent run started by the debounce window', () => {
         name: 'Atendente da loja',
         model: 'openai/gpt-4o-mini',
         instructions: 'Você atende os clientes da loja.',
+        credentialId: openRouter.body.id,
+      })
+      .expect(201);
+    const credential = await request(server)
+      .post('/credentials/evolution')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({
+        name: 'Evolution da loja',
+        baseUrl: 'http://localhost:8080',
+        apiKey: 'evo-api-key-123',
       })
       .expect(201);
     const connection = await request(server)
       .post('/channel-connections/evolution')
       .set('x-admin-token', env.ADMIN_TOKEN)
-      .send({
-        baseUrl: 'http://localhost:8080',
-        instanceName: 'store',
-        apiKey: 'evo-api-key-123',
-      })
+      .send({ credentialId: credential.body.id, instanceName: 'store' })
       .expect(201);
     connectionId = connection.body.id;
     webhookUrl = `/webhooks/evolution/${connection.body.id}`;

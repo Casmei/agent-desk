@@ -14,7 +14,7 @@ Decidida na [ADR 0016](../decisions/0016-secret-encryption.md).
 - AES-256-GCM, do `node:crypto`, com IV aleatório a cada cifra.
 - A chave vem da `SECRET_ENCRYPTION_KEY`: 64 caracteres hexadecimais (32 bytes), gerada com `openssl rand -hex 32`. A aplicação não sobe com uma chave fora desse formato.
 - O valor guardado tem o formato `ad-v1-<iv>-<tag>-<texto cifrado>`, em hex. Valor sem o prefixo `ad-v1-` é rejeitado na leitura.
-- Os repositórios cifram ao gravar e decifram ao ler, com o `SecretCipher` (`shared/secret-encryption/`). O domínio e os casos de uso nunca veem o valor cifrado.
+- Os segredos ficam na [credencial](../../documents/contexts/credentials.md) ([ADR 0026](../decisions/0026-centralized-credentials.md)). O repositório de credenciais cifra ao gravar e decifra ao ler, com o `SecretCipher` (`shared/secret-encryption/`). O domínio e os casos de uso nunca veem o valor cifrado.
 - Sem rotação no MVP: perder ou trocar a chave invalida todos os segredos gravados, que precisam ser cadastrados de novo.
 
 ## Token de administração

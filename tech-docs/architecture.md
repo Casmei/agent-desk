@@ -47,6 +47,7 @@ Cada módulo corresponde a um contexto de [`documents/contexts/`](../documents/c
 | Módulo | Contexto |
 |---|---|
 | `channels` | [Canais](../documents/contexts/channels.md) |
+| `credentials` | [Credenciais](../documents/contexts/credentials.md) |
 | `conversations` | [Conversas](../documents/contexts/conversations.md) |
 | `agent` | [Agente](../documents/contexts/agent.md) |
 | `tools` | [Ferramentas](../documents/contexts/tools.md) |

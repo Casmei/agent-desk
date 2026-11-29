@@ -1,19 +1,32 @@
 import { describe, expect, it } from 'vitest';
+import type { CredentialPort } from '../../credentials/application/credential.port.js';
+import { FindCredential } from '../../credentials/application/find-credential.use-case.js';
+import { Credential } from '../../credentials/domain/credential.entity.js';
 import type { ChannelConnection } from '../domain/channel-connection.entity.js';
+import { ConnectionCredentialNotFoundError } from '../domain/connection-credential-not-found.error.js';
 import type { ChannelConnectionPort } from './channel-connection.port.js';
+import type { ChannelConnector } from './channel-connector.port.js';
 import { RegisterChannelConnection } from './register-channel-connection.use-case.js';
 
-const input = {
-  channel: 'whatsapp' as const,
-  connector: 'evolution',
-  connectorSettings: {
-    baseUrl: 'http://localhost:8080',
-    instanceName: 'store',
-  },
-  connectorSecrets: { apiKey: 'evo-api-key-123' },
-};
+function credentialOf(type: 'evolution' | 'openrouter'): Credential {
+  return Credential.register({
+    type,
+    name: 'Credencial',
+    settings: {},
+    secrets: { apiKey: 'evo-api-key-123' },
+  });
+}
 
-function registerWithSavedList() {
+function inputFor(credential: Credential) {
+  return {
+    channel: 'whatsapp' as const,
+    connector: 'evolution',
+    credentialId: credential.id,
+    connectorSettings: { instanceName: 'store' },
+  };
+}
+
+function registerWith(credential: Credential) {
   const saved: ChannelConnection[] = [];
   const connections: ChannelConnectionPort = {
     save: async (connection) => {
@@ -22,32 +35,57 @@ function registerWithSavedList() {
     list: async () => [],
     findById: async () => null,
   };
-  return { register: new RegisterChannelConnection(connections), saved };
+  const credentials: CredentialPort = {
+    list: async () => [],
+    findById: async () => credential,
+    save: async () => {},
+    remove: async () => {},
+  };
+  const connector: ChannelConnector = {
+    credentialType: 'evolution',
+    normalizeInbound: () => ({ kind: 'call' }),
+    statusOf: async () => 'connected',
+    sendText: async () => ({ externalId: 'unused' }),
+  };
+  const register = new RegisterChannelConnection(
+    connections,
+    new FindCredential(credentials),
+    connector,
+  );
+  return { register, saved };
 }
 
 describe('RegisterChannelConnection', () => {
-  it('saves the connection with the given connector data', async () => {
-    const { register, saved } = registerWithSavedList();
+  it('registers the connection pointing to the credential', async () => {
+    const credential = credentialOf('evolution');
+    const { register, saved } = registerWith(credential);
 
-    const output = await register.execute(input);
+    const output = await register.execute(inputFor(credential));
 
     expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({ ...input, id: output.id });
+    expect(saved[0]).toMatchObject({
+      id: output.id,
+      connector: 'evolution',
+      credentialId: credential.id,
+      connectorSettings: { instanceName: 'store' },
+    });
   });
 
-  it('returns the connection without its secrets', async () => {
-    const { register } = registerWithSavedList();
+  it('fails when the credential is not an evolution credential', async () => {
+    const credential = credentialOf('openrouter');
+    const { register, saved } = registerWith(credential);
 
-    const output = await register.execute(input);
-
-    expect(output).not.toHaveProperty('connectorSecrets');
-    expect(JSON.stringify(output)).not.toContain('evo-api-key-123');
+    await expect(register.execute(inputFor(credential))).rejects.toBeInstanceOf(
+      ConnectionCredentialNotFoundError,
+    );
+    expect(saved).toHaveLength(0);
   });
 
   it('returns the webhook token issued for the saved connection', async () => {
-    const { register, saved } = registerWithSavedList();
+    const credential = credentialOf('evolution');
+    const { register, saved } = registerWith(credential);
 
-    const output = await register.execute(input);
+    const output = await register.execute(inputFor(credential));
 
     expect(saved[0]?.acceptsWebhookToken(output.webhookToken)).toBe(true);
   });

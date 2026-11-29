@@ -7,7 +7,7 @@ const { connection, webhookToken: token } = ChannelConnection.register({
   channel: 'whatsapp',
   connector: 'evolution',
   connectorSettings: {},
-  connectorSecrets: {},
+  credentialId: '0197c4e0-0000-7000-8000-0000000000c1',
 });
 const connections: ChannelConnectionPort = {
   save: async () => {},

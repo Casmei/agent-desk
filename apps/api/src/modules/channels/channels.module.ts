@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { AgentModule } from '../agent/agent.module.js';
 import { MESSAGE_DELIVERY_QUEUE } from '../conversations/application/message-delivery.port.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
+import { CredentialsModule } from '../credentials/credentials.module.js';
 import { ChannelConnectionPort } from './application/channel-connection.port.js';
 import { ChannelConnector } from './application/channel-connector.port.js';
 import { DeliverMessage } from './application/deliver-message.use-case.js';
@@ -23,6 +24,7 @@ import { WebhooksController } from './interface/webhooks.controller.js';
   imports: [
     ConversationsModule,
     AgentModule,
+    CredentialsModule,
     BullModule.registerQueue({ name: MESSAGE_DELIVERY_QUEUE }),
   ],
   controllers: [ChannelConnectionsController, WebhooksController],

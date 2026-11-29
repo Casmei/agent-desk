@@ -22,17 +22,34 @@ Tipos do Drizzle não saem da infraestrutura: o domínio vê entidades, não lin
 
 ### `channel_connections` (módulo `channels`, M1.1)
 
-A conexão (`ChannelConnection`): o número ou a conta do negócio conectado por um conector. O formato dos dados do conector está na [ADR 0018](decisions/0018-connector-data-in-connection.md).
+A conexão (`ChannelConnection`): o número ou a conta do negócio conectado por um conector. O formato dos dados do conector está na [ADR 0018](decisions/0018-connector-data-in-connection.md); o acesso ao provedor fica na credencial ([ADR 0026](decisions/0026-centralized-credentials.md)).
 
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
 | `channel` | `text` | Canal: `whatsapp`. |
 | `connector` | `text` | Conector: `evolution`. Só a `infrastructure` e a `interface` conhecem os valores. |
-| `connector_settings` | `jsonb` | Configuração do conector, sem segredos. Na Evolution: `{ baseUrl, instanceName }`. |
-| `connector_secrets_encrypted` | `text` | JSON com todos os segredos do conector, cifrado no formato `ad-v1-...` ([ADR 0016](decisions/0016-secret-encryption.md)). Na Evolution: `{ apiKey }`. |
+| `connector_settings` | `jsonb` | Configuração própria da conexão, sem segredos. Na Evolution: `{ instanceName }`. |
+| `credential_id` | `uuid` | FK para `credentials`, `on delete restrict` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). A credencial do tipo que o conector usa. |
 | `webhook_token_hash` | `text` | Hash SHA-256 (hex) do token do webhook da conexão. O token aparece só na resposta do registro. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `channel_connections_credential_id_idx`, para a FK da credencial.
+
+### `credentials` (módulo `credentials`, ADR 0026)
+
+A credencial (`Credential`): o que dá acesso a um serviço externo. O formato de `settings` e de `secrets` depende do tipo.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `type` | `text` | Tipo da credencial (`CredentialType`): `evolution` ou `openrouter`. |
+| `name` | `text` | Nome dado pelo usuário, até 100 caracteres. |
+| `settings` | `jsonb` | Configuração sem segredos. Na Evolution: `{ baseUrl }`. No OpenRouter: `{}`. |
+| `secrets_encrypted` | `text` | JSON com os segredos, cifrado no formato `ad-v1-...` ([ADR 0016](decisions/0016-secret-encryption.md)). Na Evolution e no OpenRouter: `{ apiKey }`. Nunca volta em resposta nem em log. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. `updated_at` muda quando a credencial é trocada. |
+
+Quem aponta para ela: `channel_connections.credential_id` e `agents.credential_id`, as duas com `on delete restrict`. Remover uma credencial em uso responde `409`.
 
 ### `contacts` (módulo `conversations`, M1.4)
 
@@ -113,19 +130,6 @@ A configuração das travas de envio (`SendingGuardSettings`) de uma conexão. �
 
 Índices: `sending_guard_settings_channel_connection_id_key` (único), que cobre a FK e garante uma linha por conexão (a gravação usa `insert ... on conflict do update`).
 
-### `llm_provider_keys` (módulo `agent`, M3.1)
-
-A chave do provedor de modelo (`LlmProviderKey`). Única por provedor.
-
-| Coluna | Tipo | Conteúdo |
-|---|---|---|
-| `id` | `uuid` | uuid v7, gerado no domínio. |
-| `provider` | `text` | Provedor de modelo: `openrouter`. Só a `infrastructure` e a `interface` conhecem os valores. |
-| `api_key_encrypted` | `text` | A chave de API, cifrada no formato `ad-v1-...` ([ADR 0016](decisions/0016-secret-encryption.md)). Nunca volta em resposta nem em log. |
-| `created_at`, `updated_at` | `timestamptz` | Datas. `updated_at` muda quando a chave é trocada. |
-
-Índices: `llm_provider_keys_provider_key` (único), que garante uma chave por provedor (a gravação usa `insert ... on conflict do update`).
-
 ### `agents` (módulo `agent`, M3.2)
 
 O agente (`Agent`). No MVP, no máximo uma linha; a regra fica no caso de uso `CreateAgent`, não no banco, para não travar vários agentes (roadmap).
@@ -140,7 +144,10 @@ O agente (`Agent`). No MVP, no máximo uma linha; a regra fica no caso de uso `C
 | `max_iterations` | `integer` | Máximo de iterações por execução. Padrão 5. |
 | `max_interruptions` | `integer` | Máximo de interrupções seguidas por conversa. Padrão 3. |
 | `takes_new_conversations` | `boolean` | Se o agente assume as conversas novas. Padrão `true`. |
+| `credential_id` | `uuid`, anulável | FK para `credentials`, `on delete restrict` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). A credencial `openrouter` do agente. Nula até o usuário ligar uma; sem ela, a execução falha. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `agents_credential_id_idx`, para a FK da credencial.
 
 ### `skills` (módulo `agent`, M3.3)
 

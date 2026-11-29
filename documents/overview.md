@@ -49,6 +49,7 @@ O sistema é **orientado a agentes desde a concepção**: o agente roda dentro d
 ### Contextos
 
 - [`contexts/channels.md`](contexts/channels.md)
+- [`contexts/credentials.md`](contexts/credentials.md)
 - [`contexts/conversations.md`](contexts/conversations.md)
 - [`contexts/agent.md`](contexts/agent.md)
 - [`contexts/tools.md`](contexts/tools.md)

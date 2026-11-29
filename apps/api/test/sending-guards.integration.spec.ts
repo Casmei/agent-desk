@@ -5,6 +5,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
+import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
 import { sendingGuardSettings } from '../src/modules/sending-guards/infrastructure/sending-guard-settings.schema.js';
 import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
@@ -17,17 +18,23 @@ describe('/channel-connections/:channelConnectionId/sending-guards', () => {
     const { db } = app.get(DatabaseClient);
     await db.delete(sendingGuardSettings);
     await db.delete(channelConnections);
+    await db.delete(credentials);
   }
 
   async function aChannelConnectionId(): Promise<string> {
+    const credential = await request(server)
+      .post('/credentials/evolution')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({
+        name: 'Evolution da loja',
+        baseUrl: 'http://localhost:8080',
+        apiKey: 'evo-api-key-123',
+      })
+      .expect(201);
     const created = await request(server)
       .post('/channel-connections/evolution')
       .set('x-admin-token', env.ADMIN_TOKEN)
-      .send({
-        baseUrl: 'http://localhost:8080',
-        instanceName: 'store',
-        apiKey: 'evo-api-key-123',
-      })
+      .send({ credentialId: credential.body.id, instanceName: 'store' })
       .expect(201);
     return created.body.id;
   }

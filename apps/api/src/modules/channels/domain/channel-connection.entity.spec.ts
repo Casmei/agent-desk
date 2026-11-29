@@ -4,11 +4,8 @@ import { ChannelConnection } from './channel-connection.entity.js';
 const newConnection = {
   channel: 'whatsapp' as const,
   connector: 'evolution',
-  connectorSettings: {
-    baseUrl: 'http://localhost:8080',
-    instanceName: 'store',
-  },
-  connectorSecrets: { apiKey: 'evo-api-key-123' },
+  connectorSettings: { instanceName: 'store' },
+  credentialId: '0197c4e0-0000-7000-8000-0000000000c1',
 };
 
 describe('ChannelConnection', () => {

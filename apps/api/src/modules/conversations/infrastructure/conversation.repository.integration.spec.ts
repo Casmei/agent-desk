@@ -8,6 +8,7 @@ import { Agent } from '../../agent/domain/agent.entity.js';
 import { AgentRepository } from '../../agent/infrastructure/agent.repository.js';
 import { agents } from '../../agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
+import { credentials } from '../../credentials/infrastructure/credentials.schema.js';
 import { Contact } from '../domain/contact.entity.js';
 import { Conversation } from '../domain/conversation.entity.js';
 import { ContactRepository } from './contact.repository.js';
@@ -29,18 +30,29 @@ describe('ConversationRepository', () => {
     await database.db.delete(conversations);
     await database.db.delete(contacts);
     await database.db.delete(channelConnections);
+    await database.db.delete(credentials);
     await database.db.delete(agents);
   }
 
   async function aContact(): Promise<Contact> {
     const channelConnectionId = randomUUIDv7();
     const now = new Date();
+    const credentialId = randomUUIDv7();
+    await database.db.insert(credentials).values({
+      id: credentialId,
+      type: 'evolution',
+      name: 'Evolution da loja',
+      settings: {},
+      secretsEncrypted: 'ad-v1-fake',
+      createdAt: now,
+      updatedAt: now,
+    });
     await database.db.insert(channelConnections).values({
       id: channelConnectionId,
       channel: 'whatsapp',
       connector: 'evolution',
       connectorSettings: {},
-      connectorSecretsEncrypted: 'ad-v1-fake',
+      credentialId,
       webhookTokenHash: 'fake-hash',
       createdAt: now,
       updatedAt: now,

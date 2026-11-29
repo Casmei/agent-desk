@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import type {
+  CredentialWithSecrets,
+  FindCredential,
+} from '../../credentials/application/find-credential.use-case.js';
 import { Agent } from '../domain/agent.entity.js';
+import { AgentCredentialNotFoundError } from '../domain/agent-credential-not-found.error.js';
 import { AgentNotFoundError } from '../domain/agent-not-found.error.js';
 import type { AgentPort } from './agent.port.js';
+import type { LlmProvider } from './llm-provider.port.js';
 import { UpdateAgent } from './update-agent.use-case.js';
+
+const openRouterCredential: CredentialWithSecrets = {
+  id: '00000000-0000-7000-8000-0000000000c9',
+  type: 'openrouter',
+  settings: {},
+  secrets: { apiKey: 'sk-or-v1-secret' },
+};
 
 function updateWith(found: Agent | null) {
   const saved: Agent[] = [];
@@ -13,7 +26,16 @@ function updateWith(found: Agent | null) {
       saved.push(agent);
     },
   };
-  return { update: new UpdateAgent(agents), saved };
+  // FindCredential answers null for an unknown id or a credential of another type.
+  const findCredential = {
+    execute: async ({ credentialId }: { credentialId: string }) =>
+      credentialId === openRouterCredential.id ? openRouterCredential : null,
+  } as unknown as FindCredential;
+  const llm: LlmProvider = {
+    credentialType: 'openrouter',
+    complete: async () => ({ text: 'unused' }),
+  };
+  return { update: new UpdateAgent(agents, findCredential, llm), saved };
 }
 
 const agent = Agent.create({
@@ -39,6 +61,29 @@ describe('UpdateAgent', () => {
       instructions: 'Você atende os clientes da loja.',
       maxIterations: 8,
     });
+  });
+
+  it('points the agent to an openrouter credential', async () => {
+    const { update } = updateWith(agent);
+
+    const output = await update.execute({
+      agentId: agent.id,
+      credentialId: openRouterCredential.id,
+    });
+
+    expect(output.credentialId).toBe(openRouterCredential.id);
+  });
+
+  it('fails when the credential is not an openrouter credential', async () => {
+    const { update, saved } = updateWith(agent);
+
+    await expect(
+      update.execute({
+        agentId: agent.id,
+        credentialId: '00000000-0000-7000-8000-0000000000e1',
+      }),
+    ).rejects.toBeInstanceOf(AgentCredentialNotFoundError);
+    expect(saved).toHaveLength(0);
   });
 
   it('fails when the agent does not exist', async () => {

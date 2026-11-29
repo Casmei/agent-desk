@@ -32,7 +32,9 @@ Entidades tracejadas pertencem a outro contexto ([conversas](conversations.md)).
 
 - **`Channel`**: tipo de meio de comunicação (WhatsApp; no futuro, Instagram).
 - **`ChannelConnector`**: implementação de um provedor de canal (Evolution; no futuro, OpenWA, GOWA, Z-API, Meta e Baileys). É uma interface com adaptadores.
-- **`ChannelConnection`**: o número (ou a conta) do negócio conectado por um conector. Guarda o canal, o conector e os dados de acesso do conector, que variam de um conector para outro (URL, instância, um ou mais segredos, estado de sessão). Os segredos são guardados cifrados e não aparecem em respostas da API nem em log.
+- **`ChannelConnection`**: o número (ou a conta) do negócio conectado por um conector. Guarda o canal, o conector e a configuração própria da conexão (na Evolution, o nome da instância), e aponta para a [credencial](credentials.md) que dá acesso ao provedor (na Evolution, a URL e a chave de API).
+
+- **Registro da conexão:** `POST /channel-connections/evolution` recebe `{ credentialId, instanceName }`. A credencial precisa ser do tipo que o conector usa (`evolution`); senão, a resposta é `404`. Cada conector declara o tipo de credencial que usa.
 
 Regras:
 

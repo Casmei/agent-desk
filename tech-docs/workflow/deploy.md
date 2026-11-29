@@ -83,15 +83,23 @@ Esperado: `{"status":"ok", …}` com `database` e `redis` em `up`.
 
 ## 5. Ligar a Evolution
 
-1. **Registre a conexão** e guarde o `id` e o `webhookToken` da resposta. O token aparece só nessa resposta.
+1. **Cadastre a credencial da Evolution** e guarde o `id` da resposta.
+
+   ```bash
+   curl -s -X POST https://<api>/credentials/evolution \
+     -H 'content-type: application/json' -H "x-admin-token: $ADMIN_TOKEN" \
+     -d '{"name":"Evolution","baseUrl":"https://<evolution>","apiKey":"<token da instância>"}'
+   ```
+
+2. **Registre a conexão** com a credencial e guarde o `id` e o `webhookToken` da resposta. O token aparece só nessa resposta.
 
    ```bash
    curl -s -X POST https://<api>/channel-connections/evolution \
      -H 'content-type: application/json' -H "x-admin-token: $ADMIN_TOKEN" \
-     -d '{"baseUrl":"https://<evolution>","instanceName":"<instância>","apiKey":"<token da instância>"}'
+     -d '{"credentialId":"<id da credencial>","instanceName":"<instância>"}'
    ```
 
-2. **Aponte o webhook da instância** para a API, com o token no header:
+3. **Aponte o webhook da instância** para a API, com o token no header:
 
    ```bash
    curl -s -X POST https://<evolution>/webhook/set/<instância> \
@@ -99,7 +107,7 @@ Esperado: `{"status":"ok", …}` com `database` e `redis` em `up`.
      -d '{"webhook":{"enabled":true,"url":"https://<api>/webhooks/evolution/<id>","headers":{"x-webhook-token":"<webhookToken>"},"events":["MESSAGES_UPSERT","CALL"]}}'
    ```
 
-3. **Mande uma mensagem** para o número conectado. Nos logs da aplicação no Coolify aparece uma linha JSON com `"message":"channel inbound received"`, `connectionId` e `kind` (`contact_message` para texto ou áudio do contato).
+4. **Mande uma mensagem** para o número conectado. Nos logs da aplicação no Coolify aparece uma linha JSON com `"message":"channel inbound received"`, `connectionId` e `kind` (`contact_message` para texto ou áudio do contato).
 
 Se a Evolution e a API estiverem no mesmo servidor do Coolify, a `baseUrl` pode ser a URL interna da Evolution. A URL do webhook precisa ser uma que a Evolution alcance: a pública da API ou a interna.
 

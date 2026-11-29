@@ -1,6 +1,6 @@
 # 0018. Dados do conector na conexão: configuração em `jsonb` e segredos cifrados juntos
 
-- **Status:** Aceita
+- **Status:** Aceita, substituída em parte pela [ADR 0026](0026-centralized-credentials.md): os segredos e o `baseUrl` saíram da conexão para a credencial.
 - **Data:** 2026-11-27
 - **Quem decidiu:** dono do projeto
 

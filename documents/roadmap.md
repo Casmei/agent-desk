@@ -53,11 +53,11 @@ Cada item tem um título e os campos que se aplicam a ele:
 ### Novos conectores (OpenWA, GOWA, Z-API, Meta, Baileys)
 
 - **O que é:** outras implementações de `ChannelConnector` além da Evolution.
-- **O que já prepara:** a interface de canal separa o domínio da Evolution, então um conector novo é só mais uma implementação. A conexão guarda os dados de acesso de cada conector num formato próprio dele, porque eles variam (URL, instância, um ou mais segredos, estado de sessão).
+- **O que já prepara:** a interface de canal separa o domínio da Evolution, então um conector novo é só mais uma implementação. A conexão guarda a configuração própria dela, e a credencial guarda o acesso ao provedor, cada um num formato próprio do conector, porque eles variam (URL, instância, um ou mais segredos, estado de sessão).
 
 ### Configuração tipada por conector
 
-- **O que é:** tipar `connectorSettings` e `connectorSecrets` pelo tipo de conector, para que a conexão da Evolution só aceite a configuração da Evolution, a do Z-API só a do Z-API, e assim por diante.
+- **O que é:** tipar `connectorSettings` e os `settings` e `secrets` da credencial pelo tipo, para que a conexão da Evolution só aceite a configuração da Evolution, a do Z-API só a do Z-API, e assim por diante.
 - **Por que ficou fora:** no MVP, esses dados são opacos na conexão.
 - **Depende de:** mais de um conector.
 
@@ -126,12 +126,6 @@ Cada item tem um título e os campos que se aplicam a ele:
 
 - **O que é:** uma instalação atendendo vários negócios.
 - **Por que ficou fora:** adiado conscientemente. O dono do projeto sabe que adicionar multi-tenant depois é caro e escolheu deixá-lo fora do MVP mesmo assim, para manter uma instalação por comerciante e a simplicidade ([ADR 0005](../tech-docs/decisions/0005-single-install-no-multi-tenant.md)).
-
-### Credenciais centralizadas
-
-- **O que é:** um lugar só para todos os segredos (como as credenciais do n8n): uma entidade de credencial com tipo, nome e segredo cifrado. A conexão, a chave do provedor de modelo, as ferramentas e os plugins passam a apontar para uma credencial em vez de guardar o próprio segredo.
-- **Por que ficou fora:** no MVP, cada dono guarda o próprio segredo (`channel_connections.connector_secrets_encrypted`, `llm_provider_keys.api_key_encrypted` e, no M4, os cabeçalhos das ferramentas). Centralizar antes de ter os plugins seria abstração sem o caso real.
-- **O que já prepara:** todo segredo usa o mesmo formato cifrado (`ad-v1-...`, [ADR 0016](../tech-docs/decisions/0016-secret-encryption.md)) e nunca volta em resposta. A migração pode mover o texto cifrado sem decifrá-lo.
 
 ### Publicar imagem Docker
 

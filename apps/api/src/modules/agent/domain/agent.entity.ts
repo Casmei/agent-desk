@@ -9,6 +9,7 @@ export interface AgentProps {
   maxIterations: number;
   maxInterruptions: number;
   takesNewConversations: boolean;
+  credentialId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,6 +34,7 @@ export class Agent {
   readonly maxIterations: number;
   readonly maxInterruptions: number;
   readonly takesNewConversations: boolean;
+  readonly credentialId: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
@@ -45,6 +47,7 @@ export class Agent {
     this.maxIterations = props.maxIterations;
     this.maxInterruptions = props.maxInterruptions;
     this.takesNewConversations = props.takesNewConversations;
+    this.credentialId = props.credentialId;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
   }
@@ -60,6 +63,7 @@ export class Agent {
       maxIterations: input.maxIterations ?? 5,
       maxInterruptions: input.maxInterruptions ?? 3,
       takesNewConversations: input.takesNewConversations ?? true,
+      credentialId: input.credentialId ?? null,
       createdAt: now,
       updatedAt: now,
     });
@@ -77,6 +81,7 @@ export class Agent {
       maxInterruptions: changes.maxInterruptions ?? this.maxInterruptions,
       takesNewConversations:
         changes.takesNewConversations ?? this.takesNewConversations,
+      credentialId: changes.credentialId ?? this.credentialId,
       createdAt: this.createdAt,
       updatedAt: new Date(),
     });

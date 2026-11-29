@@ -12,7 +12,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 |---|---|---|
 | Canal | `Channel` | Tipo de meio de comunicação (WhatsApp; no futuro, Instagram). |
 | Conector | `ChannelConnector` | Implementação de um provedor de canal (Evolution; no futuro, OpenWA, GOWA, Z-API, Meta, Baileys). Interface + adaptadores. |
-| Conexão | `ChannelConnection` | O número (ou a conta) do negócio conectado por um conector. Guarda o canal, o conector e os dados de acesso do conector. |
+| Conexão | `ChannelConnection` | O número (ou a conta) do negócio conectado por um conector. Guarda o canal, o conector, a configuração própria da conexão (na Evolution, a instância) e aponta para a credencial que dá acesso ao provedor. |
 | Status da conexão | `ChannelConnectionStatus` | O estado da conexão informado pelo provedor: `connected`, `connecting` ou `disconnected`. |
 | Entrada do canal | `ChannelInbound` | O que chega do provedor do canal (webhook) traduzido para o formato único do canal: mensagem do contato, mensagem do próprio número, grupo, ligação, status ou algo não suportado. |
 | Contato | `Contact` | A pessoa do outro lado, identificada pelo endereço no canal: um identificador opaco, escolhido pelo conector (no WhatsApp, o LID ou o JID do telefone). |
@@ -44,7 +44,8 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Limite de gasto | `SpendingLimit` | Teto por conversa e por agente/dia. |
 | Provedor de modelo | `LlmProvider` | Interface para chamar o modelo. OpenRouter é a primeira implementação. |
 | Token de administração | `AdminToken` | O segredo único que dá acesso à API de gestão e ao painel, definido na instalação (variável `ADMIN_TOKEN`). Não há usuários nem login (veja a ADR 0006). |
-| Chave do provedor de modelo | `LlmProviderKey` | A chave de API que o usuário cadastra para o sistema chamar o modelo (no MVP, a do OpenRouter). Uma por provedor, guardada cifrada e nunca devolvida. |
+| Credencial | `Credential` | O que dá acesso a um serviço externo (Evolution, OpenRouter): tipo, nome, configuração sem segredo e segredos guardados cifrados e nunca devolvidos. A conexão e o agente apontam para uma credencial (veja a ADR 0026). |
+| Tipo de credencial | `CredentialType` | O serviço a que a credencial dá acesso. Define o formato da configuração e dos segredos. |
 
 ## Valores enumerados
 
@@ -53,6 +54,11 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 - `connected`: o número está conectado e recebe e envia mensagens.
 - `connecting`: o provedor está conectando (por exemplo, esperando o pareamento).
 - `disconnected`: o número está desconectado.
+
+### Tipo de credencial (`CredentialType`)
+
+- `evolution`: acesso à Evolution. Configuração `{ baseUrl }`, segredos `{ apiKey }`.
+- `openrouter`: acesso ao OpenRouter. Sem configuração, segredos `{ apiKey }`.
 
 ### Tipos de entrada do canal (`ChannelInbound.kind`)
 
@@ -98,7 +104,7 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 
 - `running`: a execução está rodando. No máximo uma por conversa.
 - `completed`: o modelo respondeu.
-- `failed`: a execução falhou (erro ou recusa do provedor de modelo, chave não cadastrada) ou ficou presa por mais de 5 minutos.
+- `failed`: a execução falhou (erro ou recusa do provedor de modelo, agente sem credencial) ou ficou presa por mais de 5 minutos.
 - `discarded`: a execução terminou sem enviar a resposta (`AgentRunDiscarded`), com o motivo guardado.
 
 ### Motivos de descarte (`AgentRunDiscarded`)
