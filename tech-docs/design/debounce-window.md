@@ -57,5 +57,4 @@ A **1**, decidida pelo dono do projeto.
   - antes de iniciar, uma execução `running` da conversa iniciada há mais de 5 minutos (`AGENT_RUN_TIMEOUT_MS`) é marcada `failed`, para uma execução presa não travar a conversa;
   - a execução roda no mesmo job do fechamento (`ExecuteAgentRun`), e o BullMQ renova a trava do job enquanto ela roda.
 - **Deixado para depois:**
-  - a mensagem que chega com a `AgentRun` rodando, que é a interrupção do M3.6 (a documentação do BullMQ tem o `keepLastIfActive` para esse caso);
   - o tempo configurável por conexão (roadmap).

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GetConversationOwner } from '../../conversations/application/get-conversation-owner.use-case.js';
+import type { ListContactMessages } from '../../conversations/application/list-contact-messages.use-case.js';
 import type { SendConversationMessage } from '../../conversations/application/send-conversation-message.use-case.js';
 import type { ShowTyping } from '../../conversations/application/show-typing.use-case.js';
 import { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
@@ -7,10 +8,27 @@ import { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
 const conversationId = '00000000-0000-7000-8000-0000000000c1';
 const reply = 'Temos sim! Qual tamanho?';
 
+const batchUntil = new Date(1795800000_000);
+
 function deliverWith(
   owner: Awaited<ReturnType<GetConversationOwner['execute']>>,
+  newMessageArrives = false,
 ) {
   const steps: string[] = [];
+  const listContactMessages = {
+    execute: async () => {
+      steps.push('new messages checked');
+      return newMessageArrives
+        ? [
+            {
+              id: 'm9',
+              content: 'Na verdade, quero a verde',
+              sentAt: new Date(),
+            },
+          ]
+        : [];
+    },
+  } as unknown as ListContactMessages;
   const showTyping = {
     execute: async ({ durationMs }: { durationMs: number }) => {
       steps.push(`typing ${durationMs}`);
@@ -30,6 +48,7 @@ function deliverWith(
   return {
     deliver: new DeliverAgentReply(
       showTyping,
+      listContactMessages,
       getConversationOwner,
       sendConversationMessage,
     ),
@@ -52,7 +71,11 @@ describe('DeliverAgentReply', () => {
       agentId: 'agent-id',
     });
 
-    const delivering = deliver.execute({ conversationId, text: reply });
+    const delivering = deliver.execute({
+      conversationId,
+      text: reply,
+      interruptibleAfter: batchUntil,
+    });
     await vi.advanceTimersByTimeAsync(999);
     expect(steps).toEqual(['typing 1000']);
     await vi.advanceTimersByTimeAsync(1);
@@ -60,6 +83,7 @@ describe('DeliverAgentReply', () => {
     expect(await delivering).toBe('sent');
     expect(steps).toEqual([
       'typing 1000',
+      'new messages checked',
       'owner checked',
       `sent by agent: ${reply}`,
     ]);
@@ -68,10 +92,52 @@ describe('DeliverAgentReply', () => {
   it('does not send when a human took the conversation during the wait', async () => {
     const { deliver, steps } = deliverWith({ type: 'human' });
 
-    const delivering = deliver.execute({ conversationId, text: reply });
+    const delivering = deliver.execute({
+      conversationId,
+      text: reply,
+      interruptibleAfter: batchUntil,
+    });
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await delivering).toBe('owner_is_human');
-    expect(steps).toEqual(['typing 1000', 'owner checked']);
+    expect(steps).toEqual([
+      'typing 1000',
+      'new messages checked',
+      'owner checked',
+    ]);
+  });
+
+  it('does not send when the contact wrote again during the wait', async () => {
+    const { deliver, steps } = deliverWith(
+      { type: 'agent', agentId: 'agent-id' },
+      true,
+    );
+
+    const delivering = deliver.execute({
+      conversationId,
+      text: reply,
+      interruptibleAfter: batchUntil,
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(await delivering).toBe('superseded');
+    expect(steps).toEqual(['typing 1000', 'new messages checked']);
+  });
+
+  it('sends anyway when the run can no longer be interrupted', async () => {
+    const { deliver, steps } = deliverWith(
+      { type: 'agent', agentId: 'agent-id' },
+      true,
+    );
+
+    const delivering = deliver.execute({
+      conversationId,
+      text: reply,
+      interruptibleAfter: null,
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(await delivering).toBe('sent');
+    expect(steps).not.toContain('new messages checked');
   });
 });

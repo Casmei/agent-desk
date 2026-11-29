@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, ne, sql } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { AgentRunPort } from '../application/agent-run.port.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
@@ -59,7 +59,28 @@ export class AgentRunRepository implements AgentRunPort {
         ),
       );
   }
+
+  async consecutiveSupersededOf(conversationId: string): Promise<number> {
+    const latest = await this.database.db
+      .select({ discardReason: agentRuns.discardReason })
+      .from(agentRuns)
+      .where(
+        and(
+          eq(agentRuns.conversationId, conversationId),
+          ne(agentRuns.status, 'running'),
+        ),
+      )
+      .orderBy(desc(agentRuns.startedAt), desc(agentRuns.id))
+      .limit(MAX_COUNTED_RUNS);
+    const notSuperseded = latest.findIndex(
+      (run) => run.discardReason !== 'superseded_by_new_message',
+    );
+    return notSuperseded === -1 ? latest.length : notSuperseded;
+  }
 }
+
+// The agent allows at most 10 interruptions in a row, so older runs never change the answer.
+const MAX_COUNTED_RUNS = 10;
 
 function toRow(run: AgentRun): AgentRunRow {
   return {

@@ -50,6 +50,7 @@ function closeWith({
       return idle;
     },
     finish: async () => {},
+    consecutiveSupersededOf: async () => 0,
     failStale: async (staleConversationId, startedBefore) => {
       staleChecks.push({ conversationId: staleConversationId, startedBefore });
     },

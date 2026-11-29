@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type {
+  ContactMessage,
+  ListContactMessages,
+} from '../../conversations/application/list-contact-messages.use-case.js';
+import type {
   ConversationHistoryMessage,
   ListConversationHistory,
 } from '../../conversations/application/list-conversation-history.use-case.js';
@@ -12,6 +16,7 @@ import type { AgentSkillPort } from './agent-skill.port.js';
 import type { AgentPort } from './agent.port.js';
 import type { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
 import { ExecuteAgentRun } from './execute-agent-run.use-case.js';
+import type { OpenDebounceWindow } from './open-debounce-window.use-case.js';
 import type { LlmCompletionInput, LlmProvider } from './llm-provider.port.js';
 
 const agent = Agent.create({
@@ -43,11 +48,19 @@ const history: ConversationHistoryMessage[] = [
   },
 ];
 
-function executeWith(
-  complete: LlmProvider['complete'],
-  delivered: 'sent' | 'owner_is_human' = 'sent',
-) {
-  const deliveredTexts: string[] = [];
+function executeWith({
+  complete = async () => ({ text: 'Temos sim!' }),
+  delivered = 'sent',
+  newMessages = [],
+  consecutiveSuperseded = 0,
+}: {
+  complete?: LlmProvider['complete'];
+  delivered?: 'sent' | 'owner_is_human' | 'superseded';
+  newMessages?: ContactMessage[];
+  consecutiveSuperseded?: number;
+} = {}) {
+  const deliveries: { text: string; interruptibleAfter: Date | null }[] = [];
+  const reopenedWindows: string[] = [];
   const calls: LlmCompletionInput[] = [];
   const finished: AgentRun[] = [];
   const historyAsked: { until: Date; limit: number }[] = [];
@@ -67,6 +80,9 @@ function executeWith(
       return history;
     },
   } as unknown as ListConversationHistory;
+  const listContactMessages = {
+    execute: async () => newMessages,
+  } as unknown as ListContactMessages;
   const llm: LlmProvider = {
     complete: async (input) => {
       calls.push(input);
@@ -80,34 +96,53 @@ function executeWith(
       finished.push(finishedRun);
     },
     failStale: async () => {},
+    consecutiveSupersededOf: async () => consecutiveSuperseded,
   };
   const deliverAgentReply = {
-    execute: async ({ text }: { text: string }) => {
-      deliveredTexts.push(text);
+    execute: async (delivery: {
+      text: string;
+      interruptibleAfter: Date | null;
+    }) => {
+      deliveries.push({
+        text: delivery.text,
+        interruptibleAfter: delivery.interruptibleAfter,
+      });
       return delivered;
     },
   } as unknown as DeliverAgentReply;
+  const openDebounceWindow = {
+    execute: async ({ conversationId }: { conversationId: string }) => {
+      reopenedWindows.push(conversationId);
+    },
+  } as unknown as OpenDebounceWindow;
   return {
     execute: new ExecuteAgentRun(
       agents,
       agentSkills,
       listConversationHistory,
+      listContactMessages,
       llm,
       agentRuns,
       deliverAgentReply,
+      openDebounceWindow,
     ),
-    deliveredTexts,
+    deliveries,
+    reopenedWindows,
     calls,
     finished,
     historyAsked,
   };
 }
 
+const newMessage: ContactMessage = {
+  id: 'm9',
+  content: 'Na verdade, quero a verde',
+  sentAt: new Date(1795800020_000),
+};
+
 describe('ExecuteAgentRun', () => {
   it('asks the model with the instructions, the skills and the recent history', async () => {
-    const { execute, calls, historyAsked } = executeWith(async () => ({
-      text: 'Temos sim!',
-    }));
+    const { execute, calls, historyAsked } = executeWith();
 
     await execute.execute(run);
 
@@ -130,21 +165,23 @@ describe('ExecuteAgentRun', () => {
   });
 
   it('delivers the reply of the model and completes the run', async () => {
-    const { execute, finished, deliveredTexts } = executeWith(async () => ({
-      text: 'Temos sim!',
-    }));
+    const { execute, finished, deliveries } = executeWith();
 
     const executed = await execute.execute(run);
 
-    expect(deliveredTexts).toEqual(['Temos sim!']);
+    expect(deliveries).toEqual([
+      { text: 'Temos sim!', interruptibleAfter: run.batchUntil },
+    ]);
     expect(executed).toEqual({ outcome: 'replied', text: 'Temos sim!' });
     expect(finished[0]).toMatchObject({ id: run.id, status: 'completed' });
     expect(finished[0]?.finishedAt).toBeInstanceOf(Date);
   });
 
   it('fails the run when the model provider fails', async () => {
-    const { execute, finished } = executeWith(async () => {
-      throw new LlmProviderUnavailableError();
+    const { execute, finished } = executeWith({
+      complete: async () => {
+        throw new LlmProviderUnavailableError();
+      },
     });
 
     const executed = await execute.execute(run);
@@ -157,10 +194,7 @@ describe('ExecuteAgentRun', () => {
   });
 
   it('discards the run when a human took the conversation before the reply went out', async () => {
-    const { execute, finished } = executeWith(
-      async () => ({ text: 'Temos sim!' }),
-      'owner_is_human',
-    );
+    const { execute, finished } = executeWith({ delivered: 'owner_is_human' });
 
     const executed = await execute.execute(run);
 
@@ -172,5 +206,65 @@ describe('ExecuteAgentRun', () => {
       status: 'discarded',
       discardReason: 'human_takeover',
     });
+  });
+
+  it('discards the run when the contact wrote again while the model was thinking', async () => {
+    const { execute, finished, deliveries, reopenedWindows } = executeWith({
+      newMessages: [newMessage],
+    });
+
+    const executed = await execute.execute(run);
+
+    expect(executed).toEqual({
+      outcome: 'discarded',
+      reason: 'superseded_by_new_message',
+    });
+    expect(deliveries).toHaveLength(0);
+    expect(finished[0]).toMatchObject({
+      status: 'discarded',
+      discardReason: 'superseded_by_new_message',
+    });
+    expect(reopenedWindows).toEqual([run.conversationId]);
+  });
+
+  it('discards the run when the contact wrote again during the typing wait', async () => {
+    const { execute, finished } = executeWith({ delivered: 'superseded' });
+
+    expect(await execute.execute(run)).toEqual({
+      outcome: 'discarded',
+      reason: 'superseded_by_new_message',
+    });
+    expect(finished[0]?.discardReason).toBe('superseded_by_new_message');
+  });
+
+  it('sends anyway after the maximum of interruptions in a row', async () => {
+    const { execute, deliveries } = executeWith({
+      newMessages: [newMessage],
+      consecutiveSuperseded: agent.maxInterruptions,
+    });
+
+    expect(await execute.execute(run)).toMatchObject({ outcome: 'replied' });
+    expect(deliveries).toEqual([
+      { text: 'Temos sim!', interruptibleAfter: null },
+    ]);
+  });
+
+  it('reopens the window when messages are waiting after the reply went out', async () => {
+    const { execute, reopenedWindows } = executeWith({
+      newMessages: [newMessage],
+      consecutiveSuperseded: agent.maxInterruptions,
+    });
+
+    await execute.execute(run);
+
+    expect(reopenedWindows).toEqual([run.conversationId]);
+  });
+
+  it('leaves the window closed when no message is waiting', async () => {
+    const { execute, reopenedWindows } = executeWith();
+
+    await execute.execute(run);
+
+    expect(reopenedWindows).toEqual([]);
   });
 });
