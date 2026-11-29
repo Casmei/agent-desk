@@ -8,6 +8,12 @@ export interface MessageDelivery {
   status: MessageStatus;
 }
 
+export interface ContactMessage {
+  id: string;
+  content: string;
+  sentAt: Date;
+}
+
 export type DeliveryOutcome =
   { status: 'sent'; externalId: string } | { status: 'failed' };
 
@@ -15,6 +21,11 @@ export abstract class MessagePort {
   /** Returns false, and stores nothing, when the connection already has a message with the same external id. */
   abstract addIfAbsent(message: Message): Promise<boolean>;
   abstract findDelivery(messageId: string): Promise<MessageDelivery | null>;
+  /** The contact messages sent after `sentAfter` (all of them when it is null), oldest first. */
+  abstract contactMessagesOf(
+    conversationId: string,
+    sentAfter: Date | null,
+  ): Promise<ContactMessage[]>;
   abstract recordDelivery(
     messageId: string,
     outcome: DeliveryOutcome,

@@ -49,6 +49,7 @@ function recordWith({
     },
   };
   const messages: MessagePort = {
+    contactMessagesOf: async () => [],
     findDelivery: async () => null,
     recordDelivery: async () => {},
     addIfAbsent: async (message) => {

@@ -38,6 +38,7 @@ function deliverWith({
   const recorded: DeliveryOutcome[] = [];
   const messages: MessagePort = {
     addIfAbsent: async () => true,
+    contactMessagesOf: async () => [],
     findDelivery: async () => delivery,
     recordDelivery: async (_messageId, outcome) => {
       recorded.push(outcome);

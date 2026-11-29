@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, asc, eq, gt } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import {
+  type ContactMessage,
   type DeliveryOutcome,
   type MessageDelivery,
   MessagePort,
@@ -40,6 +41,27 @@ export class MessageRepository implements MessagePort {
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))
       .where(eq(messages.id, messageId));
     return row ?? null;
+  }
+
+  async contactMessagesOf(
+    conversationId: string,
+    sentAfter: Date | null,
+  ): Promise<ContactMessage[]> {
+    return this.database.db
+      .select({
+        id: messages.id,
+        content: messages.content,
+        sentAt: messages.sentAt,
+      })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.author, 'contact'),
+          sentAfter ? gt(messages.sentAt, sentAfter) : undefined,
+        ),
+      )
+      .orderBy(asc(messages.sentAt), asc(messages.id));
   }
 
   async recordDelivery(

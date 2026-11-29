@@ -1,0 +1,113 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { DatabaseClient } from '../../../shared/database/database-client.js';
+import { DatabaseModule } from '../../../shared/database/database.module.js';
+import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
+import {
+  contacts,
+  conversationOwners,
+  conversations,
+} from '../../conversations/infrastructure/conversations.schema.js';
+import { Agent } from '../domain/agent.entity.js';
+import { AgentRun } from '../domain/agent-run.entity.js';
+import { AgentRepository } from './agent.repository.js';
+import { AgentRunRepository } from './agent-run.repository.js';
+import { agentRuns } from './agent-runs.schema.js';
+import { agents } from './agents.schema.js';
+
+const channelConnectionId = '00000000-0000-7000-8000-0000000000b1';
+const contactId = '00000000-0000-7000-8000-0000000000b2';
+const conversationId = '00000000-0000-7000-8000-0000000000b3';
+
+describe('AgentRunRepository', () => {
+  let app: INestApplication;
+  let repository: AgentRunRepository;
+  let database: DatabaseClient;
+  let agent: Agent;
+
+  async function clearTables() {
+    await database.db.delete(agentRuns);
+    await database.db.delete(conversationOwners);
+    await database.db.delete(conversations);
+    await database.db.delete(contacts);
+    await database.db.delete(channelConnections);
+    await database.db.delete(agents);
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [DatabaseModule],
+      providers: [AgentRunRepository, AgentRepository],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    repository = app.get(AgentRunRepository);
+    database = app.get(DatabaseClient);
+  });
+
+  beforeEach(async () => {
+    await clearTables();
+    const now = new Date();
+    agent = Agent.create({
+      name: 'Atendente da loja',
+      model: 'openai/gpt-4o-mini',
+      instructions: 'Você atende os clientes da loja.',
+    });
+    await app.get(AgentRepository).save(agent);
+    await database.db.insert(channelConnections).values({
+      id: channelConnectionId,
+      channel: 'whatsapp',
+      connector: 'evolution',
+      connectorSettings: {},
+      connectorSecretsEncrypted: 'ad-v1-fake',
+      webhookTokenHash: 'fake-hash',
+      createdAt: now,
+      updatedAt: now,
+    });
+    await database.db.insert(contacts).values({
+      id: contactId,
+      channelConnectionId,
+      address: '100000000000001@lid',
+      channelDetails: { channel: 'whatsapp' },
+      createdAt: now,
+      updatedAt: now,
+    });
+    await database.db.insert(conversations).values({
+      id: conversationId,
+      channelConnectionId,
+      contactId,
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  afterAll(async () => {
+    await clearTables();
+    await app.close();
+  });
+
+  const aRun = (batchUntil: Date) =>
+    AgentRun.start({ conversationId, agentId: agent.id, batchUntil });
+
+  it('starts only one run at a time in a conversation', async () => {
+    const started = await Promise.all([
+      repository.startIfIdle(aRun(new Date(1000))),
+      repository.startIfIdle(aRun(new Date(2000))),
+    ]);
+
+    expect(started.filter(Boolean)).toHaveLength(1);
+    expect(await database.db.select().from(agentRuns)).toHaveLength(1);
+  });
+
+  it('reads the last run of the conversation', async () => {
+    const run = aRun(new Date(1000));
+    await repository.startIfIdle(run);
+
+    expect(await repository.lastOf(conversationId)).toMatchObject({
+      id: run.id,
+      status: 'running',
+      batchUntil: new Date(1000),
+    });
+  });
+});

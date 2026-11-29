@@ -1,31 +1,67 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { GetConversationOwner } from '../../conversations/application/get-conversation-owner.use-case.js';
+import { ListContactMessages } from '../../conversations/application/list-contact-messages.use-case.js';
+import { AgentRun } from '../domain/agent-run.entity.js';
+import { AgentRunPort } from './agent-run.port.js';
 
 export type DebounceWindowClosed =
-  { outcome: 'agent_run_due'; agentId: string } | { outcome: 'owner_is_human' };
+  | { outcome: 'agent_run_started'; agentRunId: string; messageIds: string[] }
+  | { outcome: 'owner_is_human' }
+  | { outcome: 'no_new_message' }
+  | { outcome: 'agent_run_in_progress' };
 
 @Injectable()
 export class CloseDebounceWindow {
   private readonly logger = new Logger(CloseDebounceWindow.name);
 
-  constructor(private readonly getConversationOwner: GetConversationOwner) {}
+  constructor(
+    private readonly getConversationOwner: GetConversationOwner,
+    private readonly listContactMessages: ListContactMessages,
+    private readonly agentRuns: AgentRunPort,
+  ) {}
 
   async execute({
     conversationId,
   }: {
     conversationId: string;
   }): Promise<DebounceWindowClosed> {
-    // The owner may have changed while the window was open (REQ-AG-04).
-    const owner = await this.getConversationOwner.execute({ conversationId });
-    const closed: DebounceWindowClosed =
-      owner.type === 'agent'
-        ? { outcome: 'agent_run_due', agentId: owner.agentId }
-        : { outcome: 'owner_is_human' };
-
+    const closed = await this.close(conversationId);
     this.logger.log('debounce window closed', {
       conversationId,
       outcome: closed.outcome,
+      ...(closed.outcome === 'agent_run_started' && {
+        agentRunId: closed.agentRunId,
+        messageCount: closed.messageIds.length,
+      }),
     });
     return closed;
+  }
+
+  private async close(conversationId: string): Promise<DebounceWindowClosed> {
+    // The owner may have changed while the window was open (REQ-AG-04).
+    const owner = await this.getConversationOwner.execute({ conversationId });
+    if (owner.type !== 'agent') return { outcome: 'owner_is_human' };
+
+    const lastRun = await this.agentRuns.lastOf(conversationId);
+    const batch = await this.listContactMessages.execute({
+      conversationId,
+      sentAfter: lastRun?.batchUntil ?? null,
+    });
+    const last = batch.at(-1);
+    if (!last) return { outcome: 'no_new_message' };
+
+    const run = AgentRun.start({
+      conversationId,
+      agentId: owner.agentId,
+      batchUntil: last.sentAt,
+    });
+    if (!(await this.agentRuns.startIfIdle(run))) {
+      return { outcome: 'agent_run_in_progress' };
+    }
+    return {
+      outcome: 'agent_run_started',
+      agentRunId: run.id,
+      messageIds: batch.map((message) => message.id),
+    };
   }
 }

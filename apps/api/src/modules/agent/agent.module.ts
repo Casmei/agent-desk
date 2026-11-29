@@ -10,11 +10,13 @@ import { OpenDebounceWindow } from './application/open-debounce-window.use-case.
 import { DebounceWindowQueue } from './infrastructure/debounce-window.queue.js';
 import { DebounceWindowConsumer } from './interface/debounce-window.consumer.js';
 import { AgentPort } from './application/agent.port.js';
+import { AgentRunPort } from './application/agent-run.port.js';
 import { AgentSkillPort } from './application/agent-skill.port.js';
 import { AssociateSkill } from './application/associate-skill.use-case.js';
 import { CreateAgent } from './application/create-agent.use-case.js';
 import { DissociateSkill } from './application/dissociate-skill.use-case.js';
 import { ListAgentSkills } from './application/list-agent-skills.use-case.js';
+import { AgentRunRepository } from './infrastructure/agent-run.repository.js';
 import { AgentSkillRepository } from './infrastructure/agent-skill.repository.js';
 import { AgentSkillsController } from './interface/agent-skills.controller.js';
 import { CreateSkill } from './application/create-skill.use-case.js';
@@ -55,6 +57,7 @@ import { LlmProviderKeysController } from './interface/llm-provider-keys.control
     CloseDebounceWindow,
     DebounceWindowConsumer,
     { provide: DebounceWindowPort, useClass: DebounceWindowQueue },
+    { provide: AgentRunPort, useClass: AgentRunRepository },
     { provide: AgentPort, useClass: AgentRepository },
     CreateSkill,
     ListSkills,

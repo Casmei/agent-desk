@@ -1,31 +1,130 @@
 import { describe, expect, it } from 'vitest';
 import type { GetConversationOwner } from '../../conversations/application/get-conversation-owner.use-case.js';
+import type {
+  ContactMessage,
+  ListContactMessages,
+} from '../../conversations/application/list-contact-messages.use-case.js';
+import { AgentRun } from '../domain/agent-run.entity.js';
+import type { AgentRunPort } from './agent-run.port.js';
 import { CloseDebounceWindow } from './close-debounce-window.use-case.js';
 
-function closeWith(
-  owner: Awaited<ReturnType<GetConversationOwner['execute']>>,
-) {
+const conversationId = '00000000-0000-7000-8000-0000000000c1';
+const agentId = '00000000-0000-7000-8000-0000000000a1';
+
+const at = (seconds: number) => new Date(1795800000_000 + seconds * 1000);
+const message = (id: string, seconds: number): ContactMessage => ({
+  id,
+  content: `mensagem ${id}`,
+  sentAt: at(seconds),
+});
+
+function closeWith({
+  owner = { type: 'agent', agentId },
+  messages = [],
+  lastRun = null,
+  idle = true,
+}: {
+  owner?: Awaited<ReturnType<GetConversationOwner['execute']>>;
+  messages?: ContactMessage[];
+  lastRun?: AgentRun | null;
+  idle?: boolean;
+}) {
+  const asked: { sentAfter: Date | null }[] = [];
+  const started: AgentRun[] = [];
   const getConversationOwner = {
     execute: async () => owner,
   } as unknown as GetConversationOwner;
-  return new CloseDebounceWindow(getConversationOwner);
+  const listContactMessages = {
+    execute: async ({ sentAfter }: { sentAfter: Date | null }) => {
+      asked.push({ sentAfter });
+      return messages;
+    },
+  } as unknown as ListContactMessages;
+  const agentRuns: AgentRunPort = {
+    lastOf: async () => lastRun,
+    startIfIdle: async (run) => {
+      if (idle) started.push(run);
+      return idle;
+    },
+  };
+  return {
+    close: new CloseDebounceWindow(
+      getConversationOwner,
+      listContactMessages,
+      agentRuns,
+    ),
+    asked,
+    started,
+  };
 }
 
 describe('CloseDebounceWindow', () => {
-  it('lets the agent run when the agent still owns the conversation', async () => {
-    const close = closeWith({ type: 'agent', agentId: 'agent-id' });
+  it('starts one agent run with every message of the window', async () => {
+    const { close, started } = closeWith({
+      messages: [message('m1', 0), message('m2', 3), message('m3', 6)],
+    });
 
-    expect(await close.execute({ conversationId: 'conversation-id' })).toEqual({
-      outcome: 'agent_run_due',
-      agentId: 'agent-id',
+    const closed = await close.execute({ conversationId });
+
+    expect(started).toHaveLength(1);
+    expect(started[0]).toMatchObject({
+      conversationId,
+      agentId,
+      status: 'running',
+      batchUntil: at(6),
+    });
+    expect(closed).toEqual({
+      outcome: 'agent_run_started',
+      agentRunId: started[0]?.id,
+      messageIds: ['m1', 'm2', 'm3'],
     });
   });
 
-  it('does nothing when a human took the conversation in the meantime', async () => {
-    const close = closeWith({ type: 'human' });
+  it('takes only the messages after the batch of the previous run', async () => {
+    const lastRun = AgentRun.start({
+      conversationId,
+      agentId,
+      batchUntil: at(6),
+    });
+    const { close, asked } = closeWith({
+      lastRun,
+      messages: [message('m4', 20)],
+    });
 
-    expect(await close.execute({ conversationId: 'conversation-id' })).toEqual({
+    await close.execute({ conversationId });
+
+    expect(asked).toEqual([{ sentAfter: at(6) }]);
+  });
+
+  it('does nothing when a human took the conversation in the meantime', async () => {
+    const { close, started } = closeWith({
+      owner: { type: 'human' },
+      messages: [message('m1', 0)],
+    });
+
+    expect(await close.execute({ conversationId })).toEqual({
       outcome: 'owner_is_human',
+    });
+    expect(started).toHaveLength(0);
+  });
+
+  it('does nothing when there is no new message', async () => {
+    const { close, started } = closeWith({ messages: [] });
+
+    expect(await close.execute({ conversationId })).toEqual({
+      outcome: 'no_new_message',
+    });
+    expect(started).toHaveLength(0);
+  });
+
+  it('does not start a second run while one is running', async () => {
+    const { close } = closeWith({
+      messages: [message('m1', 0)],
+      idle: false,
+    });
+
+    expect(await close.execute({ conversationId })).toEqual({
+      outcome: 'agent_run_in_progress',
     });
   });
 });

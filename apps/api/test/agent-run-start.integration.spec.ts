@@ -1,0 +1,133 @@
+import type { Server } from 'node:http';
+import { getQueueToken } from '@nestjs/bullmq';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import type { Queue } from 'bullmq';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { CloseDebounceWindow } from '../src/modules/agent/application/close-debounce-window.use-case.js';
+import { DEBOUNCE_WINDOW_QUEUE } from '../src/modules/agent/application/debounce-window.port.js';
+import { agentRuns } from '../src/modules/agent/infrastructure/agent-runs.schema.js';
+import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
+import { contactText } from '../src/modules/channels/infrastructure/evolution/evolution-webhook.fixtures.js';
+import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
+import {
+  contacts,
+  conversationOwners,
+  conversations,
+  messages,
+} from '../src/modules/conversations/infrastructure/conversations.schema.js';
+import { env } from '../src/shared/config/env.js';
+import { DatabaseClient } from '../src/shared/database/database-client.js';
+
+describe('agent run started by the debounce window', () => {
+  let app: INestApplication;
+  let server: Server;
+  let debounceQueue: Queue;
+  let webhookUrl: string;
+  let webhookToken: string;
+
+  async function clearTables() {
+    const { db } = app.get(DatabaseClient);
+    await db.delete(agentRuns);
+    await db.delete(messages);
+    await db.delete(conversationOwners);
+    await db.delete(conversations);
+    await db.delete(contacts);
+    await db.delete(channelConnections);
+    await db.delete(agents);
+  }
+
+  function sendContactText(externalId: string, text: string, seconds: number) {
+    const payload = structuredClone(contactText) as typeof contactText;
+    payload.data.key.id = externalId;
+    payload.data.message = { conversation: text };
+    payload.data.messageTimestamp = 1795800000 + seconds;
+    return request(server)
+      .post(webhookUrl)
+      .set('x-webhook-token', webhookToken)
+      .send(payload)
+      .expect(200);
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    server = app.getHttpServer() as Server;
+    debounceQueue = app.get(getQueueToken(DEBOUNCE_WINDOW_QUEUE));
+  });
+
+  beforeEach(async () => {
+    await clearTables();
+    await debounceQueue.obliterate({ force: true });
+    await request(server)
+      .post('/agents')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({
+        name: 'Atendente da loja',
+        model: 'openai/gpt-4o-mini',
+        instructions: 'Você atende os clientes da loja.',
+      })
+      .expect(201);
+    const connection = await request(server)
+      .post('/channel-connections/evolution')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({
+        baseUrl: 'http://localhost:8080',
+        instanceName: 'store',
+        apiKey: 'evo-api-key-123',
+      })
+      .expect(201);
+    webhookUrl = `/webhooks/evolution/${connection.body.id}`;
+    webhookToken = connection.body.webhookToken;
+  });
+
+  afterAll(async () => {
+    await debounceQueue.obliterate({ force: true });
+    await clearTables();
+    await app.close();
+  });
+
+  async function closeTheWindow() {
+    const [conversation] = await app
+      .get(DatabaseClient)
+      .db.select()
+      .from(conversations);
+    // The test closes the window itself instead of waiting the 8 s of the queue.
+    return app
+      .get(CloseDebounceWindow)
+      .execute({ conversationId: conversation?.id ?? '' });
+  }
+
+  it('turns three messages of the same window into one agent run with the three', async () => {
+    await sendContactText('MSG1', 'Oi', 0);
+    await sendContactText('MSG2', 'Vocês têm a camiseta azul?', 2);
+    await sendContactText('MSG3', 'Tamanho M', 4);
+
+    const closed = await closeTheWindow();
+
+    expect(closed).toMatchObject({ outcome: 'agent_run_started' });
+    expect('messageIds' in closed && closed.messageIds).toHaveLength(3);
+    expect(
+      await app.get(DatabaseClient).db.select().from(agentRuns),
+    ).toHaveLength(1);
+  });
+
+  it('starts a single agent run when two windows close at the same time', async () => {
+    await sendContactText('MSG1', 'Oi', 0);
+
+    const outcomes = await Promise.all([closeTheWindow(), closeTheWindow()]);
+
+    // The other close finds either the running run or a batch already taken.
+    expect(
+      outcomes.filter((closed) => closed.outcome === 'agent_run_started'),
+    ).toHaveLength(1);
+    expect(
+      await app.get(DatabaseClient).db.select().from(agentRuns),
+    ).toHaveLength(1);
+  });
+});
