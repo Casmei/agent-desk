@@ -72,17 +72,24 @@ export class EvolutionConnector implements ChannelConnector {
     presence: { address: string; durationMs: number },
   ): Promise<void> {
     const { instanceName } = settingsOf(connection);
-    await this.request(connection, `/chat/sendPresence/${instanceName}`, {
-      number: presence.address,
-      presence: 'composing',
-      delay: presence.durationMs,
-    });
+    // Evolution holds the answer while it shows typing, so the wait covers the whole delay.
+    await this.request(
+      connection,
+      `/chat/sendPresence/${instanceName}`,
+      {
+        number: presence.address,
+        presence: 'composing',
+        delay: presence.durationMs,
+      },
+      presence.durationMs + REQUEST_TIMEOUT_MS,
+    );
   }
 
   private async request(
     connection: ChannelConnection,
     path: string,
     body?: object,
+    timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<unknown> {
     const { baseUrl } = settingsOf(connection);
     try {
@@ -93,7 +100,7 @@ export class EvolutionConnector implements ChannelConnector {
           'content-type': 'application/json',
         },
         ...(body && { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!response.ok)
         throw new Error(`Evolution answered ${response.status}`);

@@ -102,4 +102,15 @@ describe('EvolutionConnector against an Evolution server', () => {
       },
     });
   });
+
+  it('waits for Evolution while it shows typing for longer than a regular request', async () => {
+    evolution.respond('/chat/sendPresence/store', 201, {}, 5500);
+
+    await expect(
+      connector.showTyping(connectionTo(evolution.baseUrl), {
+        address: '100000000000001@lid',
+        durationMs: 6000,
+      }),
+    ).resolves.toBeUndefined();
+  }, 10_000);
 });
