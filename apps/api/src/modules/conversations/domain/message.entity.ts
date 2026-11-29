@@ -72,8 +72,22 @@ export class Message {
       direction: 'inbound',
       author: 'contact',
       status: 'received',
-      content:
-        input.content.type === 'text' ? input.content.text : AUDIO_CONTENT,
+      content: textOf(input.content),
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  /** A message the human sent from the business number, outside the system (REQ-CV-03). */
+  static receiveOwn(input: ReceivedMessage): Message {
+    const now = new Date();
+    return new Message({
+      ...input,
+      id: randomUUIDv7(),
+      direction: 'outbound',
+      author: 'human',
+      status: 'sent',
+      content: textOf(input.content),
       createdAt: now,
       updatedAt: now,
     });
@@ -95,4 +109,8 @@ export class Message {
       updatedAt: now,
     });
   }
+}
+
+function textOf(content: MessageContent): string {
+  return content.type === 'text' ? content.text : AUDIO_CONTENT;
 }

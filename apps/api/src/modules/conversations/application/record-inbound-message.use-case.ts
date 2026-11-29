@@ -16,6 +16,8 @@ export interface RecordInboundMessageInput {
   externalId: string;
   content: MessageContent;
   sentAt: Date;
+  /** `human` for a message sent from the business number that is not an echo. */
+  author: 'contact' | 'human';
   ownerOfNewConversation: ConversationOwner;
 }
 
@@ -44,20 +46,39 @@ export class RecordInboundMessage {
       contact,
       input.ownerOfNewConversation,
     );
-    const isNew = await this.messages.addIfAbsent(
-      Message.receive({
-        channelConnectionId: input.connectionId,
-        conversationId: conversation.id,
-        externalId: input.externalId,
-        content: input.content,
-        sentAt: input.sentAt,
-      }),
-    );
-    return {
+    // The takeover comes before the message: a retried webhook finds the message
+    // already recorded, takes it for an echo, and would never hand the conversation over.
+    const ownerType =
+      input.author === 'human'
+        ? await this.takeOver(conversation)
+        : conversation.owner.type;
+    const received = {
+      channelConnectionId: input.connectionId,
       conversationId: conversation.id,
-      ownerType: conversation.owner.type,
-      isNew,
+      externalId: input.externalId,
+      content: input.content,
+      sentAt: input.sentAt,
     };
+    const isNew = await this.messages.addIfAbsent(
+      input.author === 'human'
+        ? Message.receiveOwn(received)
+        : Message.receive(received),
+    );
+    return { conversationId: conversation.id, ownerType, isNew };
+  }
+
+  /** HumanTakeover (REQ-CV-03): the human wrote, so the human owns the conversation. */
+  private async takeOver(conversation: Conversation): Promise<'human'> {
+    if (conversation.owner.type === 'agent') {
+      await this.conversations.changeOwner(conversation.id, { type: 'human' });
+      // ConversationHandedOff is published once events exist (M6.1).
+      this.logger.log('conversation handed off', {
+        connectionId: conversation.channelConnectionId,
+        conversationId: conversation.id,
+        reason: 'human_takeover',
+      });
+    }
+    return 'human';
   }
 
   private async contactOf(input: RecordInboundMessageInput): Promise<Contact> {

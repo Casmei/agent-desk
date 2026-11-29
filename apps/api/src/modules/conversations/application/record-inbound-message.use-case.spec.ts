@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Contact } from '../domain/contact.entity.js';
-import { Conversation } from '../domain/conversation.entity.js';
+import {
+  Conversation,
+  type ConversationOwner,
+} from '../domain/conversation.entity.js';
 import type { Message } from '../domain/message.entity.js';
 import type { ContactPort } from './contact.port.js';
 import type { ConversationPort } from './conversation.port.js';
@@ -14,7 +17,15 @@ const input = {
   externalId: 'TESTMSG00000001',
   content: { type: 'text' as const, text: 'Oi' },
   sentAt: new Date(1795800000 * 1000),
+  author: 'contact' as const,
   ownerOfNewConversation: { type: 'human' as const },
+};
+
+const humanInput = {
+  ...input,
+  externalId: 'PHONEMSG0000001',
+  content: { type: 'text' as const, text: 'Deixa que eu respondo' },
+  author: 'human' as const,
 };
 
 const agentId = '00000000-0000-7000-8000-0000000000a1';
@@ -32,7 +43,8 @@ function recordWith({
     contacts: Contact[];
     conversations: Conversation[];
     messages: Message[];
-  } = { contacts: [], conversations: [], messages: [] };
+    ownerChanges: { conversationId: string; owner: ConversationOwner }[];
+  } = { contacts: [], conversations: [], messages: [], ownerChanges: [] };
   const contacts: ContactPort = {
     findByAddress: async () => contact,
     addIfAbsent: async (newContact) => {
@@ -47,6 +59,9 @@ function recordWith({
     addIfAbsent: async (newConversation) => {
       added.conversations.push(newConversation);
       return newConversation;
+    },
+    changeOwner: async (conversationId, owner) => {
+      added.ownerChanges.push({ conversationId, owner });
     },
   };
   const messages: MessagePort = {
@@ -167,5 +182,66 @@ describe('RecordInboundMessage', () => {
     const recorded = await record.execute(input);
 
     expect(recorded.isNew).toBe(false);
+  });
+
+  describe('a message the human sent from the business number', () => {
+    function conversationOwnedBy(owner: ConversationOwner) {
+      const contact = Contact.create({
+        channelConnectionId: input.connectionId,
+        address: input.contactAddress,
+        channelDetails: input.contactDetails,
+      });
+      const conversation = Conversation.start({
+        channelConnectionId: input.connectionId,
+        contactId: contact.id,
+        owner,
+      });
+      return { contact, conversation };
+    }
+
+    it('takes the conversation over from the agent', async () => {
+      const { contact, conversation } = conversationOwnedBy({
+        type: 'agent',
+        agentId,
+      });
+      const { record, added } = recordWith({ contact, conversation });
+
+      const recorded = await record.execute(humanInput);
+
+      expect(added.ownerChanges).toEqual([
+        { conversationId: conversation.id, owner: { type: 'human' } },
+      ]);
+      expect(recorded.ownerType).toBe('human');
+    });
+
+    it('records the message as sent by the human', async () => {
+      const { contact, conversation } = conversationOwnedBy({
+        type: 'agent',
+        agentId,
+      });
+      const { record, added } = recordWith({ contact, conversation });
+
+      await record.execute(humanInput);
+
+      expect(added.messages[0]).toMatchObject({
+        conversationId: conversation.id,
+        externalId: 'PHONEMSG0000001',
+        direction: 'outbound',
+        author: 'human',
+        status: 'sent',
+        content: 'Deixa que eu respondo',
+        sentAt: humanInput.sentAt,
+      });
+    });
+
+    it('keeps the owner when the human already owns the conversation', async () => {
+      const { contact, conversation } = conversationOwnedBy({ type: 'human' });
+      const { record, added } = recordWith({ contact, conversation });
+
+      await record.execute(humanInput);
+
+      expect(added.ownerChanges).toEqual([]);
+      expect(added.messages).toHaveLength(1);
+    });
   });
 });

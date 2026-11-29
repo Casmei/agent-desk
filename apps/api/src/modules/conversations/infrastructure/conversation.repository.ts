@@ -1,3 +1,4 @@
+import { randomUUIDv7 } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { and, eq, isNull, type SQL } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
@@ -65,6 +66,34 @@ export class ConversationRepository implements ConversationPort {
       );
     }
     return existing;
+  }
+
+  async changeOwner(
+    conversationId: string,
+    owner: ConversationOwner,
+  ): Promise<void> {
+    const now = new Date();
+    await this.database.db.transaction(async (tx) => {
+      await tx
+        .update(conversationOwners)
+        .set({ endedAt: now, updatedAt: now })
+        .where(
+          and(
+            eq(conversationOwners.conversationId, conversationId),
+            isNull(conversationOwners.endedAt),
+          ),
+        );
+      await tx.insert(conversationOwners).values({
+        id: randomUUIDv7(),
+        conversationId,
+        ownerType: owner.type,
+        agentId: owner.type === 'agent' ? owner.agentId : null,
+        startedAt: now,
+        endedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
   }
 
   private async findOne(where: SQL): Promise<Conversation | null> {
