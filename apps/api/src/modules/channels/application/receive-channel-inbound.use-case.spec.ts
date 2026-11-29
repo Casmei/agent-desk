@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FindAgentForNewConversations } from '../../agent/application/find-agent-for-new-conversations.use-case.js';
+import type { OpenDebounceWindow } from '../../agent/application/open-debounce-window.use-case.js';
 import type {
+  RecordedInboundMessage,
   RecordInboundMessage,
   RecordInboundMessageInput,
 } from '../../conversations/application/record-inbound-message.use-case.js';
@@ -21,12 +23,19 @@ const contactMessage: ChannelInbound = {
 function receiveWith({
   inbound,
   agent,
+  result = {
+    conversationId: 'conversation-id',
+    ownerType: 'human',
+    isNew: true,
+  },
 }: {
   inbound: ChannelInbound;
   agent: { agentId: string } | null;
+  result?: RecordedInboundMessage;
 }) {
   const normalized: unknown[] = [];
   const recorded: RecordInboundMessageInput[] = [];
+  const openedWindows: string[] = [];
   const connector: ChannelConnector = {
     normalizeInbound: (payload) => {
       normalized.push(payload);
@@ -38,8 +47,14 @@ function receiveWith({
   const recordInboundMessage = {
     execute: async (input: RecordInboundMessageInput) => {
       recorded.push(input);
+      return result;
     },
   } as unknown as RecordInboundMessage;
+  const openDebounceWindow = {
+    execute: async ({ conversationId }: { conversationId: string }) => {
+      openedWindows.push(conversationId);
+    },
+  } as unknown as OpenDebounceWindow;
   const findAgentForNewConversations = {
     execute: async () => agent,
   } as unknown as FindAgentForNewConversations;
@@ -48,9 +63,11 @@ function receiveWith({
       connector,
       recordInboundMessage,
       findAgentForNewConversations,
+      openDebounceWindow,
     ),
     normalized,
     recorded,
+    openedWindows,
   };
 }
 
@@ -90,5 +107,53 @@ describe('ReceiveChannelInbound', () => {
     await receive.execute({ connectionId: 'connection-id', payload: {} });
 
     expect(recorded[0]?.ownerOfNewConversation).toEqual({ type: 'human' });
+  });
+
+  it('opens the debounce window when the agent owns the conversation', async () => {
+    const { receive, openedWindows } = receiveWith({
+      inbound: contactMessage,
+      agent: null,
+      result: {
+        conversationId: 'conversation-id',
+        ownerType: 'agent',
+        isNew: true,
+      },
+    });
+
+    await receive.execute({ connectionId: 'connection-id', payload: {} });
+
+    expect(openedWindows).toEqual(['conversation-id']);
+  });
+
+  it('leaves the debounce window alone when a human owns the conversation', async () => {
+    const { receive, openedWindows } = receiveWith({
+      inbound: contactMessage,
+      agent: null,
+      result: {
+        conversationId: 'conversation-id',
+        ownerType: 'human',
+        isNew: true,
+      },
+    });
+
+    await receive.execute({ connectionId: 'connection-id', payload: {} });
+
+    expect(openedWindows).toEqual([]);
+  });
+
+  it('leaves the debounce window alone for a message recorded before', async () => {
+    const { receive, openedWindows } = receiveWith({
+      inbound: contactMessage,
+      agent: null,
+      result: {
+        conversationId: 'conversation-id',
+        ownerType: 'agent',
+        isNew: false,
+      },
+    });
+
+    await receive.execute({ connectionId: 'connection-id', payload: {} });
+
+    expect(openedWindows).toEqual([]);
   });
 });

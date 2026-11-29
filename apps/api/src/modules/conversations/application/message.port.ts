@@ -12,8 +12,8 @@ export type DeliveryOutcome =
   { status: 'sent'; externalId: string } | { status: 'failed' };
 
 export abstract class MessagePort {
-  /** Does nothing when the connection already has a message with the same external id. */
-  abstract addIfAbsent(message: Message): Promise<void>;
+  /** Returns false, and stores nothing, when the connection already has a message with the same external id. */
+  abstract addIfAbsent(message: Message): Promise<boolean>;
   abstract findDelivery(messageId: string): Promise<MessageDelivery | null>;
   abstract recordDelivery(
     messageId: string,

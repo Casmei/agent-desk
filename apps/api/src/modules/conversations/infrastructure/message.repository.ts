@@ -15,13 +15,15 @@ type MessageRow = typeof messages.$inferSelect;
 export class MessageRepository implements MessagePort {
   constructor(private readonly database: DatabaseClient) {}
 
-  async addIfAbsent(message: Message): Promise<void> {
-    await this.database.db
+  async addIfAbsent(message: Message): Promise<boolean> {
+    const inserted = await this.database.db
       .insert(messages)
       .values(toRow(message))
       .onConflictDoNothing({
         target: [messages.channelConnectionId, messages.externalId],
-      });
+      })
+      .returning({ id: messages.id });
+    return inserted.length > 0;
   }
 
   async findDelivery(messageId: string): Promise<MessageDelivery | null> {

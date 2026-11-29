@@ -1,6 +1,8 @@
 import type { Server } from 'node:http';
 import type { INestApplication, LoggerService } from '@nestjs/common';
+import { getQueueToken } from '@nestjs/bullmq';
 import { Test } from '@nestjs/testing';
+import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
@@ -14,6 +16,7 @@ import {
   ownMessage,
   statusMessage,
 } from '../src/modules/channels/infrastructure/evolution/evolution-webhook.fixtures.js';
+import { DEBOUNCE_WINDOW_QUEUE } from '../src/modules/agent/application/debounce-window.port.js';
 import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
 import {
@@ -37,6 +40,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   let server: Server;
   let url: string;
   let webhookToken: string;
+  let debounceQueue: Queue;
   const logger = new CapturingLogger();
 
   async function clearTables() {
@@ -65,10 +69,12 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     app.useLogger(logger);
     await app.init();
     server = app.getHttpServer() as Server;
+    debounceQueue = app.get(getQueueToken(DEBOUNCE_WINDOW_QUEUE));
   });
 
   beforeEach(async () => {
     await clearTables();
+    await debounceQueue.obliterate({ force: true });
     const created = await request(server)
       .post('/channel-connections/evolution')
       .set('x-admin-token', env.ADMIN_TOKEN)
@@ -84,6 +90,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
 
   afterAll(async () => {
     await clearTables();
+    await debounceQueue.obliterate({ force: true });
     await app.close();
   });
 
@@ -182,6 +189,35 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     expect(await db.select().from(conversationOwners)).toMatchObject([
       { ownerType: 'agent', agentId: agent.body.id, endedAt: null },
     ]);
+  });
+
+  it('opens the debounce window of a conversation the agent owns', async () => {
+    await request(server)
+      .post('/agents')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({
+        name: 'Atendente da loja',
+        model: 'openai/gpt-4o-mini',
+        instructions: 'Você atende os clientes da loja.',
+      })
+      .expect(201);
+
+    await send(contactText);
+    await send(contactAudio);
+
+    const [conversation] = await app
+      .get(DatabaseClient)
+      .db.select()
+      .from(conversations);
+    expect(await debounceQueue.getJobs(['delayed'])).toMatchObject([
+      { data: { conversationId: conversation?.id } },
+    ]);
+  });
+
+  it('leaves the debounce window closed when a human owns the conversation', async () => {
+    await send(contactText);
+
+    expect(await debounceQueue.getJobs(['delayed'])).toEqual([]);
   });
 
   it('reuses the contact and the conversation for a second message from the same address', async () => {

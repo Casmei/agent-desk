@@ -7,6 +7,7 @@ import {
   MessageDeliveryPort,
 } from './application/message-delivery.port.js';
 import { MessagePort } from './application/message.port.js';
+import { GetConversationOwner } from './application/get-conversation-owner.use-case.js';
 import { GetMessageDelivery } from './application/get-message-delivery.use-case.js';
 import { RecordInboundMessage } from './application/record-inbound-message.use-case.js';
 import { RecordMessageDelivery } from './application/record-message-delivery.use-case.js';
@@ -25,11 +26,17 @@ import { ConversationMessagesController } from './interface/conversation-message
     SendConversationMessage,
     GetMessageDelivery,
     RecordMessageDelivery,
+    GetConversationOwner,
     { provide: ContactPort, useClass: ContactRepository },
     { provide: ConversationPort, useClass: ConversationRepository },
     { provide: MessagePort, useClass: MessageRepository },
     { provide: MessageDeliveryPort, useClass: MessageDeliveryQueue },
   ],
-  exports: [RecordInboundMessage, GetMessageDelivery, RecordMessageDelivery],
+  exports: [
+    RecordInboundMessage,
+    GetMessageDelivery,
+    RecordMessageDelivery,
+    GetConversationOwner,
+  ],
 })
 export class ConversationsModule {}
