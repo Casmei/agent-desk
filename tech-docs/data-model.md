@@ -96,3 +96,15 @@ A configuração das travas de envio (`SendingGuardSettings`) de uma conexão. �
 
 Índices: `sending_guard_settings_channel_connection_id_key` (único), que cobre a FK e garante uma linha por conexão (a gravação usa `insert ... on conflict do update`).
 
+### `llm_provider_keys` (módulo `agent`, M3.1)
+
+A chave do provedor de modelo (`LlmProviderKey`). Única por provedor.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `provider` | `text` | Provedor de modelo: `openrouter`. Só a `infrastructure` e a `interface` conhecem os valores. |
+| `api_key_encrypted` | `text` | A chave de API, cifrada no formato `ad-v1-...` ([ADR 0016](decisions/0016-secret-encryption.md)). Nunca volta em resposta nem em log. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. `updated_at` muda quando a chave é trocada. |
+
+Índices: `llm_provider_keys_provider_key` (único), que garante uma chave por provedor (a gravação usa `insert ... on conflict do update`).

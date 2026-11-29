@@ -38,6 +38,8 @@ describe('GET /docs-json', () => {
       '/channel-connections/{id}/status',
       '/conversations/{conversationId}/messages',
       '/health',
+      '/llm-provider-keys',
+      '/llm-provider-keys/openrouter',
       '/webhooks/evolution/{connectionId}',
     ]);
   });

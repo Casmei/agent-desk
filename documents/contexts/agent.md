@@ -49,6 +49,7 @@ Entidades tracejadas pertencem a outro contexto.
 - **`AgentRunDiscarded`**: execução que não enviou, com motivo (`superseded_by_new_message` ou `human_takeover`).
 - **`TypingSimulation`**: "digitando…" mais um atraso proporcional ao tamanho da resposta.
 - **`LlmProvider`**: interface para chamar o modelo. O OpenRouter é a primeira implementação.
+- **`LlmProviderKey`**: a chave de API do provedor de modelo, cadastrada pelo usuário em `PUT /llm-provider-keys/openrouter`. Uma por provedor: cadastrar de novo troca a chave. Fica cifrada no banco e nunca volta em resposta nem em log; `GET /llm-provider-keys` só mostra quais provedores têm chave.
 
 Regras:
 
