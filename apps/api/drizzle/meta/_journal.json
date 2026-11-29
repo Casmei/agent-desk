@@ -134,6 +134,13 @@
       "when": 1795965651682,
       "tag": "0018_create_agent_tools_and_tool_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795987430012,
+      "tag": "0019_add_conversations_last_message_at",
+      "breakpoints": true
     }
   ]
 }

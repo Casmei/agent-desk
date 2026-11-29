@@ -2,6 +2,39 @@ import type {
   Conversation,
   ConversationOwner,
 } from '../domain/conversation.entity.js';
+import type { MessageAuthor, MessageStatus } from '../domain/message.entity.js';
+
+/** Where a page of the inbox ends: the next page starts right after this conversation. */
+export interface ConversationListCursor {
+  lastMessageAt: Date;
+  id: string;
+}
+
+export interface ConversationListQuery {
+  /** Matches the contact's name, phone or address, or the text of any message, ignoring case and accents. */
+  search: string | null;
+  owner: ConversationOwner['type'] | null;
+  before: ConversationListCursor | null;
+  limit: number;
+}
+
+export interface ConversationListItem {
+  id: string;
+  lastMessageAt: Date;
+  contact: {
+    id: string;
+    address: string;
+    details: Record<string, unknown>;
+  };
+  lastMessage: {
+    author: MessageAuthor;
+    content: string;
+    isAudio: boolean;
+    status: MessageStatus;
+    sentAt: Date;
+  };
+  owner: ConversationOwner;
+}
 
 export abstract class ConversationPort {
   abstract findById(id: string): Promise<Conversation | null>;
@@ -19,4 +52,8 @@ export abstract class ConversationPort {
     conversationId: string,
     owner: ConversationOwner,
   ): Promise<void>;
+  /** Moves the conversation to the time of a new message; a message older than the last one changes nothing. */
+  abstract touch(conversationId: string, sentAt: Date): Promise<void>;
+  /** Conversations by their last message, newest first. */
+  abstract list(query: ConversationListQuery): Promise<ConversationListItem[]>;
 }

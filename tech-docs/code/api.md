@@ -6,6 +6,18 @@
 - Ações que não são CRUD viram sub-recurso verbal no `POST`: `POST /conversations/:id/release`.
 - A rota chama um caso de uso. Controller não tem regra de negócio.
 
+## Paginação
+
+Lista que cresce sem limite é paginada por **cursor** (keyset), nunca por `offset`, porque a lista muda enquanto se rola (uma conversa com mensagem nova sobe para o topo) e o `offset` repetiria ou pularia itens.
+
+- A resposta é `{ items, nextCursor }`. O `nextCursor` é nulo na última página.
+- A página seguinte vem com `?cursor=<nextCursor>&limit=<n>`. O `limit` tem padrão e máximo declarados no DTO.
+- O cursor é opaco para quem chama: a `interface` o codifica (`base64url`) a partir das colunas da ordem, com o `id` no fim para desempatar, e o decodifica de volta. Um cursor que não decodifica responde `400`.
+- O caso de uso recebe o cursor já decodificado (por exemplo, `{ lastMessageAt, id }`), pede `limit + 1` à porta e usa o item a mais só para saber se há próxima página.
+- A consulta usa a mesma ordem do índice: `where (coluna, id) < (cursor)` e `order by coluna desc, id desc`.
+
+Exemplo: `GET /conversations`.
+
 ## Validação de entrada
 
 - Validação nativa do Nest: `ValidationPipe` global com `class-validator` e `class-transformer`, registrado como provider `APP_PIPE` no `AppModule` (página [Pipes](https://docs.nestjs.com/pipes), "Global scoped pipes"). Assim, os testes de integração que montam o `AppModule` validam exatamente como a produção, sem repetir a configuração.

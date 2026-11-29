@@ -18,6 +18,12 @@ Convenções do banco (PostgreSQL, acessado por Drizzle). Nomes seguem o [gloss�
 
 Tipos do Drizzle não saem da infraestrutura: o domínio vê entidades, não linhas.
 
+## Extensões
+
+| Extensão | Para quê |
+|---|---|
+| `unaccent` | A busca do inbox ignora acentos ("julia" acha "Júlia"). Vem no `contrib` da imagem oficial do Postgres; quem usa um Postgres gerenciado precisa tê-la disponível. Criada pela migration `0019`. |
+
 ## Tabelas
 
 ### `channel_connections` (módulo `channels`, M1.1)
@@ -74,9 +80,10 @@ A conversa (`Conversation`): a thread entre uma conexão e um contato. Única po
 | `id` | `uuid` | uuid v7, gerado no domínio. |
 | `channel_connection_id` | `uuid` | FK para `channel_connections` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
 | `contact_id` | `uuid` | FK para `contacts`. |
+| `last_message_at` | `timestamptz` | Hora da mensagem mais nova da conversa, que ordena o inbox. Nasce com a hora da mensagem que abriu a conversa, e cada caso de uso que grava uma mensagem a avança, sem voltar no tempo quando um webhook chega atrasado. Desnormalizada de `messages` para paginar o inbox por índice. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `conversations_channel_connection_id_contact_id_key` (único), que também cobre a FK da conexão, e `conversations_contact_id_idx`, para a FK do contato e a busca da conversa de um contato.
+Índices: `conversations_channel_connection_id_contact_id_key` (único), que também cobre a FK da conexão; `conversations_contact_id_idx`, para a FK do contato e a busca da conversa de um contato; e `conversations_last_message_at_id_idx` (`last_message_at desc, id desc`), para a ordem e o cursor da lista de conversas.
 
 O dono da conversa não fica aqui: fica na posse aberta em `conversation_owners` ([ADR 0023](decisions/0023-conversation-ownership-history.md)).
 

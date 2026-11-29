@@ -1,16 +1,33 @@
 import { randomUUIDv7 } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  isNull,
+  lt,
+  or,
+  type SQL,
+  type SQLWrapper,
+  sql,
+} from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
-import { ConversationPort } from '../application/conversation.port.js';
+import {
+  type ConversationListItem,
+  type ConversationListQuery,
+  ConversationPort,
+} from '../application/conversation.port.js';
 import {
   Conversation,
   type ConversationOwner,
 } from '../domain/conversation.entity.js';
+import { AUDIO_CONTENT } from '../domain/message.entity.js';
 import {
   contacts,
   conversationOwners,
   conversations,
+  messages,
 } from './conversations.schema.js';
 
 type ConversationRow = typeof conversations.$inferSelect;
@@ -111,6 +128,113 @@ export class ConversationRepository implements ConversationPort {
     });
   }
 
+  async touch(conversationId: string, sentAt: Date): Promise<void> {
+    await this.database.db
+      .update(conversations)
+      .set({ lastMessageAt: sentAt, updatedAt: new Date() })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          lt(conversations.lastMessageAt, sentAt),
+        ),
+      );
+  }
+
+  async list(query: ConversationListQuery): Promise<ConversationListItem[]> {
+    const lastMessage = this.database.db
+      .select({
+        author: messages.author,
+        content: messages.content,
+        status: messages.status,
+        sentAt: messages.sentAt,
+      })
+      .from(messages)
+      .where(eq(messages.conversationId, conversations.id))
+      .orderBy(desc(messages.sentAt), desc(messages.id))
+      .limit(1)
+      .as('last_message');
+
+    const rows = await this.database.db
+      .select({
+        conversation: conversations,
+        contact: contacts,
+        owner: conversationOwners,
+        lastMessage: {
+          author: lastMessage.author,
+          content: lastMessage.content,
+          status: lastMessage.status,
+          sentAt: lastMessage.sentAt,
+        },
+      })
+      .from(conversations)
+      .innerJoin(contacts, eq(contacts.id, conversations.contactId))
+      .innerJoin(
+        conversationOwners,
+        and(
+          eq(conversationOwners.conversationId, conversations.id),
+          isNull(conversationOwners.endedAt),
+        ),
+      )
+      .innerJoinLateral(lastMessage, sql`true`)
+      .where(
+        and(
+          query.owner
+            ? eq(conversationOwners.ownerType, query.owner)
+            : undefined,
+          query.before
+            ? or(
+                lt(conversations.lastMessageAt, query.before.lastMessageAt),
+                and(
+                  eq(conversations.lastMessageAt, query.before.lastMessageAt),
+                  lt(conversations.id, query.before.id),
+                ),
+              )
+            : undefined,
+          query.search ? this.matches(query.search) : undefined,
+        ),
+      )
+      .orderBy(desc(conversations.lastMessageAt), desc(conversations.id))
+      .limit(query.limit);
+
+    return rows.map((row) => ({
+      id: row.conversation.id,
+      lastMessageAt: row.conversation.lastMessageAt,
+      contact: {
+        id: row.contact.id,
+        address: row.contact.address,
+        details: row.contact.channelDetails,
+      },
+      lastMessage: {
+        ...row.lastMessage,
+        isAudio: row.lastMessage.content === AUDIO_CONTENT,
+      },
+      owner: ownerOf(row.owner),
+    }));
+  }
+
+  private matches(search: string): SQL | undefined {
+    const pattern = `%${search}%`;
+    return or(
+      ilikeIgnoringAccents(
+        sql`${contacts.channelDetails}->>'profileName'`,
+        pattern,
+      ),
+      ilikeIgnoringAccents(sql`${contacts.channelDetails}->>'phone'`, pattern),
+      ilikeIgnoringAccents(contacts.address, pattern),
+      exists(
+        this.database.db
+          .select({ id: messages.id })
+          .from(messages)
+          .where(
+            and(
+              eq(messages.conversationId, conversations.id),
+              ilikeIgnoringAccents(messages.content, pattern),
+            ),
+          ),
+      ),
+    );
+  }
+
   private async findOne(where: SQL): Promise<Conversation | null> {
     const [row] = await this.database.db
       .select()
@@ -127,11 +251,17 @@ export class ConversationRepository implements ConversationPort {
   }
 }
 
+// Needs the unaccent extension, created by migration 0019.
+function ilikeIgnoringAccents(column: SQLWrapper, pattern: string): SQL {
+  return sql`unaccent(${column}) ilike unaccent(${pattern})`;
+}
+
 function toConversationRow(conversation: Conversation): ConversationRow {
   return {
     id: conversation.id,
     channelConnectionId: conversation.channelConnectionId,
     contactId: conversation.contactId,
+    lastMessageAt: conversation.lastMessageAt,
     createdAt: conversation.createdAt,
     updatedAt: conversation.updatedAt,
   };
@@ -164,6 +294,7 @@ function toEntity(
       owner: ownerOf(ownerRow),
       startedAt: ownerRow.startedAt,
     },
+    lastMessageAt: row.lastMessageAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   });

@@ -42,6 +42,7 @@ describe('GET /docs-json', () => {
       '/channel-connections/evolution',
       '/channel-connections/{channelConnectionId}/sending-guards',
       '/channel-connections/{id}/status',
+      '/conversations',
       '/conversations/{conversationId}/messages',
       '/conversations/{conversationId}/release',
       '/credentials',

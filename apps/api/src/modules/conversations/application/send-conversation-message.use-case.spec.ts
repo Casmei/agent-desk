@@ -14,11 +14,13 @@ const conversation = Conversation.start({
   channelConnectionId: '00000000-0000-7000-8000-000000000001',
   contactId: '00000000-0000-7000-8000-000000000002',
   owner: { type: 'human' },
+  lastMessageAt: new Date(),
 });
 
 function sendWith(found: Conversation | null) {
   const added: Message[] = [];
   const scheduled: MessageDeliveryJob[] = [];
+  const touched: { conversationId: string; sentAt: Date }[] = [];
   const conversations: ConversationPort = {
     findById: async () => found,
     destinationOf: async () => null,
@@ -26,6 +28,10 @@ function sendWith(found: Conversation | null) {
     findByContact: async () => null,
     addIfAbsent: async (newConversation) => newConversation,
     changeOwner: async () => {},
+    touch: async (conversationId, sentAt) => {
+      touched.push({ conversationId, sentAt });
+    },
+    list: async () => [],
   };
   const messages: MessagePort = {
     hasExternalId: async () => false,
@@ -50,6 +56,7 @@ function sendWith(found: Conversation | null) {
     send: new SendConversationMessage(conversations, messages, delivery),
     added,
     scheduled,
+    touched,
   };
 }
 
@@ -99,5 +106,19 @@ describe('SendConversationMessage', () => {
     });
 
     expect(added[0]).toMatchObject({ author: 'agent', direction: 'outbound' });
+  });
+
+  it('moves the conversation to the time of the sent message', async () => {
+    const { send, added, touched } = sendWith(conversation);
+
+    await send.execute({
+      conversationId: conversation.id,
+      author: 'human',
+      text: 'Temos sim!',
+    });
+
+    expect(touched).toEqual([
+      { conversationId: conversation.id, sentAt: added[0]?.sentAt },
+    ]);
   });
 });

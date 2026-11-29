@@ -44,6 +44,7 @@ export class SendConversationMessage {
       text: input.text,
     });
     await this.messages.addIfAbsent(message);
+    await this.conversations.touch(conversation.id, message.sentAt);
     await this.delivery.schedule({ messageId: message.id });
 
     return {

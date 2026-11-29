@@ -1,0 +1,274 @@
+import { randomUUIDv7 } from 'node:crypto';
+import type { Server } from 'node:http';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
+import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
+import {
+  contacts,
+  conversationOwners,
+  conversations,
+  messages,
+} from '../src/modules/conversations/infrastructure/conversations.schema.js';
+import { env } from '../src/shared/config/env.js';
+import { DatabaseClient } from '../src/shared/database/database-client.js';
+
+describe('GET /conversations', () => {
+  let app: INestApplication;
+  let server: Server;
+  let database: DatabaseClient;
+  let channelConnectionId: string;
+
+  async function clearTables() {
+    await database.db.delete(messages);
+    await database.db.delete(conversationOwners);
+    await database.db.delete(conversations);
+    await database.db.delete(contacts);
+    await database.db.delete(channelConnections);
+    await database.db.delete(credentials);
+  }
+
+  async function aConnection(): Promise<string> {
+    const now = new Date();
+    const credentialId = randomUUIDv7();
+    await database.db.insert(credentials).values({
+      id: credentialId,
+      type: 'evolution',
+      name: 'Evolution da loja',
+      settings: {},
+      secretsEncrypted: 'ad-v1-fake',
+      createdAt: now,
+      updatedAt: now,
+    });
+    const id = randomUUIDv7();
+    await database.db.insert(channelConnections).values({
+      id,
+      channel: 'whatsapp',
+      connector: 'evolution',
+      connectorSettings: {},
+      credentialId,
+      webhookTokenHash: 'fake-hash',
+      createdAt: now,
+      updatedAt: now,
+    });
+    return id;
+  }
+
+  /** Stores a conversation owned by a human whose last message is the last text given. */
+  async function aConversation({
+    profileName,
+    texts,
+    lastMessageAt,
+  }: {
+    profileName: string;
+    texts: string[];
+    lastMessageAt: string;
+  }): Promise<string> {
+    const now = new Date();
+    const contactId = randomUUIDv7();
+    await database.db.insert(contacts).values({
+      id: contactId,
+      channelConnectionId,
+      address: `${contactId}@lid`,
+      channelDetails: { channel: 'whatsapp', profileName },
+      createdAt: now,
+      updatedAt: now,
+    });
+    const id = randomUUIDv7();
+    await database.db.insert(conversations).values({
+      id,
+      channelConnectionId,
+      contactId,
+      lastMessageAt: new Date(lastMessageAt),
+      createdAt: now,
+      updatedAt: now,
+    });
+    await database.db.insert(conversationOwners).values({
+      id: randomUUIDv7(),
+      conversationId: id,
+      ownerType: 'human',
+      agentId: null,
+      startedAt: now,
+      endedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const last = new Date(lastMessageAt).getTime();
+    await database.db.insert(messages).values(
+      texts.map((text, index) => ({
+        id: randomUUIDv7(),
+        channelConnectionId,
+        conversationId: id,
+        externalId: randomUUIDv7(),
+        direction: 'inbound' as const,
+        author: 'contact' as const,
+        status: 'received' as const,
+        content: text,
+        sentAt: new Date(last - (texts.length - 1 - index) * 60_000),
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
+    return id;
+  }
+
+  function list(query: Record<string, string> = {}) {
+    return request(server)
+      .get('/conversations')
+      .query(query)
+      .set('x-admin-token', env.ADMIN_TOKEN);
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    server = app.getHttpServer() as Server;
+    database = app.get(DatabaseClient);
+  });
+
+  beforeEach(async () => {
+    await clearTables();
+    channelConnectionId = await aConnection();
+  });
+
+  afterAll(async () => {
+    await clearTables();
+    await app.close();
+  });
+
+  it('lists conversations by their last message, newest first', async () => {
+    const older = await aConversation({
+      profileName: 'Carlos Lima',
+      texts: ['Perfeito, obrigado pela ajuda!'],
+      lastMessageAt: '2026-11-29T14:20:00Z',
+    });
+    const newer = await aConversation({
+      profileName: 'Mariana Souza',
+      texts: ['Oi!', 'Tem o tênis 38 na cor preta?'],
+      lastMessageAt: '2026-11-29T14:32:00Z',
+    });
+
+    const response = await list().expect(200);
+
+    expect(response.body.items.map((item: { id: string }) => item.id)).toEqual([
+      newer,
+      older,
+    ]);
+    expect(response.body.items[0]).toEqual({
+      id: newer,
+      lastMessageAt: '2026-11-29T14:32:00.000Z',
+      contact: {
+        id: expect.any(String),
+        address: expect.any(String),
+        details: { channel: 'whatsapp', profileName: 'Mariana Souza' },
+      },
+      lastMessage: {
+        author: 'contact',
+        content: 'Tem o tênis 38 na cor preta?',
+        isAudio: false,
+        status: 'received',
+        sentAt: '2026-11-29T14:32:00.000Z',
+      },
+      owner: { type: 'human' },
+    });
+    expect(response.body.nextCursor).toBeNull();
+  });
+
+  it('pages with the cursor without repeating conversations', async () => {
+    const sameTime = '2026-11-29T14:00:00Z';
+    const ids = [
+      await aConversation({
+        profileName: 'A',
+        texts: ['a'],
+        lastMessageAt: sameTime,
+      }),
+      await aConversation({
+        profileName: 'B',
+        texts: ['b'],
+        lastMessageAt: sameTime,
+      }),
+      await aConversation({
+        profileName: 'C',
+        texts: ['c'],
+        lastMessageAt: '2026-11-29T13:00:00Z',
+      }),
+    ];
+
+    const first = await list({ limit: '2' }).expect(200);
+    const second = await list({
+      limit: '2',
+      cursor: first.body.nextCursor,
+    }).expect(200);
+
+    const seen = [...first.body.items, ...second.body.items].map(
+      (item: { id: string }) => item.id,
+    );
+    expect(seen).toHaveLength(3);
+    expect(new Set(seen)).toEqual(new Set(ids));
+    expect(second.body.nextCursor).toBeNull();
+  });
+
+  it('finds conversations by contact name ignoring accents', async () => {
+    const julia = await aConversation({
+      profileName: 'Júlia Andrade',
+      texts: ['Qual o prazo pra Contagem?'],
+      lastMessageAt: '2026-11-29T13:58:00Z',
+    });
+    await aConversation({
+      profileName: 'Rafael Nunes',
+      texts: ['Quero falar com uma pessoa'],
+      lastMessageAt: '2026-11-29T13:41:00Z',
+    });
+
+    const response = await list({ q: 'julia' }).expect(200);
+
+    expect(response.body.items.map((item: { id: string }) => item.id)).toEqual([
+      julia,
+    ]);
+  });
+
+  it('finds conversations by the text of any message', async () => {
+    const beatriz = await aConversation({
+      profileName: 'Beatriz Rocha',
+      texts: ['Vocês aceitam Pix?', 'Obrigada!'],
+      lastMessageAt: '2026-11-29T12:15:00Z',
+    });
+    await aConversation({
+      profileName: 'Pedro Alves',
+      texts: ['Bom dia'],
+      lastMessageAt: '2026-11-29T11:02:00Z',
+    });
+
+    const response = await list({ q: 'pix' }).expect(200);
+
+    expect(response.body.items.map((item: { id: string }) => item.id)).toEqual([
+      beatriz,
+    ]);
+  });
+
+  it('filters conversations by owner', async () => {
+    const withHuman = await aConversation({
+      profileName: 'Rafael Nunes',
+      texts: ['Quero falar com uma pessoa'],
+      lastMessageAt: '2026-11-29T13:41:00Z',
+    });
+
+    const human = await list({ owner: 'human' }).expect(200);
+    const agent = await list({ owner: 'agent' }).expect(200);
+
+    expect(human.body.items.map((item: { id: string }) => item.id)).toEqual([
+      withHuman,
+    ]);
+    expect(agent.body.items).toEqual([]);
+  });
+
+  it('rejects an invalid cursor', async () => {
+    await list({ cursor: 'not-a-cursor' }).expect(400);
+  });
+});

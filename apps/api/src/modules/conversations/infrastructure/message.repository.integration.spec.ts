@@ -68,6 +68,7 @@ describe('MessageRepository', () => {
         channelConnectionId,
         contactId: contact.id,
         owner: { type: 'human' },
+        lastMessageAt: new Date(),
       }),
     );
   }

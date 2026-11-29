@@ -45,6 +45,7 @@ function recordWith({
     messages: Message[];
     ownerChanges: { conversationId: string; owner: ConversationOwner }[];
   } = { contacts: [], conversations: [], messages: [], ownerChanges: [] };
+  const touched: { conversationId: string; sentAt: Date }[] = [];
   const contacts: ContactPort = {
     findById: async () => null,
     findByAddress: async () => contact,
@@ -65,6 +66,10 @@ function recordWith({
     changeOwner: async (conversationId, owner) => {
       added.ownerChanges.push({ conversationId, owner });
     },
+    touch: async (conversationId, sentAt) => {
+      touched.push({ conversationId, sentAt });
+    },
+    list: async () => [],
   };
   const messages: MessagePort = {
     hasExternalId: async () => false,
@@ -82,6 +87,7 @@ function recordWith({
   return {
     record: new RecordInboundMessage(contacts, conversations, messages),
     added,
+    touched,
   };
 }
 
@@ -126,6 +132,7 @@ describe('RecordInboundMessage', () => {
       channelConnectionId: input.connectionId,
       contactId: contact.id,
       owner: { type: 'human' },
+      lastMessageAt: new Date(),
     });
     const { record, added } = recordWith({ contact, conversation });
 
@@ -145,6 +152,7 @@ describe('RecordInboundMessage', () => {
       channelConnectionId: input.connectionId,
       contactId: contact.id,
       owner: { type: 'human' },
+      lastMessageAt: new Date(),
     });
     const { record, added } = recordWith({ contact, conversation });
 
@@ -197,6 +205,7 @@ describe('RecordInboundMessage', () => {
         channelConnectionId: input.connectionId,
         contactId: contact.id,
         owner,
+        lastMessageAt: new Date(),
       });
       return { contact, conversation };
     }
@@ -245,5 +254,30 @@ describe('RecordInboundMessage', () => {
       expect(added.ownerChanges).toEqual([]);
       expect(added.messages).toHaveLength(1);
     });
+  });
+
+  it('moves the conversation to the time of the received message', async () => {
+    const { record, added, touched } = recordWith({
+      contact: null,
+      conversation: null,
+    });
+
+    await record.execute(input);
+
+    expect(touched).toEqual([
+      { conversationId: added.conversations[0]?.id, sentAt: input.sentAt },
+    ]);
+  });
+
+  it('does not move the conversation for a duplicated message', async () => {
+    const { record, touched } = recordWith({
+      contact: null,
+      conversation: null,
+      alreadyRecorded: true,
+    });
+
+    await record.execute(input);
+
+    expect(touched).toEqual([]);
   });
 });

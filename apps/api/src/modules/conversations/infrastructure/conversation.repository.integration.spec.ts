@@ -92,6 +92,7 @@ describe('ConversationRepository', () => {
         channelConnectionId: contact.channelConnectionId,
         contactId: contact.id,
         owner: { type: 'human' },
+        lastMessageAt: new Date(),
       });
 
     const [first, second] = await Promise.all([
@@ -118,6 +119,7 @@ describe('ConversationRepository', () => {
         channelConnectionId: contact.channelConnectionId,
         contactId: contact.id,
         owner: { type: 'agent', agentId: agent.id },
+        lastMessageAt: new Date(),
       }),
     );
 
@@ -147,6 +149,7 @@ describe('ConversationRepository', () => {
         channelConnectionId: contact.channelConnectionId,
         contactId: contact.id,
         owner: { type: 'agent', agentId: agent.id },
+        lastMessageAt: new Date(),
       }),
     );
 
@@ -179,6 +182,7 @@ describe('ConversationRepository', () => {
         channelConnectionId: contact.channelConnectionId,
         contactId: contact.id,
         owner: { type: 'human' },
+        lastMessageAt: new Date(),
       }),
     );
 
@@ -191,5 +195,23 @@ describe('ConversationRepository', () => {
     await repository.changeOwner(started.id, { type: 'human' });
 
     expect(await repository.lastAgentOf(started.id)).toBe(agent.id);
+  });
+
+  it('keeps the latest time when an older message arrives late', async () => {
+    const contact = await aContact();
+    const latest = new Date('2026-11-29T14:32:00Z');
+    const started = await repository.addIfAbsent(
+      Conversation.start({
+        channelConnectionId: contact.channelConnectionId,
+        contactId: contact.id,
+        owner: { type: 'human' },
+        lastMessageAt: latest,
+      }),
+    );
+
+    await repository.touch(started.id, new Date('2026-11-29T14:20:00Z'));
+
+    const [row] = await database.db.select().from(conversations);
+    expect(row?.lastMessageAt).toEqual(latest);
   });
 });

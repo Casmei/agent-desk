@@ -137,3 +137,15 @@ Cada item tem um título e os campos que se aplicam a ele:
 
 - **O que é:** as telas do produto, como o inbox e a lista de conversas, desenhadas num brainstorm no Pencil, junto com o design system.
 - **Por que ficou fora:** o front entra vazio no MVP.
+
+### Filtro de conversas paradas no inbox
+
+- **O que é:** a aba "Paradas" do inbox, que separa as conversas que precisam de atenção.
+- **Por que ficou fora:** falta definir o que é uma conversa parada (uma `AgentRun` que falhou, um handoff sem resposta do humano ou um tempo sem resposta), e o termo ainda não está no glossário.
+- **Depende de:** M6 (handoff e `AgentRunFailed`), se a definição usar esses eventos.
+
+### Conversas não lidas no inbox
+
+- **O que é:** o ponto de não lida na lista de conversas, que some quando o humano abre a conversa.
+- **Por que ficou fora:** o sistema não registra quando o humano leu uma conversa. Isso pede um registro de leitura e um termo novo no glossário.
+- **O que já prepara:** a lista de conversas já devolve a hora da última mensagem (`lastMessageAt`), que basta comparar com a hora da leitura.
