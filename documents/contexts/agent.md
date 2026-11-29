@@ -78,12 +78,14 @@ Regras:
 
 Todos por agente, exceto o tempo do debounce e os parâmetros da simulação de digitação, que no MVP são padrões fixos (8 s de debounce; velocidade humana de digitação, com teto). Configurá-los por conexão está no [roadmap](../roadmap.md).
 
-| Item | Padrão |
-|---|---|
-| Nome, modelo (entre os do OpenRouter) e instruções | sem padrão |
-| Mensagens de histórico (N) | a cargo de quem implementa |
-| Máximo de iterações por execução | 5 |
-| Máximo de interrupções seguidas por conversa | 3 |
+| Item | Padrão | Faixa aceita |
+|---|---|---|
+| Nome, modelo (entre os do OpenRouter) e instruções | sem padrão, obrigatórios | nome até 100 caracteres; instruções até 20 mil |
+| Mensagens de histórico (N) | 20 | 1 a 100 |
+| Máximo de iterações por execução | 5 | 1 a 20 |
+| Máximo de interrupções seguidas por conversa | 3 | 1 a 10 |
+
+A API de gestão cria o agente em `POST /agents`, lista em `GET /agents` e atualiza só os campos informados em `PATCH /agents/:agentId`. No MVP existe **no máximo um agente**: criar um segundo responde 409. As instruções são o texto-base do agente; os blocos reutilizáveis são as skills (`Skill`).
 
 ## Requisitos
 
