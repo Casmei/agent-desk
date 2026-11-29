@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AgentPort } from './application/agent.port.js';
 import { CreateAgent } from './application/create-agent.use-case.js';
+import { FindAgentForNewConversations } from './application/find-agent-for-new-conversations.use-case.js';
 import { ListAgents } from './application/list-agents.use-case.js';
 import { UpdateAgent } from './application/update-agent.use-case.js';
 import { AgentRepository } from './infrastructure/agent.repository.js';
@@ -17,10 +18,12 @@ import { LlmProviderKeysController } from './interface/llm-provider-keys.control
     CreateAgent,
     ListAgents,
     UpdateAgent,
+    FindAgentForNewConversations,
     { provide: AgentPort, useClass: AgentRepository },
     SaveLlmProviderKey,
     ListLlmProviderKeys,
     { provide: LlmProviderKeyPort, useClass: LlmProviderKeyRepository },
   ],
+  exports: [FindAgentForNewConversations],
 })
 export class AgentModule {}

@@ -11,7 +11,12 @@ import { Message } from '../domain/message.entity.js';
 import { ContactRepository } from './contact.repository.js';
 import { ConversationRepository } from './conversation.repository.js';
 import { MessageRepository } from './message.repository.js';
-import { contacts, conversations, messages } from './conversations.schema.js';
+import {
+  contacts,
+  conversationOwners,
+  conversations,
+  messages,
+} from './conversations.schema.js';
 
 describe('MessageRepository', () => {
   let app: INestApplication;
@@ -20,6 +25,7 @@ describe('MessageRepository', () => {
 
   async function clearTables() {
     await database.db.delete(messages);
+    await database.db.delete(conversationOwners);
     await database.db.delete(conversations);
     await database.db.delete(contacts);
     await database.db.delete(channelConnections);
@@ -45,11 +51,13 @@ describe('MessageRepository', () => {
         channelDetails: { channel: 'whatsapp' },
       }),
     );
-    return app
-      .get(ConversationRepository)
-      .addIfAbsent(
-        Conversation.start({ channelConnectionId, contactId: contact.id }),
-      );
+    return app.get(ConversationRepository).addIfAbsent(
+      Conversation.start({
+        channelConnectionId,
+        contactId: contact.id,
+        owner: { type: 'human' },
+      }),
+    );
   }
 
   beforeAll(async () => {

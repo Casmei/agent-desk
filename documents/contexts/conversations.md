@@ -43,6 +43,7 @@ Entidades tracejadas pertencem a outro contexto.
 - **`Message`**: uma mensagem da conversa, com direção e autor.
 - **`MessageAuthor`**: `contact`, `agent` ou `human`.
 - **`ConversationOwner`**: quem está no comando agora, um agente ou humano.
+- **`ConversationOwnership`**: o período em que um dono está no comando. A posse aberta é a do dono atual; as fechadas formam o histórico de quem atendeu a conversa ([ADR 0023](../../tech-docs/decisions/0023-conversation-ownership-history.md)).
 - **`HumanTakeover`**: handoff disparado porque o humano falou na conversa.
 - **`Release`**: o humano devolve a conversa ao agente.
 
@@ -54,7 +55,7 @@ Regras:
 - O conteúdo é o texto que foi escrito. A mensagem de áudio é gravada com o conteúdo fixo `[mensagem em áudio]`, porque no MVP o áudio não é baixado nem transcrito.
 - O `Contact` é **único por conexão e endereço**, e a `Conversation` é **única por conexão e contato**. Uma mensagem de um endereço novo cria os dois; as seguintes reutilizam. Dois webhooks simultâneos do mesmo endereço não duplicam nada.
 - Até o M5, só a mensagem do contato chega a este contexto. A mensagem do próprio número fica só no log do canal, porque sem o reconhecimento do eco não dá para saber se ela é eco do sistema ou fala do humano.
-- O dono da conversa nova é configurável (agente ou humano). O padrão é o agente, se houver um agente configurado; senão, humano. Assim, o dono sempre é alguém que existe, e as conversas anteriores ao primeiro agente (M3) ficam com o humano até ele devolvê-las.
+- O dono da conversa nova é configurável (agente ou humano). O padrão é o agente, se houver um agente configurado; senão, humano. Assim, o dono sempre é alguém que existe, e as conversas anteriores ao primeiro agente (M3) ficam com o humano até ele devolvê-las. A configuração é o campo `takesNewConversations` do agente (padrão `true`): desligado, as conversas novas nascem com humano. Trocar a configuração não muda as conversas existentes.
 - **Humano assume automaticamente:** chega pelo conector uma mensagem enviada pelo número do negócio que não foi enviada pelo sistema, e isso é um `HumanTakeover`. A mensagem é gravada com autor `human`.
 - Para distinguir, toda mensagem que o sistema envia é registrada com o id externo. O eco que volta pelo webhook é reconhecido e ignorado, inclusive quando chega antes de o envio terminar.
 - **Devolver ao agente:** por um endpoint de API (no futuro, um botão).

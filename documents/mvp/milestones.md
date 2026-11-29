@@ -34,7 +34,7 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 **Pronto quando:** a chave do OpenRouter está cadastrada e o agente, com instruções e skills, responde com debounce, interrupção por mensagem nova e simulação de digitação (com padrões fixos), respeitando a pausa e o limite diário das travas de envio.
 
 - [x] **M3.1** Cadastrar a chave do OpenRouter cifrada. (REQ-ST-02, REQ-NF-06)
-- [ ] **M3.2** Configurar o agente: modelo, instruções, máximo de iterações, máximo de interrupções e N de histórico. Com o agente configurado, a conversa nova passa a nascer com o agente, e o dono inicial passa a ser configurável (agente ou humano). (REQ-AG-01, REQ-CV-02)
+- [x] **M3.2** Configurar o agente: modelo, instruções, máximo de iterações, máximo de interrupções e N de histórico. Com o agente configurado, a conversa nova passa a nascer com o agente, e o dono inicial passa a ser configurável (agente ou humano). (REQ-AG-01, REQ-CV-02)
 - [ ] **M3.3** Skills e associação ao agente. (REQ-AG-02)
 - [ ] **M3.4** Abrir e reiniciar a janela de debounce. (REQ-AG-03, REQ-AG-04)
 - [ ] **M3.5** Executar a `AgentRun` e obter a resposta. (REQ-AG-05)

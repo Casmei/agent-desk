@@ -1,6 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Contact } from '../domain/contact.entity.js';
-import { Conversation } from '../domain/conversation.entity.js';
+import {
+  Conversation,
+  type ConversationOwner,
+} from '../domain/conversation.entity.js';
 import { Message, type MessageContent } from '../domain/message.entity.js';
 import { ContactPort } from './contact.port.js';
 import { ConversationPort } from './conversation.port.js';
@@ -13,6 +16,8 @@ export interface RecordInboundMessageInput {
   externalId: string;
   content: MessageContent;
   sentAt: Date;
+  /** Used only when the message opens a new conversation. */
+  ownerOfNewConversation: ConversationOwner;
 }
 
 @Injectable()
@@ -27,7 +32,10 @@ export class RecordInboundMessage {
 
   async execute(input: RecordInboundMessageInput): Promise<void> {
     const contact = await this.contactOf(input);
-    const conversation = await this.conversationOf(contact);
+    const conversation = await this.conversationOf(
+      contact,
+      input.ownerOfNewConversation,
+    );
     await this.messages.addIfAbsent(
       Message.receive({
         channelConnectionId: input.connectionId,
@@ -66,7 +74,10 @@ export class RecordInboundMessage {
     return stored;
   }
 
-  private async conversationOf(contact: Contact): Promise<Conversation> {
+  private async conversationOf(
+    contact: Contact,
+    owner: ConversationOwner,
+  ): Promise<Conversation> {
     const known = await this.conversations.findByContact(contact.id);
     if (known) {
       this.logDebugOf('conversation found', known);
@@ -76,6 +87,7 @@ export class RecordInboundMessage {
     const started = Conversation.start({
       channelConnectionId: contact.channelConnectionId,
       contactId: contact.id,
+      owner,
     });
     const stored = await this.conversations.addIfAbsent(started);
     this.logDebugOf(

@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { AgentModule } from '../agent/agent.module.js';
 import { MESSAGE_DELIVERY_QUEUE } from '../conversations/application/message-delivery.port.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { ChannelConnectionPort } from './application/channel-connection.port.js';
@@ -20,6 +21,7 @@ import { WebhooksController } from './interface/webhooks.controller.js';
 @Module({
   imports: [
     ConversationsModule,
+    AgentModule,
     BullModule.registerQueue({ name: MESSAGE_DELIVERY_QUEUE }),
   ],
   controllers: [ChannelConnectionsController, WebhooksController],

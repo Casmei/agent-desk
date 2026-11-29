@@ -7,7 +7,11 @@ import { DatabaseModule } from '../../../shared/database/database.module.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
 import { Contact } from '../domain/contact.entity.js';
 import { ContactRepository } from './contact.repository.js';
-import { contacts, conversations } from './conversations.schema.js';
+import {
+  contacts,
+  conversationOwners,
+  conversations,
+} from './conversations.schema.js';
 
 describe('ContactRepository', () => {
   let app: INestApplication;
@@ -15,6 +19,7 @@ describe('ContactRepository', () => {
   let database: DatabaseClient;
 
   async function clearTables() {
+    await database.db.delete(conversationOwners);
     await database.db.delete(conversations);
     await database.db.delete(contacts);
     await database.db.delete(channelConnections);

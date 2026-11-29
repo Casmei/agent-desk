@@ -1,12 +1,20 @@
 import { randomUUIDv7 } from 'node:crypto';
 
-export type ConversationOwner = { type: 'agent' } | { type: 'human' };
+export type ConversationOwner =
+  { type: 'agent'; agentId: string } | { type: 'human' };
+
+/** The period in which an owner is in charge of the conversation. */
+export interface ConversationOwnership {
+  id: string;
+  owner: ConversationOwner;
+  startedAt: Date;
+}
 
 export interface ConversationProps {
   id: string;
   channelConnectionId: string;
   contactId: string;
-  owner: ConversationOwner;
+  ownership: ConversationOwnership;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -14,13 +22,13 @@ export interface ConversationProps {
 export type NewConversation = Pick<
   ConversationProps,
   'channelConnectionId' | 'contactId'
->;
+> & { owner: ConversationOwner };
 
 export class Conversation {
   readonly id: string;
   readonly channelConnectionId: string;
   readonly contactId: string;
-  readonly owner: ConversationOwner;
+  readonly ownership: ConversationOwnership;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
@@ -28,18 +36,22 @@ export class Conversation {
     this.id = props.id;
     this.channelConnectionId = props.channelConnectionId;
     this.contactId = props.contactId;
-    this.owner = props.owner;
+    this.ownership = props.ownership;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
+  }
+
+  get owner(): ConversationOwner {
+    return this.ownership.owner;
   }
 
   static start(input: NewConversation): Conversation {
     const now = new Date();
     return new Conversation({
-      ...input,
       id: randomUUIDv7(),
-      // No agent exists until M3, so a human is the only owner that can be in charge.
-      owner: { type: 'human' },
+      channelConnectionId: input.channelConnectionId,
+      contactId: input.contactId,
+      ownership: { id: randomUUIDv7(), owner: input.owner, startedAt: now },
       createdAt: now,
       updatedAt: now,
     });
