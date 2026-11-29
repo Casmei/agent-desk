@@ -14,6 +14,8 @@ export interface RegisteredChannelConnectionResponseDto {
   connector: string;
   /** Configuração do conector, sem segredos. */
   connectorSettings: RegisteredChannelConnectionResponseDtoConnectorSettings;
+  /** Credencial que dá acesso ao provedor. */
+  credentialId: string;
   createdAt: string;
   updatedAt: string;
   /** Token do webhook, mostrado só agora. A Evolution o envia no header x-webhook-token. */

@@ -6,7 +6,4 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface LlmProviderKeyResponseDto {
-  provider: string;
-  updatedAt: string;
-}
+export type AgentToolResponseDtoParameters = { [key: string]: unknown };

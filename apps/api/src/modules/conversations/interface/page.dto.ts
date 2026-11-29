@@ -12,7 +12,7 @@ export class PageQueryDto {
   @IsString()
   cursor?: string;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 30 })
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 100, default: 30 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

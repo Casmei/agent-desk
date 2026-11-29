@@ -1,6 +1,12 @@
 import { vi } from 'vitest';
 
-type Route = { method: string; path: string; status: number; body?: unknown };
+type Route = {
+  method: string;
+  path: string;
+  status: number;
+  /** A function answers with what it returns at the time of the request. */
+  body?: unknown;
+};
 
 export function stubFetch(routes: Route[]) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -10,10 +16,10 @@ export function stubFetch(routes: Route[]) {
         candidate.method === method && url.endsWith(candidate.path),
     );
     if (!route) throw new Error(`Unexpected request: ${method} ${url}`);
-    return new Response(
-      route.body === undefined ? null : JSON.stringify(route.body),
-      { status: route.status },
-    );
+    const body = typeof route.body === 'function' ? route.body() : route.body;
+    return new Response(body === undefined ? null : JSON.stringify(body), {
+      status: route.status,
+    });
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;

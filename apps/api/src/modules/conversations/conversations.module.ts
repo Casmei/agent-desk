@@ -21,6 +21,7 @@ import { ListContactMessages } from './application/list-contact-messages.use-cas
 import { GetMessageDelivery } from './application/get-message-delivery.use-case.js';
 import { RecordInboundMessage } from './application/record-inbound-message.use-case.js';
 import { RecognizeEcho } from './application/recognize-echo.use-case.js';
+import { TakeOverConversation } from './application/take-over-conversation.use-case.js';
 import { ReleaseConversation } from './application/release-conversation.use-case.js';
 import { RecordMessageDelivery } from './application/record-message-delivery.use-case.js';
 import { SendConversationMessage } from './application/send-conversation-message.use-case.js';
@@ -29,7 +30,7 @@ import { ConversationRepository } from './infrastructure/conversation.repository
 import { MessageDeliveryQueue } from './infrastructure/message-delivery.queue.js';
 import { MessageRepository } from './infrastructure/message.repository.js';
 import { ConversationMessagesController } from './interface/conversation-messages.controller.js';
-import { ConversationReleaseController } from './interface/conversation-release.controller.js';
+import { ConversationOwnerController } from './interface/conversation-owner.controller.js';
 import { ConversationsController } from './interface/conversations.controller.js';
 
 @Module({
@@ -37,12 +38,13 @@ import { ConversationsController } from './interface/conversations.controller.js
   controllers: [
     ConversationsController,
     ConversationMessagesController,
-    ConversationReleaseController,
+    ConversationOwnerController,
   ],
   providers: [
     RecordInboundMessage,
     RecognizeEcho,
     ReleaseConversation,
+    TakeOverConversation,
     SendConversationMessage,
     ListConversations,
     GetConversation,

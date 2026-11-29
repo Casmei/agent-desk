@@ -1,27 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { channelConnectionsList } from '@/api/generated/channel-connections/channel-connections';
 import { adminToken } from '@/auth/admin-token';
+import { renderAt } from '@/test/render-app';
 import { stubFetch } from '@/test/stub-fetch';
-import { createAppRouter } from './router';
-
-function renderAt(path: string) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const router = createAppRouter(
-    queryClient,
-    createMemoryHistory({ initialEntries: [path] }),
-  );
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  return { router, queryClient };
-}
 
 it('sends the owner to the login when there is no admin token', async () => {
   const { router } = renderAt('/');
@@ -30,18 +12,30 @@ it('sends the owner to the login when there is no admin token', async () => {
   expect(router.state.location.pathname).toBe('/login');
 });
 
-it('opens the panel at the root once signed in', async () => {
+it('opens the inbox at the root once signed in', async () => {
   adminToken.save('valid-token', { remember: true });
+  stubFetch([
+    { method: 'GET', path: '/channel-connections', status: 200, body: [] },
+    {
+      method: 'GET',
+      path: '/conversations',
+      status: 200,
+      body: { items: [], nextCursor: null },
+    },
+  ]);
 
   const { router } = renderAt('/');
 
   expect(await screen.findByRole('button', { name: 'Sair' })).toBeTruthy();
-  expect(router.state.location.pathname).toBe('/');
+  expect(router.state.location.pathname).toBe('/conversations');
 });
 
 it('drops the token and goes back to the login when the API refuses it', async () => {
   adminToken.save('revoked-token', { remember: true });
-  stubFetch([{ method: 'GET', path: '/channel-connections', status: 401 }]);
+  stubFetch([
+    { method: 'GET', path: '/channel-connections', status: 401 },
+    { method: 'GET', path: '/conversations', status: 401 },
+  ]);
   const { router, queryClient } = renderAt('/');
   await screen.findByRole('button', { name: 'Sair' });
 

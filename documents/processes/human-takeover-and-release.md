@@ -6,8 +6,8 @@ Garantir a convivência entre agente e humano na mesma conversa do WhatsApp: qua
 
 ## Gatilho
 
-- **Assumir:** chega pelo conector uma mensagem enviada pelo número do negócio (celular ou WhatsApp Web).
-- **Devolver:** o humano chama o endpoint de devolução da API.
+- **Assumir:** chega pelo conector uma mensagem enviada pelo número do negócio (celular ou WhatsApp Web), ou o humano clica em "Assumir conversa" no inbox (`POST /conversations/:conversationId/takeover`).
+- **Devolver:** o humano clica em "Devolver ao agente" no inbox (`POST /conversations/:conversationId/release`).
 
 ## Entradas
 
@@ -42,12 +42,13 @@ flowchart TD
 2. **Eco ou humano.** Toda mensagem que o sistema envia é registrada com o id externo (ver [`reply-delivery.md`](reply-delivery.md)). Se a mensagem que chegou tem o id externo de uma mensagem enviada pelo sistema, é o **eco**: é reconhecida e ignorada, sem `HumanTakeover`.
 3. **`HumanTakeover`.** Se a mensagem não foi enviada pelo sistema, o humano falou. A mensagem é gravada com autor `human`, o dono da conversa passa a ser humano e o `ConversationHandedOff` é emitido. Uma `AgentRun` em andamento nessa conversa é descartada com o motivo `human_takeover`, e a execução também confere o dono antes de começar e antes de enviar.
 4. **Agente inerte.** Enquanto o dono da conversa é humano, as mensagens do contato são gravadas normalmente, e o agente não abre `DebounceWindow`, não inicia `AgentRun` e não envia nada.
-5. **`Release`.** O humano devolve a conversa ao agente por um endpoint da API (no futuro, um botão). O dono da conversa passa a ser o último agente que foi dono dela, e uma mensagem nova do contato volta a abrir a `DebounceWindow`.
+5. **`Release`.** O humano devolve a conversa ao agente pelo botão "Devolver ao agente" do inbox, que chama o endpoint da API. O dono da conversa passa a ser o último agente que foi dono dela, e uma mensagem nova do contato volta a abrir a `DebounceWindow`.
 
 ## Casos de borda
 
 - **Condição de corrida do eco:** o eco pode chegar pelo webhook **antes** de o envio terminar e de o id externo ser gravado. Enquanto a mensagem do sistema está `pending`, uma mensagem do próprio número com o mesmo texto para o mesmo contato é tratada como o eco dela, para que não vire `HumanTakeover`. Risco aceito: se o humano digitar exatamente o mesmo texto nesse intervalo (cerca de um segundo), a fala dele passa por eco e o dono da conversa continua sendo o agente. A próxima mensagem dele, com outro texto, dispara o `HumanTakeover`. A corrida é coberta por teste.
 - **Humano fala durante a execução ou durante a espera de digitação:** nenhuma mensagem é enviada e a execução fica registrada como descartada com `human_takeover`, com os tokens e o custo já gastos.
+- **Assumir pelo painel:** o botão "Assumir conversa" troca o dono para humano sem mensagem. A `AgentRun` em andamento não envia, porque a execução confere o dono antes de enviar. Responder pelo painel sem assumir não é um `HumanTakeover` (a mensagem sai pelo sistema e o eco é ignorado), por isso o inbox só mostra o composer quando o dono é humano.
 - **Mensagem do contato com dono da conversa humano:** é gravada normalmente, sem efeito sobre o agente.
 - **Aviso de handoff:** como todo `HumanTakeover` emite `ConversationHandedOff`, os ouvintes cadastrados para o evento são executados.
 

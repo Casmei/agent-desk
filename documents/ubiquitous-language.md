@@ -31,7 +31,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Execução do agente | `AgentRun` | Um ciclo do agente sobre um lote de mensagens: chamadas ao modelo, ferramentas, resposta, custo. |
 | Janela de debounce | `DebounceWindow` | Tempo de espera para juntar mensagens seguidas do contato. No MVP, o tempo é um padrão fixo (8 s). |
 | Handoff | `Handoff` | Troca do dono da conversa. No MVP, sempre do agente para humano. |
-| Assumir (humano) | `HumanTakeover` | Handoff disparado porque o humano falou na conversa. |
+| Assumir (humano) | `HumanTakeover` | Handoff para o humano: disparado porque o humano falou na conversa pelo número do negócio, ou porque ele assumiu a conversa pelo painel. |
 | Devolver | `Release` | O humano devolve a conversa ao agente. |
 | Eco | `echo` | Mensagem do próprio número que volta pelo webhook e é a volta de uma mensagem enviada pelo sistema. É reconhecida e ignorada, sem `HumanTakeover`. |
 | Evento | `DomainEvent` | Fato ocorrido no domínio (ex.: `ConversationHandedOff`). |

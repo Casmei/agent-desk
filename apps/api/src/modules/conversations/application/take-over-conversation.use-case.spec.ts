@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import {
+  Conversation,
+  type ConversationOwner,
+} from '../domain/conversation.entity.js';
+import { ConversationNotFoundError } from '../domain/conversation-not-found.error.js';
+import type { ConversationPort } from './conversation.port.js';
+import { TakeOverConversation } from './take-over-conversation.use-case.js';
+
+const agentId = '00000000-0000-7000-8000-0000000000a1';
+
+function takeOverWith(owner: ConversationOwner | null) {
+  const conversation =
+    owner &&
+    Conversation.start({
+      channelConnectionId: 'connection-id',
+      contactId: 'contact-id',
+      owner,
+      lastMessageAt: new Date(),
+    });
+  const ownerChanges: { conversationId: string; owner: ConversationOwner }[] =
+    [];
+  const conversations = {
+    findById: async () => conversation,
+    changeOwner: async (
+      conversationId: string,
+      newOwner: ConversationOwner,
+    ) => {
+      ownerChanges.push({ conversationId, owner: newOwner });
+    },
+  } as unknown as ConversationPort;
+  return {
+    takeOver: new TakeOverConversation(conversations),
+    conversationId: conversation?.id ?? 'unknown-id',
+    ownerChanges,
+  };
+}
+
+describe('TakeOverConversation', () => {
+  it('hands the conversation of an agent over to the human', async () => {
+    const { takeOver, conversationId, ownerChanges } = takeOverWith({
+      type: 'agent',
+      agentId,
+    });
+
+    const takenOver = await takeOver.execute({ conversationId });
+
+    expect(ownerChanges).toEqual([
+      { conversationId, owner: { type: 'human' } },
+    ]);
+    expect(takenOver).toEqual({
+      conversationId,
+      owner: { type: 'human' },
+      takenOver: true,
+    });
+  });
+
+  it('changes nothing when the human already owns the conversation', async () => {
+    const { takeOver, conversationId, ownerChanges } = takeOverWith({
+      type: 'human',
+    });
+
+    const takenOver = await takeOver.execute({ conversationId });
+
+    expect(ownerChanges).toEqual([]);
+    expect(takenOver).toEqual({
+      conversationId,
+      owner: { type: 'human' },
+      takenOver: false,
+    });
+  });
+
+  it('refuses an unknown conversation', async () => {
+    const { takeOver } = takeOverWith(null);
+
+    await expect(
+      takeOver.execute({ conversationId: 'unknown-id' }),
+    ).rejects.toBeInstanceOf(ConversationNotFoundError);
+  });
+});

@@ -15,6 +15,8 @@ export interface AgentResponseDto {
   maxIterations: number;
   maxInterruptions: number;
   takesNewConversations: boolean;
+  /** @nullable */
+  credentialId: string | null;
   createdAt: string;
   updatedAt: string;
 }
