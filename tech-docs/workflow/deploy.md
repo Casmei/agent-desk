@@ -30,7 +30,7 @@ Não publique as portas deles na internet. A API fala com eles pela rede interna
 
 ## Deploy automático
 
-Cada push na `main` (o merge de um PR) roda a CI. Se `quality`, `integration` e `build` passarem, o job `deploy` do `.github/workflows/ci.yml` chama `POST /api/v1/deploy` do Coolify e acompanha o deploy até ele terminar. Um deploy que falha aparece como falha na CI. Só um deploy roda por vez (`concurrency: deploy-production`).
+Cada push na `main` (o merge de um PR) roda a CI. Se `quality`, `integration` e `build` passarem, o job `deploy` do `.github/workflows/ci.yml` chama `POST /api/v1/deploy` do Coolify para a API e o painel web e acompanha os dois deploys até eles terminarem. Um deploy que falha aparece como falha na CI. Só um deploy roda por vez (`concurrency: deploy-production`).
 
 O job usa, no repositório do GitHub:
 
@@ -38,7 +38,8 @@ O job usa, no repositório do GitHub:
 |---|---|---|
 | `COOLIFY_TOKEN` | secret | Token da API do Coolify com acesso de deploy à aplicação. |
 | `COOLIFY_URL` | variável | `https://panel.byal.com.br` |
-| `COOLIFY_APP_UUID` | variável | O id da aplicação no Coolify (aparece na URL dela no painel). |
+| `COOLIFY_APP_UUID` | variável | O id da aplicação da API no Coolify (aparece na URL dela no painel). |
+| `COOLIFY_WEB_APP_UUID` | variável | O id da aplicação do painel web no Coolify. |
 
 Para trocar o token: `gh secret set COOLIFY_TOKEN --repo Casmei/agent-desk`.
 
@@ -108,3 +109,33 @@ Abra o OpenObserve (`https://<openobserve>`), entre com o e-mail e a senha do `O
 
 - **Traces:** lista as requisições, com os spans de HTTP, Nest e Redis. Consultas ao Postgres não aparecem como spans.
 - **Logs:** o stream `default` traz as mesmas linhas do stdout, com `trace_id` e `span_id` para ir do log ao trace.
+
+## 5. Painel web
+
+O painel (`apps/web`) é outra aplicação do Coolify, no mesmo projeto. O `apps/web/Dockerfile` faz o build do Vite e serve os arquivos com nginx. O nginx encaminha `/api/*` para a API, como o proxy do Vite faz em desenvolvimento, então a API não precisa de CORS ([ADR 0025](../decisions/0025-web-panel-stack.md)).
+
+| Campo | Valor |
+|---|---|
+| Repositório e branch | `https://github.com/Casmei/agent-desk`, `main` |
+| Build Pack | Dockerfile |
+| Base Directory | `/` |
+| Dockerfile Location | `/apps/web/Dockerfile` |
+| Ports Exposes | `80` |
+| Domínio | `https://agent-desk.byal.com.br` |
+
+Variável de ambiente:
+
+| Variável | Valor |
+|---|---|
+| `API_UPSTREAM` | A URL da API, sem barra no fim (hoje, `https://ctwbeqt2s4pmhrevethuhfnz.byal.com.br`). Sem ela, o nginx não sobe. |
+
+O nginx não repassa `X-Forwarded-Proto` à API: o proxy do Coolify na frente dela redireciona para https quando recebe `http`, e o painel recebia um 302.
+
+A URL do webhook que o painel mostra passa pelo painel (`https://agent-desk.byal.com.br/api/webhooks/evolution/<id>`). Ela funciona, mas a Evolution também pode usar a URL direta da API.
+
+Para conferir:
+
+```bash
+curl -s https://agent-desk.byal.com.br/api/health
+```
+

@@ -1,0 +1,22 @@
+# The nginx image fills ${API_UPSTREAM} from the environment at startup.
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+
+    # Same path as the Vite dev proxy: the panel calls /api and the API
+    # never needs CORS.
+    location /api/ {
+        proxy_pass ${API_UPSTREAM}/;
+        proxy_ssl_server_name on;
+        proxy_set_header Host $proxy_host;
+    }
+
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}
