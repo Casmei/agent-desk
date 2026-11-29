@@ -13,4 +13,9 @@ export abstract class ChannelConnector {
     connection: ChannelConnection,
     message: { address: string; text: string },
   ): Promise<{ externalId: string }>;
+  /** Optional capability (REQ-CH-07): shows "typing…" to the contact for a while. */
+  showTyping?(
+    connection: ChannelConnection,
+    presence: { address: string; durationMs: number },
+  ): Promise<void>;
 }

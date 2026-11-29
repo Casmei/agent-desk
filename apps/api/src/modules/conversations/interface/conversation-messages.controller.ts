@@ -49,6 +49,7 @@ export class ConversationMessagesController {
     try {
       return await this.sendConversationMessage.execute({
         conversationId,
+        author: 'human',
         text: dto.text,
       });
     } catch (error) {

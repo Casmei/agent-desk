@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { eq } from 'drizzle-orm';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -8,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { CloseDebounceWindow } from '../src/modules/agent/application/close-debounce-window.use-case.js';
 import { DEBOUNCE_WINDOW_QUEUE } from '../src/modules/agent/application/debounce-window.port.js';
+import { MESSAGE_DELIVERY_QUEUE } from '../src/modules/conversations/application/message-delivery.port.js';
 import {
   type LlmCompletionInput,
   LlmProvider,
@@ -39,6 +41,7 @@ describe('agent run started by the debounce window', () => {
   let app: INestApplication;
   let server: Server;
   let debounceQueue: Queue;
+  let deliveryQueue: Queue;
   let webhookUrl: string;
   let webhookToken: string;
 
@@ -76,12 +79,14 @@ describe('agent run started by the debounce window', () => {
     await app.init();
     server = app.getHttpServer() as Server;
     debounceQueue = app.get(getQueueToken(DEBOUNCE_WINDOW_QUEUE));
+    deliveryQueue = app.get(getQueueToken(MESSAGE_DELIVERY_QUEUE));
   });
 
   beforeEach(async () => {
     llmCalls.length = 0;
     await clearTables();
     await debounceQueue.obliterate({ force: true });
+    await deliveryQueue.obliterate({ force: true });
     await request(server)
       .post('/agents')
       .set('x-admin-token', env.ADMIN_TOKEN)
@@ -106,6 +111,7 @@ describe('agent run started by the debounce window', () => {
 
   afterAll(async () => {
     await debounceQueue.obliterate({ force: true });
+    await deliveryQueue.obliterate({ force: true });
     await clearTables();
     await app.close();
   });
@@ -141,6 +147,26 @@ describe('agent run started by the debounce window', () => {
     expect(
       await app.get(DatabaseClient).db.select().from(agentRuns),
     ).toMatchObject([{ status: 'completed' }]);
+    const [reply] = await app
+      .get(DatabaseClient)
+      .db.select()
+      .from(messages)
+      .where(eq(messages.author, 'agent'));
+    expect(reply).toMatchObject({
+      direction: 'outbound',
+      content: 'Temos sim! Qual tamanho?',
+    });
+    // The channel consumer may already be working on the job, so look at every state.
+    const jobs = await deliveryQueue.getJobs([
+      'waiting',
+      'active',
+      'delayed',
+      'failed',
+      'completed',
+    ]);
+    expect(jobs.map((job) => job.data)).toContainEqual({
+      messageId: reply?.id,
+    });
   });
 
   it('starts a single agent run when two windows close at the same time', async () => {

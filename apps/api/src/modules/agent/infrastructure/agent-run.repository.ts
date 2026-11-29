@@ -40,6 +40,7 @@ export class AgentRunRepository implements AgentRunPort {
       .set({
         status: run.status,
         finishedAt: run.finishedAt,
+        discardReason: run.discardReason,
         updatedAt: run.updatedAt,
       })
       .where(eq(agentRuns.id, run.id));
@@ -69,6 +70,7 @@ function toRow(run: AgentRun): AgentRunRow {
     batchUntil: run.batchUntil,
     startedAt: run.startedAt,
     finishedAt: run.finishedAt,
+    discardReason: run.discardReason,
     createdAt: run.createdAt,
     updatedAt: run.updatedAt,
   };

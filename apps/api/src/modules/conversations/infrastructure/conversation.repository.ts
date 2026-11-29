@@ -6,7 +6,11 @@ import {
   Conversation,
   type ConversationOwner,
 } from '../domain/conversation.entity.js';
-import { conversationOwners, conversations } from './conversations.schema.js';
+import {
+  contacts,
+  conversationOwners,
+  conversations,
+} from './conversations.schema.js';
 
 type ConversationRow = typeof conversations.$inferSelect;
 type ConversationOwnerRow = typeof conversationOwners.$inferSelect;
@@ -21,6 +25,20 @@ export class ConversationRepository implements ConversationPort {
 
   findByContact(contactId: string): Promise<Conversation | null> {
     return this.findOne(eq(conversations.contactId, contactId));
+  }
+
+  async destinationOf(
+    conversationId: string,
+  ): Promise<{ channelConnectionId: string; contactAddress: string } | null> {
+    const [row] = await this.database.db
+      .select({
+        channelConnectionId: conversations.channelConnectionId,
+        contactAddress: contacts.address,
+      })
+      .from(conversations)
+      .innerJoin(contacts, eq(contacts.id, conversations.contactId))
+      .where(eq(conversations.id, conversationId));
+    return row ?? null;
   }
 
   async addIfAbsent(conversation: Conversation): Promise<Conversation> {

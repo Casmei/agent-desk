@@ -67,6 +67,18 @@ export class EvolutionConnector implements ChannelConnector {
     return { externalId: body.key.id };
   }
 
+  async showTyping(
+    connection: ChannelConnection,
+    presence: { address: string; durationMs: number },
+  ): Promise<void> {
+    const { instanceName } = settingsOf(connection);
+    await this.request(connection, `/chat/sendPresence/${instanceName}`, {
+      number: presence.address,
+      presence: 'composing',
+      delay: presence.durationMs,
+    });
+  }
+
   private async request(
     connection: ChannelConnection,
     path: string,
