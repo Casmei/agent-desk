@@ -48,6 +48,7 @@ function deliverWith({
   const recorded: DeliveryOutcome[] = [];
   const messages: MessagePort = {
     addIfAbsent: async () => true,
+    hasExternalId: async () => false,
     contactMessagesOf: async () => [],
     historyOf: async () => [],
     countAgentMessagesSince: async () => 0,

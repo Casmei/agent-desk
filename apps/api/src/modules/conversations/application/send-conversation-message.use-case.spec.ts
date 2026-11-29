@@ -26,6 +26,7 @@ function sendWith(found: Conversation | null) {
     addIfAbsent: async (newConversation) => newConversation,
   };
   const messages: MessagePort = {
+    hasExternalId: async () => false,
     contactMessagesOf: async () => [],
     historyOf: async () => [],
     countAgentMessagesSince: async () => 0,
