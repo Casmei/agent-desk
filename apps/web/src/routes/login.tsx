@@ -4,8 +4,6 @@ import { LoginPage } from '@/login/login-page';
 export const Route = createFileRoute('/login')({
   component: function LoginRoute() {
     const navigate = useNavigate();
-    return (
-      <LoginPage onSignedIn={() => navigate({ to: '/settings/whatsapp' })} />
-    );
+    return <LoginPage onSignedIn={() => navigate({ to: '/' })} />;
   },
 });
