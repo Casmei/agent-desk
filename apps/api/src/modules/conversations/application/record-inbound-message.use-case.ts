@@ -16,7 +16,6 @@ export interface RecordInboundMessageInput {
   externalId: string;
   content: MessageContent;
   sentAt: Date;
-  /** Used only when the message opens a new conversation. */
   ownerOfNewConversation: ConversationOwner;
 }
 
