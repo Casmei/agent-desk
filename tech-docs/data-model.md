@@ -81,3 +81,18 @@ A mensagem (`Message`) de uma conversa. Única por conexão e id externo.
 
 Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_idx`, para a FK da conversa e a leitura das mensagens de uma conversa.
 
+### `sending_guard_settings` (módulo `sending-guards`, M2.1)
+
+A configuração das travas de envio (`SendingGuardSettings`) de uma conexão. Única por conexão. Sem linha, valem os padrões documentados em [`sending-guards.md`](../documents/contexts/sending-guards.md); a linha nasce na primeira atualização.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `channel_connection_id` | `uuid` | FK para `channel_connections` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
+| `automatic_sending_paused` | `boolean` | Pausa dos envios automáticos ligada ou desligada. |
+| `daily_limit` | `integer` | Máximo de envios automáticos por dia, a partir de 1. |
+| `time_zone` | `text` | Fuso IANA usado para contar o dia (ex.: `America/Sao_Paulo`). |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `sending_guard_settings_channel_connection_id_key` (único), que cobre a FK e garante uma linha por conexão (a gravação usa `insert ... on conflict do update`).
+

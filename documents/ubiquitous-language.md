@@ -37,6 +37,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Lista negra | `ForbiddenTerm` | Palavra ou frase que nunca pode sair numa mensagem automática. |
 | Execução descartada | `AgentRunDiscarded` | Execução que não enviou, com motivo (`superseded_by_new_message`, `human_takeover`). |
 | Trava de envio | `SendingGuard` | Regra que limita os envios automáticos para proteger o número. |
+| Configuração das travas de envio | `SendingGuardSettings` | Os valores das travas de envio de uma conexão: pausa dos envios automáticos, limite de envios por dia e fuso usado para contar o dia. |
 | Simulação de digitação | `TypingSimulation` | "Digitando…" + atraso proporcional ao tamanho da resposta. No MVP, os parâmetros são padrões fixos. |
 | Gasto | `Usage` | Custo e tokens de chamadas ao modelo. |
 | Limite de gasto | `SpendingLimit` | Teto por conversa e por agente/dia. |

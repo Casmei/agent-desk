@@ -36,6 +36,13 @@
       "when": 1795904042694,
       "tag": "0004_add_message_status",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795910425332,
+      "tag": "0005_create_sending_guard_settings",
+      "breakpoints": true
     }
   ]
 }

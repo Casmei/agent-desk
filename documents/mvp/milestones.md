@@ -25,15 +25,13 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 
 ## M2 Travas de envio
 
-**Pronto quando:** a pausa e o limite diário são aplicados a todo envio automático.
+**Pronto quando:** a pausa, o limite diário e o fuso são configuráveis por conexão. A aplicação das travas fica no fim do M3 (M3.9 e M3.10), quando o primeiro envio automático existir.
 
-- [ ] **M2.1** Configurar pausa, limite diário e fuso. (REQ-SG-01)
-- [ ] **M2.2** Bloquear o envio automático com a pausa ligada. (REQ-SG-02)
-- [ ] **M2.3** Contar os envios do dia e bloquear no limite. O evento `SendingLimitReached` e o handoff são ligados no M6. (REQ-SG-03)
+- [x] **M2.1** Configurar pausa, limite diário e fuso. (REQ-SG-01)
 
 ## M3 Agente básico
 
-**Pronto quando:** a chave do OpenRouter está cadastrada e o agente, com instruções e skills, responde com debounce, interrupção por mensagem nova e simulação de digitação (com padrões fixos).
+**Pronto quando:** a chave do OpenRouter está cadastrada e o agente, com instruções e skills, responde com debounce, interrupção por mensagem nova e simulação de digitação (com padrões fixos), respeitando a pausa e o limite diário das travas de envio.
 
 - [ ] **M3.1** Cadastrar a chave do OpenRouter cifrada. (REQ-ST-02, REQ-NF-06)
 - [ ] **M3.2** Configurar o agente: modelo, instruções, máximo de iterações, máximo de interrupções e N de histórico. Com o agente configurado, a conversa nova passa a nascer com o agente, e o dono inicial passa a ser configurável (agente ou humano). (REQ-AG-01, REQ-CV-02)
@@ -43,6 +41,8 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 - [ ] **M3.6** Interromper por mensagem nova, registrar o descarte e respeitar o limite de interrupções. (REQ-AG-06, REQ-AG-07)
 - [ ] **M3.7** Simular a digitação e enviar, rechecando o dono. (REQ-AG-08, REQ-AG-09, REQ-AG-11, REQ-CH-07)
 - [ ] **M3.8** O áudio vira indicação para o agente. (REQ-AG-10)
+- [ ] **M3.9** Bloquear o envio automático com a pausa ligada (era o M2.2). (REQ-SG-02)
+- [ ] **M3.10** Contar os envios do dia e bloquear no limite (era o M2.3). O evento `SendingLimitReached` e o handoff são ligados no M6. (REQ-SG-03)
 
 ## M4 Ferramentas
 

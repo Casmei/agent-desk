@@ -34,6 +34,7 @@ describe('GET /docs-json', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
       '/channel-connections',
       '/channel-connections/evolution',
+      '/channel-connections/{channelConnectionId}/sending-guards',
       '/channel-connections/{id}/status',
       '/conversations/{conversationId}/messages',
       '/health',
