@@ -45,12 +45,16 @@ describe('GET /docs-json', () => {
       '/credentials',
       '/credentials/evolution',
       '/credentials/evolution/{credentialId}',
+      '/credentials/http-header',
+      '/credentials/http-header/{credentialId}',
       '/credentials/openrouter',
       '/credentials/openrouter/{credentialId}',
       '/credentials/{credentialId}',
       '/health',
       '/skills',
       '/skills/{skillId}',
+      '/tools',
+      '/tools/{toolId}',
       '/webhooks/evolution/{connectionId}',
     ]);
   });

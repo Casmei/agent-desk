@@ -1,0 +1,36 @@
+import type { Tool } from '../domain/tool.entity.js';
+
+export abstract class ToolPort {
+  abstract list(): Promise<Tool[]>;
+  abstract findById(id: string): Promise<Tool | null>;
+  /** Inserts or updates; fails with ToolNameTakenError when another tool has the name. */
+  abstract save(tool: Tool): Promise<void>;
+  abstract remove(id: string): Promise<void>;
+}
+
+export type ToolOutput = Pick<
+  Tool,
+  | 'id'
+  | 'name'
+  | 'description'
+  | 'parameters'
+  | 'method'
+  | 'url'
+  | 'credentialId'
+  | 'createdAt'
+  | 'updatedAt'
+>;
+
+export function toToolOutput(tool: Tool): ToolOutput {
+  return {
+    id: tool.id,
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.parameters,
+    method: tool.method,
+    url: tool.url,
+    credentialId: tool.credentialId,
+    createdAt: tool.createdAt,
+    updatedAt: tool.updatedAt,
+  };
+}
