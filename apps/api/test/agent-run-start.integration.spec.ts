@@ -16,7 +16,10 @@ import {
 } from '../src/modules/agent/application/llm-provider.port.js';
 import { agentRuns } from '../src/modules/agent/infrastructure/agent-runs.schema.js';
 import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
-import { contactText } from '../src/modules/channels/infrastructure/evolution/evolution-webhook.fixtures.js';
+import {
+  contactText,
+  ownMessage,
+} from '../src/modules/channels/infrastructure/evolution/evolution-webhook.fixtures.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
 import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
 import {
@@ -242,5 +245,76 @@ describe('agent run started by the debounce window', () => {
     expect(
       await db.select().from(messages).where(eq(messages.author, 'agent')),
     ).toEqual([]);
+  });
+
+  describe('with a human in charge, the agent stays silent (REQ-CV-06)', () => {
+    function sendOwnMessage() {
+      return request(server)
+        .post(webhookUrl)
+        .set('x-webhook-token', webhookToken)
+        .send(ownMessage)
+        .expect(200);
+    }
+
+    async function agentActivity() {
+      const { db } = app.get(DatabaseClient);
+      return {
+        runs: await db.select().from(agentRuns),
+        agentMessages: await db
+          .select()
+          .from(messages)
+          .where(eq(messages.author, 'agent')),
+        llmCalls: llmCalls.length,
+      };
+    }
+
+    it('records the contact message and opens no window, runs nothing and sends nothing', async () => {
+      await sendContactText('MSG1', 'Oi', 0);
+      await sendOwnMessage();
+      await debounceQueue.obliterate({ force: true });
+
+      await sendContactText('MSG2', 'Ainda tem a camiseta azul?', 60);
+
+      const { db } = app.get(DatabaseClient);
+      expect(
+        await db.select().from(messages).where(eq(messages.author, 'contact')),
+      ).toHaveLength(2);
+      expect(await debounceQueue.getJobs(['delayed'])).toEqual([]);
+      expect(await agentActivity()).toEqual({
+        runs: [],
+        agentMessages: [],
+        llmCalls: 0,
+      });
+    });
+
+    it('starts no run when the human takes over while the window is open', async () => {
+      await sendContactText('MSG1', 'Oi', 0);
+      await sendOwnMessage();
+
+      const closed = await closeTheWindow();
+
+      expect(closed).toEqual({ outcome: 'owner_is_human' });
+      expect(await agentActivity()).toEqual({
+        runs: [],
+        agentMessages: [],
+        llmCalls: 0,
+      });
+    });
+
+    it('discards the run and sends nothing when the human takes over while the model thinks', async () => {
+      await sendContactText('MSG1', 'Tem camiseta azul?', 0);
+      whileThinking = sendOwnMessage;
+
+      const closed = await closeTheWindow();
+
+      expect(closed).toMatchObject({
+        executed: { outcome: 'discarded', reason: 'human_takeover' },
+      });
+      const { runs, agentMessages } = await agentActivity();
+      expect(runs).toMatchObject([
+        { status: 'discarded', discardReason: 'human_takeover' },
+      ]);
+      expect(agentMessages).toEqual([]);
+    });
   });
 });

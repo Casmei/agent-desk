@@ -59,7 +59,7 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 
 - [x] **M5.1** Reconhecer o eco das mensagens do sistema. (REQ-CV-04)
 - [x] **M5.2** `HumanTakeover`. O evento `ConversationHandedOff` e o motivo do handoff são ligados no M6. (REQ-CV-03)
-- [ ] **M5.3** Agente inerte com dono humano. (REQ-CV-06)
+- [x] **M5.3** Agente inerte com dono humano. (REQ-CV-06)
 - [ ] **M5.4** `Release` por API. (REQ-CV-05)
 
 ## M6 Handoff e eventos
