@@ -156,9 +156,36 @@ describe('MessageRepository', () => {
       {
         author: 'contact',
         content: 'second',
+        isAudio: false,
         sentAt: new Date(1795800010_000),
       },
-      { author: 'contact', content: 'third', sentAt: new Date(1795800020_000) },
+      {
+        author: 'contact',
+        content: 'third',
+        isAudio: false,
+        sentAt: new Date(1795800020_000),
+      },
     ]);
+  });
+
+  it('tells which messages of the history are audios', async () => {
+    const conversation = await aConversation();
+    await repository.addIfAbsent(
+      Message.receive({
+        channelConnectionId: conversation.channelConnectionId,
+        conversationId: conversation.id,
+        externalId: 'AUDIO1',
+        content: { type: 'audio' },
+        sentAt: new Date(1795800000_000),
+      }),
+    );
+
+    const [audio] = await repository.historyOf(
+      conversation.id,
+      new Date(1795800000_000),
+      10,
+    );
+
+    expect(audio).toMatchObject({ author: 'contact', isAudio: true });
   });
 });

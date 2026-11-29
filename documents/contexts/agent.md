@@ -71,7 +71,7 @@ Regras:
 - O modelo pode chamar ferramentas em sequência até o máximo de iterações por execução. Passou disso, a execução termina e é feito handoff para humano.
 - A resposta final é enviada pelo conector como texto.
 - Sem frameworks de agente: a chamada é direta à API compatível com OpenAI do OpenRouter, atrás da interface `LlmProvider`.
-- **Áudio:** o agente recebe a indicação de que há um áudio que ele não consegue ouvir.
+- **Áudio:** o agente recebe a indicação de que há um áudio que ele não consegue ouvir. No contexto, a mensagem de áudio vira o texto "[O contato mandou um áudio, e você não consegue ouvir áudios. Peça, com gentileza, que ele escreva a mensagem.]", no lugar do conteúdo fixo gravado na conversa.
 - **Simulação de digitação:** antes de enviar cada mensagem, mostra "digitando…" (se o conector suporta) e espera um tempo proporcional ao tamanho da mensagem.
 - **Ordem do envio automático:** lista negra, travas de envio e simulação de digitação, com o dono da conversa verificado logo antes de enviar.
 - Quando a execução falha (erro do provedor de modelo, por exemplo), a falha é registrada e `AgentRunFailed` é emitido.

@@ -6,6 +6,7 @@ import {
 } from '../../conversations/application/list-conversation-history.use-case.js';
 import type { Agent } from '../domain/agent.entity.js';
 import { agentInstructions } from '../domain/agent-instructions.js';
+import { AUDIO_INDICATION } from '../domain/audio-indication.js';
 import type {
   AgentRun,
   AgentRunDiscardReason,
@@ -143,7 +144,7 @@ function toLlmMessage(message: ConversationHistoryMessage): LlmMessage {
   // The human answers from the business number, so for the model both humans and the agent are the assistant side.
   return {
     role: message.author === 'contact' ? 'user' : 'assistant',
-    content: message.content,
+    content: message.isAudio ? AUDIO_INDICATION : message.content,
   };
 }
 

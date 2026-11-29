@@ -21,6 +21,8 @@ export interface ContactMessage {
 export interface ConversationHistoryMessage {
   author: MessageAuthor;
   content: string;
+  /** An audio the MVP does not store nor transcribe; its content is only a placeholder. */
+  isAudio: boolean;
   sentAt: Date;
 }
 

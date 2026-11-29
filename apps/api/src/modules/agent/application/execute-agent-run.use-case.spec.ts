@@ -35,15 +35,22 @@ const run = AgentRun.start({
   batchUntil: new Date(1795800010_000),
 });
 const history: ConversationHistoryMessage[] = [
-  { author: 'contact', content: 'Oi', sentAt: new Date(1795800000_000) },
+  {
+    author: 'contact',
+    content: 'Oi',
+    isAudio: false,
+    sentAt: new Date(1795800000_000),
+  },
   {
     author: 'human',
     content: 'Olá! Já te ajudo.',
+    isAudio: false,
     sentAt: new Date(1795800005_000),
   },
   {
     author: 'contact',
     content: 'Tem camiseta azul?',
+    isAudio: false,
     sentAt: new Date(1795800010_000),
   },
 ];
@@ -266,5 +273,24 @@ describe('ExecuteAgentRun', () => {
     await execute.execute(run);
 
     expect(reopenedWindows).toEqual([]);
+  });
+
+  it('tells the model about an audio it cannot hear instead of its content', async () => {
+    history.push({
+      author: 'contact',
+      content: '[mensagem em áudio]',
+      isAudio: true,
+      sentAt: new Date(1795800011_000),
+    });
+    const { execute, calls } = executeWith();
+
+    await execute.execute(run);
+    history.pop();
+
+    expect(calls[0]?.messages.at(-1)).toEqual({
+      role: 'user',
+      content:
+        '[O contato mandou um áudio, e você não consegue ouvir áudios. Peça, com gentileza, que ele escreva a mensagem.]',
+    });
   });
 });

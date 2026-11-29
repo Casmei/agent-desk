@@ -8,7 +8,7 @@ import {
   type MessageDelivery,
   MessagePort,
 } from '../application/message.port.js';
-import type { Message } from '../domain/message.entity.js';
+import { AUDIO_CONTENT, type Message } from '../domain/message.entity.js';
 import { contacts, conversations, messages } from './conversations.schema.js';
 
 type MessageRow = typeof messages.$inferSelect;
@@ -85,7 +85,10 @@ export class MessageRepository implements MessagePort {
       )
       .orderBy(desc(messages.sentAt), desc(messages.id))
       .limit(limit);
-    return latestFirst.reverse();
+    return latestFirst.reverse().map((message) => ({
+      ...message,
+      isAudio: message.content === AUDIO_CONTENT,
+    }));
   }
 
   async recordDelivery(
