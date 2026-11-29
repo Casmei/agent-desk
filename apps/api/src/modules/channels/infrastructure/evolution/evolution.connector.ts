@@ -131,15 +131,7 @@ export class EvolutionConnector implements ChannelConnector {
     if (!content) return unsupported('unsupported_content');
 
     const sentAt = new Date(message.messageTimestamp * 1000);
-    const addresses = [message.key.remoteJid, message.key.remoteJidAlt];
-    const lid = addresses.find((address) => address?.endsWith(LID_SUFFIX));
-    const phoneAddress = addresses.find((address) =>
-      address?.endsWith(PHONE_SUFFIX),
-    );
-    const contact = {
-      contactAddress: lid ?? chat,
-      contactAlternativeAddress: lid ? phoneAddress : undefined,
-    };
+    const { contact, phoneAddress } = addressesOf(message);
 
     if (message.key.fromMe) {
       return {
@@ -165,6 +157,28 @@ export class EvolutionConnector implements ChannelConnector {
       sentAt,
     };
   }
+}
+
+function addressesOf(message: EvolutionMessage): {
+  contact: Pick<
+    Extract<ChannelInbound, { kind: 'contact_message' }>,
+    'contactAddress' | 'contactAlternativeAddress'
+  >;
+  phoneAddress: string | undefined;
+} {
+  const chat = message.key.remoteJid;
+  const addresses = [chat, message.key.remoteJidAlt];
+  const lid = addresses.find((address) => address?.endsWith(LID_SUFFIX));
+  const phoneAddress = addresses.find((address) =>
+    address?.endsWith(PHONE_SUFFIX),
+  );
+  return {
+    contact: {
+      contactAddress: lid ?? chat,
+      contactAlternativeAddress: lid ? phoneAddress : undefined,
+    },
+    phoneAddress,
+  };
 }
 
 function contactDetailsOf({
