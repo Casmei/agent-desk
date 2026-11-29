@@ -167,3 +167,20 @@ A associação entre agente e skill (n:n). Uma linha por skill associada a um ag
 | `created_at`, `updated_at` | `timestamptz` | Datas. `created_at` dá a ordem das skills nas instruções do agente. |
 
 Índices: `agent_skills_agent_id_skill_id_key` (único), que torna a associação idempotente e cobre a FK do agente, e `agent_skills_skill_id_idx`, para a FK da skill.
+
+### `agent_runs` (módulo `agent`, M3.4)
+
+A execução do agente (`AgentRun`): um ciclo do agente sobre um lote de mensagens do contato. Nasce quando a janela de debounce fecha (ver [`design/debounce-window.md`](design/debounce-window.md)).
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `conversation_id` | `uuid` | FK para `conversations` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
+| `agent_id` | `uuid` | FK para `agents`. |
+| `status` | `text` | Estado da execução. No M3.4, só `running`; os estados de fim entram nos itens seguintes. |
+| `batch_until` | `timestamptz` | `sent_at` da última mensagem do contato do lote. O lote da próxima execução começa depois dele. |
+| `started_at` | `timestamptz` | Início da execução. |
+| `finished_at` | `timestamptz`, anulável | Fim da execução. Nulo enquanto ela roda. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `agent_runs_conversation_id_key` (único parcial, `where status = 'running'`), que garante uma execução rodando por conversa; `agent_runs_conversation_id_idx` (`conversation_id`, `started_at`), para a FK e a busca da última execução; e `agent_runs_agent_id_idx`, para a FK do agente.

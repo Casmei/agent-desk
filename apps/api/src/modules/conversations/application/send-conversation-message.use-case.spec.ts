@@ -25,6 +25,7 @@ function sendWith(found: Conversation | null) {
     addIfAbsent: async (newConversation) => newConversation,
   };
   const messages: MessagePort = {
+    contactMessagesOf: async () => [],
     findDelivery: async () => null,
     recordDelivery: async () => {},
     addIfAbsent: async (message) => {

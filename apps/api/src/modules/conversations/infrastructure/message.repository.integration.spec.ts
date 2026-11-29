@@ -96,4 +96,34 @@ describe('MessageRepository', () => {
 
     expect(await database.db.select().from(messages)).toHaveLength(1);
   });
+
+  it('lists the contact messages sent after a moment, oldest first', async () => {
+    const conversation = await aConversation();
+    const receive = (externalId: string, seconds: number) =>
+      Message.receive({
+        channelConnectionId: conversation.channelConnectionId,
+        conversationId: conversation.id,
+        externalId,
+        content: { type: 'text', text: externalId },
+        sentAt: new Date(1795800000_000 + seconds * 1000),
+      });
+    await repository.addIfAbsent(receive('late', 20));
+    await repository.addIfAbsent(receive('early', 5));
+    await repository.addIfAbsent(receive('before', 0));
+    await repository.addIfAbsent(
+      Message.send({
+        channelConnectionId: conversation.channelConnectionId,
+        conversationId: conversation.id,
+        author: 'human',
+        text: 'resposta do humano',
+      }),
+    );
+
+    const listed = await repository.contactMessagesOf(
+      conversation.id,
+      new Date(1795800000_000),
+    );
+
+    expect(listed.map((message) => message.content)).toEqual(['early', 'late']);
+  });
 });
