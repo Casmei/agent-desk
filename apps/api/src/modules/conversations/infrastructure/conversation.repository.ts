@@ -1,6 +1,6 @@
 import { randomUUIDv7 } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { and, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { ConversationPort } from '../application/conversation.port.js';
 import {
@@ -66,6 +66,21 @@ export class ConversationRepository implements ConversationPort {
       );
     }
     return existing;
+  }
+
+  async lastAgentOf(conversationId: string): Promise<string | null> {
+    const [row] = await this.database.db
+      .select({ agentId: conversationOwners.agentId })
+      .from(conversationOwners)
+      .where(
+        and(
+          eq(conversationOwners.conversationId, conversationId),
+          eq(conversationOwners.ownerType, 'agent'),
+        ),
+      )
+      .orderBy(desc(conversationOwners.startedAt))
+      .limit(1);
+    return row?.agentId ?? null;
   }
 
   async changeOwner(

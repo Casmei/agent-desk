@@ -63,7 +63,10 @@ Regras:
   - A `AgentRun` em andamento é descartada com `human_takeover` porque a janela de debounce e a entrega conferem o dono de novo antes de agir.
   - O `ConversationHandedOff` e o registro do motivo do handoff entram no M6; até lá, a troca fica no log `conversation handed off`, com o motivo `human_takeover`.
 - Para distinguir, toda mensagem que o sistema envia é registrada com o id externo. O eco que volta pelo webhook é reconhecido e ignorado, inclusive quando chega antes de o envio terminar.
-- **Devolver ao agente:** por um endpoint de API (no futuro, um botão).
+- **Devolver ao agente (`Release`):** por `POST /conversations/:conversationId/release` (no futuro, um botão). A conversa volta para o **último agente que foi dono dela**, lido do histórico de posse; assim, com vários agentes no futuro, ela volta para quem a atendia. A resposta diz o dono e se houve troca (`released`).
+  - Se a conversa já é do agente, nada muda, e a resposta vem com `released: false`.
+  - Se a conversa nunca teve agente (nasceu humana, antes do M3 ou porque o humano começou a conversa pelo celular), a resposta é `409`.
+  - As mensagens que chegaram com o humano no comando não são respondidas depois da devolução: só a próxima mensagem do contato abre a `DebounceWindow`.
 - Enquanto o dono da conversa é humano, as mensagens do contato são gravadas normalmente e o agente não age: não abre `DebounceWindow`, não inicia `AgentRun` e não envia nada.
 - No MVP, o dono da conversa é "um agente" ou "humano", e não "o agente", para não impedir vários agentes no futuro.
 

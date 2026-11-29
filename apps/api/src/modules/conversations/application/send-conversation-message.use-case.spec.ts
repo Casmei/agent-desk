@@ -22,6 +22,7 @@ function sendWith(found: Conversation | null) {
   const conversations: ConversationPort = {
     findById: async () => found,
     destinationOf: async () => null,
+    lastAgentOf: async () => null,
     findByContact: async () => null,
     addIfAbsent: async (newConversation) => newConversation,
     changeOwner: async () => {},
