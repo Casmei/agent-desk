@@ -68,7 +68,9 @@ export class ReceiveChannelInbound {
     if (inbound.kind === 'own_message') {
       const isEcho = await this.recognizeEcho.execute({
         channelConnectionId: connectionId,
+        contactAddress: inbound.contactAddress,
         externalId: inbound.externalId,
+        content: inbound.content,
       });
       // The HumanTakeover for an own message that is not an echo comes in M5.2.
       this.logger.log(

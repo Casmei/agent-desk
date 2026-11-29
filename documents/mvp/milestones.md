@@ -57,7 +57,7 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 
 **Pronto quando:** o humano assume ao falar, o agente fica em silêncio e a devolução é feita por API.
 
-- [ ] **M5.1** Reconhecer o eco das mensagens do sistema. (REQ-CV-04)
+- [x] **M5.1** Reconhecer o eco das mensagens do sistema. (REQ-CV-04)
 - [ ] **M5.2** `HumanTakeover`. (REQ-CV-03)
 - [ ] **M5.3** Agente inerte com dono humano. (REQ-CV-06)
 - [ ] **M5.4** `Release` por API. (REQ-CV-05)

@@ -45,6 +45,32 @@ export class MessageRepository implements MessagePort {
     return row !== undefined;
   }
 
+  async hasPendingOutbound({
+    channelConnectionId,
+    contactAddress,
+    text,
+  }: {
+    channelConnectionId: string;
+    contactAddress: string;
+    text: string;
+  }): Promise<boolean> {
+    const [row] = await this.database.db
+      .select({ id: messages.id })
+      .from(messages)
+      .innerJoin(conversations, eq(conversations.id, messages.conversationId))
+      .innerJoin(contacts, eq(contacts.id, conversations.contactId))
+      .where(
+        and(
+          eq(messages.channelConnectionId, channelConnectionId),
+          eq(contacts.address, contactAddress),
+          eq(messages.status, 'pending'),
+          eq(messages.content, text),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   async findDelivery(messageId: string): Promise<MessageDelivery | null> {
     const [row] = await this.database.db
       .select({

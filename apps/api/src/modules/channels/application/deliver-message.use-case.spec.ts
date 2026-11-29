@@ -49,6 +49,7 @@ function deliverWith({
   const messages: MessagePort = {
     addIfAbsent: async () => true,
     hasExternalId: async () => false,
+    hasPendingOutbound: async () => false,
     contactMessagesOf: async () => [],
     historyOf: async () => [],
     countAgentMessagesSince: async () => 0,

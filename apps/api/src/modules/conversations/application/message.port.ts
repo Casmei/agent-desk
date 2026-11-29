@@ -36,6 +36,12 @@ export abstract class MessagePort {
     channelConnectionId: string,
     externalId: string,
   ): Promise<boolean>;
+  /** Whether an outbound message with this text still waits to be sent to the contact. */
+  abstract hasPendingOutbound(input: {
+    channelConnectionId: string;
+    contactAddress: string;
+    text: string;
+  }): Promise<boolean>;
   abstract findDelivery(messageId: string): Promise<MessageDelivery | null>;
   /** The contact messages sent after `sentAfter` (all of them when it is null), oldest first. */
   abstract contactMessagesOf(
