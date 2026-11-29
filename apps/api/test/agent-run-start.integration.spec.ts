@@ -8,6 +8,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { CloseDebounceWindow } from '../src/modules/agent/application/close-debounce-window.use-case.js';
 import { DEBOUNCE_WINDOW_QUEUE } from '../src/modules/agent/application/debounce-window.port.js';
+import {
+  type LlmCompletionInput,
+  LlmProvider,
+} from '../src/modules/agent/application/llm-provider.port.js';
 import { agentRuns } from '../src/modules/agent/infrastructure/agent-runs.schema.js';
 import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
 import { contactText } from '../src/modules/channels/infrastructure/evolution/evolution-webhook.fixtures.js';
@@ -20,6 +24,16 @@ import {
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
 import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+
+// Takes a moment to answer, like a real model, so a second close finds the run still running.
+const llmCalls: LlmCompletionInput[] = [];
+const llm: LlmProvider = {
+  complete: async (input) => {
+    llmCalls.push(input);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return { text: 'Temos sim! Qual tamanho?' };
+  },
+};
 
 describe('agent run started by the debounce window', () => {
   let app: INestApplication;
@@ -54,7 +68,10 @@ describe('agent run started by the debounce window', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(LlmProvider)
+      .useValue(llm)
+      .compile();
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
@@ -62,6 +79,7 @@ describe('agent run started by the debounce window', () => {
   });
 
   beforeEach(async () => {
+    llmCalls.length = 0;
     await clearTables();
     await debounceQueue.obliterate({ force: true });
     await request(server)
@@ -103,18 +121,26 @@ describe('agent run started by the debounce window', () => {
       .execute({ conversationId: conversation?.id ?? '' });
   }
 
-  it('turns three messages of the same window into one agent run with the three', async () => {
+  it('turns three messages of the same window into one agent run that replies to the three', async () => {
     await sendContactText('MSG1', 'Oi', 0);
     await sendContactText('MSG2', 'Vocês têm a camiseta azul?', 2);
     await sendContactText('MSG3', 'Tamanho M', 4);
 
     const closed = await closeTheWindow();
 
-    expect(closed).toMatchObject({ outcome: 'agent_run_started' });
+    expect(closed).toMatchObject({
+      outcome: 'agent_run_started',
+      executed: { outcome: 'replied', text: 'Temos sim! Qual tamanho?' },
+    });
+    expect(llmCalls[0]?.messages.slice(1)).toEqual([
+      { role: 'user', content: 'Oi' },
+      { role: 'user', content: 'Vocês têm a camiseta azul?' },
+      { role: 'user', content: 'Tamanho M' },
+    ]);
     expect('messageIds' in closed && closed.messageIds).toHaveLength(3);
     expect(
       await app.get(DatabaseClient).db.select().from(agentRuns),
-    ).toHaveLength(1);
+    ).toMatchObject([{ status: 'completed' }]);
   });
 
   it('starts a single agent run when two windows close at the same time', async () => {

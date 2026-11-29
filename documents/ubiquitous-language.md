@@ -93,6 +93,12 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 - `unsupported_content`: conteúdo que o MVP não trata (imagem, figurinha, vídeo, documento).
 - `unsupported_event`: outro evento do provedor (por exemplo, mudança de estado da conexão).
 
+### Status da execução (`AgentRunStatus`)
+
+- `running`: a execução está rodando. No máximo uma por conversa.
+- `completed`: o modelo respondeu.
+- `failed`: a execução falhou (erro ou recusa do provedor de modelo, chave não cadastrada) ou ficou presa por mais de 5 minutos.
+
 ### Motivos de descarte (`AgentRunDiscarded`)
 
 - `superseded_by_new_message`: chegou mensagem nova do contato antes de a execução enviar.

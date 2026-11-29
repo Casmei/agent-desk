@@ -177,7 +177,7 @@ A execução do agente (`AgentRun`): um ciclo do agente sobre um lote de mensage
 | `id` | `uuid` | uuid v7, gerado no domínio. |
 | `conversation_id` | `uuid` | FK para `conversations` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
 | `agent_id` | `uuid` | FK para `agents`. |
-| `status` | `text` | Estado da execução. No M3.4, só `running`; os estados de fim entram nos itens seguintes. |
+| `status` | `text` | Estado da execução (`AgentRunStatus`): `running`, `completed` ou `failed`. |
 | `batch_until` | `timestamptz` | `sent_at` da última mensagem do contato do lote. O lote da próxima execução começa depois dele. |
 | `started_at` | `timestamptz` | Início da execução. |
 | `finished_at` | `timestamptz`, anulável | Fim da execução. Nulo enquanto ela roda. |

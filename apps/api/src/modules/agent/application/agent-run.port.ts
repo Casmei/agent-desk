@@ -4,4 +4,11 @@ export abstract class AgentRunPort {
   abstract lastOf(conversationId: string): Promise<AgentRun | null>;
   /** Stores the run and returns true, or returns false when the conversation already has a running one. */
   abstract startIfIdle(run: AgentRun): Promise<boolean>;
+  /** Stores the status and the end of a finished run. */
+  abstract finish(run: AgentRun): Promise<void>;
+  /** Fails the run of the conversation that is still running since before `startedBefore`. */
+  abstract failStale(
+    conversationId: string,
+    startedBefore: Date,
+  ): Promise<void>;
 }

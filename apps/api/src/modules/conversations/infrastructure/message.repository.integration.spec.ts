@@ -126,4 +126,39 @@ describe('MessageRepository', () => {
 
     expect(listed.map((message) => message.content)).toEqual(['early', 'late']);
   });
+
+  it('reads the last messages of the conversation up to a moment, oldest first', async () => {
+    const conversation = await aConversation();
+    const receive = (externalId: string, seconds: number) =>
+      Message.receive({
+        channelConnectionId: conversation.channelConnectionId,
+        conversationId: conversation.id,
+        externalId,
+        content: { type: 'text', text: externalId },
+        sentAt: new Date(1795800000_000 + seconds * 1000),
+      });
+    for (const [externalId, seconds] of [
+      ['first', 0],
+      ['second', 10],
+      ['third', 20],
+      ['after', 30],
+    ] as const) {
+      await repository.addIfAbsent(receive(externalId, seconds));
+    }
+
+    const history = await repository.historyOf(
+      conversation.id,
+      new Date(1795800020_000),
+      2,
+    );
+
+    expect(history).toEqual([
+      {
+        author: 'contact',
+        content: 'second',
+        sentAt: new Date(1795800010_000),
+      },
+      { author: 'contact', content: 'third', sentAt: new Date(1795800020_000) },
+    ]);
+  });
 });

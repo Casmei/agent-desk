@@ -37,7 +37,7 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 - [x] **M3.2** Configurar o agente: modelo, instruções, máximo de iterações, máximo de interrupções e N de histórico. Com o agente configurado, a conversa nova passa a nascer com o agente, e o dono inicial passa a ser configurável (agente ou humano). (REQ-AG-01, REQ-CV-02)
 - [x] **M3.3** Skills e associação ao agente. (REQ-AG-02)
 - [x] **M3.4** Abrir e reiniciar a janela de debounce. (REQ-AG-03, REQ-AG-04)
-- [ ] **M3.5** Executar a `AgentRun` e obter a resposta. (REQ-AG-05)
+- [x] **M3.5** Executar a `AgentRun` e obter a resposta. (REQ-AG-05)
 - [ ] **M3.6** Interromper por mensagem nova, registrar o descarte e respeitar o limite de interrupções. (REQ-AG-06, REQ-AG-07)
 - [ ] **M3.7** Simular a digitação e enviar, rechecando o dono. (REQ-AG-08, REQ-AG-09, REQ-AG-11, REQ-CH-07)
 - [ ] **M3.8** O áudio vira indicação para o agente. (REQ-AG-10)

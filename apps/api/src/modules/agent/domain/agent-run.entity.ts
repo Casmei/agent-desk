@@ -1,7 +1,9 @@
 import { randomUUIDv7 } from 'node:crypto';
 
-// Only `running` exists until the run is executed (M3.5) and can be discarded (M3.6) or fail (M6).
-export type AgentRunStatus = 'running';
+export type AgentRunStatus = 'running' | 'completed' | 'failed';
+
+/** A run still `running` after this long is considered stuck (the process died in the middle). */
+export const AGENT_RUN_TIMEOUT_MS = 5 * 60 * 1000;
 
 export interface AgentRunProps {
   id: string;
@@ -55,6 +57,29 @@ export class AgentRun {
       startedAt: now,
       finishedAt: null,
       createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  complete(): AgentRun {
+    return this.finishAs('completed');
+  }
+
+  fail(): AgentRun {
+    return this.finishAs('failed');
+  }
+
+  private finishAs(status: AgentRunStatus): AgentRun {
+    const now = new Date();
+    return new AgentRun({
+      id: this.id,
+      conversationId: this.conversationId,
+      agentId: this.agentId,
+      status,
+      batchUntil: this.batchUntil,
+      startedAt: this.startedAt,
+      finishedAt: now,
+      createdAt: this.createdAt,
       updatedAt: now,
     });
   }

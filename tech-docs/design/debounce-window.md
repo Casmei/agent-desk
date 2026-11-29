@@ -53,8 +53,9 @@ A **1**, decidida pelo dono do projeto.
   - com o agente ainda como dono, o `CloseDebounceWindow` lê a última execução da conversa e busca, pela `application` do `conversations` (`ListContactMessages`), as mensagens do contato enviadas depois do `batch_until` dela;
   - sem mensagem nova, termina com `no_new_message`; com mensagens, cria a `AgentRun` (`running`) com `batch_until` igual ao `sent_at` da última mensagem do lote;
   - a gravação usa `insert ... on conflict do nothing` sobre o índice único parcial `agent_runs_conversation_id_key` (`where status = 'running'`). Se outra execução está rodando, termina com `agent_run_in_progress`;
-  - duas janelas fechando juntas iniciam uma execução só: a outra encontra a execução rodando ou o lote já tomado.
+  - duas janelas fechando juntas iniciam uma execução só: a outra encontra a execução rodando ou o lote já tomado;
+  - antes de iniciar, uma execução `running` da conversa iniciada há mais de 5 minutos (`AGENT_RUN_TIMEOUT_MS`) é marcada `failed`, para uma execução presa não travar a conversa;
+  - a execução roda no mesmo job do fechamento (`ExecuteAgentRun`), e o BullMQ renova a trava do job enquanto ela roda.
 - **Deixado para depois:**
-  - executar a `AgentRun` e terminá-la (M3.5). Até lá, a execução fica `running` e segura a conversa; o M3.5 também precisa de um tempo máximo, para uma execução presa (o processo caiu no meio) não travar a conversa para sempre;
   - a mensagem que chega com a `AgentRun` rodando, que é a interrupção do M3.6 (a documentação do BullMQ tem o `keepLastIfActive` para esse caso);
   - o tempo configurável por conexão (roadmap).

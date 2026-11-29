@@ -64,6 +64,8 @@ Regras:
 - Toda execução que não chega a enviar é registrada como **descartada**, com o motivo e os tokens e o custo gastos.
 - **Contexto** da execução: instruções do agente, skills, as últimas N mensagens da conversa e a descrição das ferramentas.
 - **Skills do agente:** a skill é associada em `PUT /agents/:agentId/skills/:skillId` e desassociada em `DELETE` na mesma rota, sem ser apagada; `GET /agents/:agentId/skills` lista as associadas. Nas instruções do agente, cada skill associada vira uma seção `## <nome>` depois do texto-base, na ordem em que foi associada. Uma skill desassociada não aparece. Remover a skill remove as associações dela.
+- **Montagem do contexto:** as instruções do agente com as skills associadas vão como mensagem de sistema. Depois vêm as últimas N mensagens da conversa até o fim do lote, da mais antiga para a mais nova: as do contato como `user`; as do agente e do humano como `assistant`, porque os dois falam pelo número do negócio.
+- **Fim da execução:** com a resposta do modelo, a execução termina `completed`. Com erro ou recusa do provedor, ou sem chave cadastrada, termina `failed`, e nada é enviado. Uma execução que segue `running` há mais de 5 minutos (o processo caiu no meio) é marcada `failed` quando a próxima janela da conversa fecha, para não travar a conversa.
 - O modelo pode chamar ferramentas em sequência até o máximo de iterações por execução. Passou disso, a execução termina e é feito handoff para humano.
 - A resposta final é enviada pelo conector como texto.
 - Sem frameworks de agente: a chamada é direta à API compatível com OpenAI do OpenRouter, atrás da interface `LlmProvider`.
