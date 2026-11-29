@@ -1,0 +1,91 @@
+import type { Server } from 'node:http';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
+import { sendingGuardSettings } from '../src/modules/sending-guards/infrastructure/sending-guard-settings.schema.js';
+import { env } from '../src/shared/config/env.js';
+import { DatabaseClient } from '../src/shared/database/database-client.js';
+
+describe('/channel-connections/:channelConnectionId/sending-guards', () => {
+  let app: INestApplication;
+  let server: Server;
+
+  async function clearTables() {
+    const { db } = app.get(DatabaseClient);
+    await db.delete(sendingGuardSettings);
+    await db.delete(channelConnections);
+  }
+
+  async function aChannelConnectionId(): Promise<string> {
+    const created = await request(server)
+      .post('/channel-connections/evolution')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({
+        baseUrl: 'http://localhost:8080',
+        instanceName: 'store',
+        apiKey: 'evo-api-key-123',
+      })
+      .expect(201);
+    return created.body.id;
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    server = app.getHttpServer() as Server;
+  });
+
+  beforeEach(clearTables);
+
+  afterAll(async () => {
+    await clearTables();
+    await app.close();
+  });
+
+  it('reads back the settings after an update', async () => {
+    const id = await aChannelConnectionId();
+
+    await request(server)
+      .patch(`/channel-connections/${id}/sending-guards`)
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({ automaticSendingPaused: true, timeZone: 'America/Manaus' })
+      .expect(200);
+    const response = await request(server)
+      .get(`/channel-connections/${id}/sending-guards`)
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .expect(200);
+
+    expect(response.body).toEqual({
+      channelConnectionId: id,
+      automaticSendingPaused: true,
+      dailyLimit: 200,
+      timeZone: 'America/Manaus',
+    });
+  });
+
+  it('rejects an unknown time zone', async () => {
+    const id = await aChannelConnectionId();
+
+    await request(server)
+      .patch(`/channel-connections/${id}/sending-guards`)
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({ timeZone: 'Mars/Olympus' })
+      .expect(400);
+  });
+
+  it('answers 404 when updating an unknown connection', async () => {
+    await request(server)
+      .patch(
+        '/channel-connections/0197c4e0-0000-7000-8000-000000000000/sending-guards',
+      )
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({ dailyLimit: 50 })
+      .expect(404);
+  });
+});

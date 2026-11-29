@@ -49,11 +49,13 @@ Regras:
 
 ## Configuráveis
 
+As travas valem **por conexão** (`SendingGuardSettings`), porque o banimento do WhatsApp é por número. A API de gestão lê e atualiza os valores em `/channel-connections/:channelConnectionId/sending-guards`. Enquanto a conexão não tiver valores gravados, valem os padrões.
+
 | Item | Padrão |
 |---|---|
-| Pausa de envios automáticos | o spec não define |
-| Limite de envios por dia | a cargo de quem implementa (documentado) |
-| Fuso para contar o dia | a cargo de quem implementa (documentado) |
+| Pausa de envios automáticos | desligada |
+| Limite de envios por dia | 200 |
+| Fuso para contar o dia | `America/Sao_Paulo` (nome da base de fusos IANA; um fuso desconhecido é recusado) |
 
 ## Requisitos
 
