@@ -17,6 +17,9 @@ Interface (classe abstrata) que o módulo `channels` expõe. Evolution é a prim
 
 Interface para chamar o modelo. OpenRouter é a primeira implementação, pela API compatível com OpenAI, com a chave cadastrada pelo usuário. Os casos de uso recebem a resposta e o `Usage` (custo e tokens) sem saber qual provedor respondeu.
 
+- O adaptador `OpenRouterLlmProvider` usa o SDK oficial `openai` com `baseURL` do OpenRouter ([ADR 0024](../decisions/0024-openai-sdk-for-openrouter.md)). O endereço vem de `OPENROUTER_BASE_URL` (padrão `https://openrouter.ai/api/v1`).
+- Sem chave cadastrada, a chamada falha com `LlmProviderKeyMissingError`; erro ou recusa do provedor viram `LlmProviderUnavailableError`. Timeout de 60 s e uma nova tentativa, do próprio SDK.
+
 ## Ferramentas por webhook
 
 Contrato da chamada (spec 4.4):

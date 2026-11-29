@@ -27,4 +27,5 @@ export const env = cleanEnv(process.env, {
   ADMIN_TOKEN: adminToken(),
   SECRET_ENCRYPTION_KEY: secretEncryptionKey(),
   TOOL_WEBHOOK_TIMEOUT_MS: num({ default: 10000 }),
+  OPENROUTER_BASE_URL: url({ default: 'https://openrouter.ai/api/v1' }),
 });

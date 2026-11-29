@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { env } from '../../shared/config/env.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { CloseDebounceWindow } from './application/close-debounce-window.use-case.js';
 import {
@@ -32,8 +33,10 @@ import { UpdateAgent } from './application/update-agent.use-case.js';
 import { AgentRepository } from './infrastructure/agent.repository.js';
 import { AgentsController } from './interface/agents.controller.js';
 import { ListLlmProviderKeys } from './application/list-llm-provider-keys.use-case.js';
+import { LlmProvider } from './application/llm-provider.port.js';
 import { LlmProviderKeyPort } from './application/llm-provider-key.port.js';
 import { SaveLlmProviderKey } from './application/save-llm-provider-key.use-case.js';
+import { OpenRouterLlmProvider } from './infrastructure/openrouter/openrouter.llm-provider.js';
 import { LlmProviderKeyRepository } from './infrastructure/llm-provider-key.repository.js';
 import { LlmProviderKeysController } from './interface/llm-provider-keys.controller.js';
 
@@ -71,6 +74,12 @@ import { LlmProviderKeysController } from './interface/llm-provider-keys.control
     SaveLlmProviderKey,
     ListLlmProviderKeys,
     { provide: LlmProviderKeyPort, useClass: LlmProviderKeyRepository },
+    {
+      provide: LlmProvider,
+      useFactory: (keys: LlmProviderKeyPort) =>
+        new OpenRouterLlmProvider(keys, env.OPENROUTER_BASE_URL),
+      inject: [LlmProviderKeyPort],
+    },
   ],
   exports: [FindAgentForNewConversations, OpenDebounceWindow],
 })

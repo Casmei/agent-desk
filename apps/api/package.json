@@ -30,6 +30,7 @@
     "drizzle-orm": "^0.45.4",
     "envalid": "^9.0.0",
     "ioredis": "^6.1.0",
+    "openai": "^7.65.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2"
   },
