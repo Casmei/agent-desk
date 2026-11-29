@@ -1,0 +1,95 @@
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Put,
+} from '@nestjs/common';
+import {
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiSecurity,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { AssociateSkill } from '../application/associate-skill.use-case.js';
+import { DissociateSkill } from '../application/dissociate-skill.use-case.js';
+import { ListAgentSkills } from '../application/list-agent-skills.use-case.js';
+import type { SkillOutput } from '../application/skill.port.js';
+import { AgentNotFoundError } from '../domain/agent-not-found.error.js';
+import { SkillNotFoundError } from '../domain/skill-not-found.error.js';
+import { SkillResponseDto } from './skill.dto.js';
+
+@ApiTags('agents')
+@ApiSecurity('admin-token')
+@ApiUnauthorizedResponse({
+  description: 'Sem o x-admin-token ou com valor errado.',
+})
+@Controller('agents/:agentId/skills')
+export class AgentSkillsController {
+  constructor(
+    private readonly associateSkill: AssociateSkill,
+    private readonly dissociateSkill: DissociateSkill,
+    private readonly listAgentSkills: ListAgentSkills,
+  ) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Lista as skills do agente, na ordem em que foram associadas',
+  })
+  @ApiOkResponse({ type: [SkillResponseDto] })
+  @ApiNotFoundResponse({ description: 'Agente não encontrado.' })
+  async list(
+    @Param('agentId', ParseUUIDPipe) agentId: string,
+  ): Promise<SkillOutput[]> {
+    try {
+      return await this.listAgentSkills.execute({ agentId });
+    } catch (error) {
+      throw toHttpError(error);
+    }
+  }
+
+  @Put(':skillId')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Associa a skill ao agente (idempotente)' })
+  @ApiNoContentResponse({ description: 'Skill associada.' })
+  @ApiNotFoundResponse({ description: 'Agente ou skill não encontrados.' })
+  async associate(
+    @Param('agentId', ParseUUIDPipe) agentId: string,
+    @Param('skillId', ParseUUIDPipe) skillId: string,
+  ): Promise<void> {
+    try {
+      await this.associateSkill.execute({ agentId, skillId });
+    } catch (error) {
+      throw toHttpError(error);
+    }
+  }
+
+  @Delete(':skillId')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Desassocia a skill do agente, sem apagá-la (idempotente)',
+  })
+  @ApiNoContentResponse({ description: 'Skill desassociada.' })
+  async dissociate(
+    @Param('agentId', ParseUUIDPipe) agentId: string,
+    @Param('skillId', ParseUUIDPipe) skillId: string,
+  ): Promise<void> {
+    await this.dissociateSkill.execute({ agentId, skillId });
+  }
+}
+
+function toHttpError(error: unknown): unknown {
+  if (
+    error instanceof AgentNotFoundError ||
+    error instanceof SkillNotFoundError
+  ) {
+    return new NotFoundException(error.message);
+  }
+  return error;
+}

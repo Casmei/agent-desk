@@ -34,6 +34,8 @@ describe('GET /docs-json', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
       '/agents',
       '/agents/{agentId}',
+      '/agents/{agentId}/skills',
+      '/agents/{agentId}/skills/{skillId}',
       '/channel-connections',
       '/channel-connections/evolution',
       '/channel-connections/{channelConnectionId}/sending-guards',
