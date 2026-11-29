@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsUrl, MaxLength } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  IsUrl,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import type { CredentialOutput } from '../application/credential.port.js';
 import type { CredentialType } from '../domain/credential.entity.js';
 
@@ -50,11 +56,32 @@ export class OpenRouterCredentialDto extends CredentialNameDto {
   apiKey!: string;
 }
 
+export class HttpHeaderCredentialDto extends CredentialNameDto {
+  @ApiProperty({
+    description: 'Nome do cabeçalho enviado nas chamadas.',
+    example: 'x-api-key',
+  })
+  // The token characters RFC 9110 allows in a header name.
+  @Matches(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/)
+  @MaxLength(100)
+  headerName!: string;
+
+  @ApiProperty({
+    description: 'Valor do cabeçalho. Guardado cifrado e nunca devolvido.',
+    example: 'Bearer token-123',
+    writeOnly: true,
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2048)
+  headerValue!: string;
+}
+
 export class CredentialResponseDto implements CredentialOutput {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ enum: ['evolution', 'openrouter'] })
+  @ApiProperty({ enum: ['evolution', 'openrouter', 'http_header'] })
   type!: CredentialType;
 
   @ApiProperty()

@@ -22,11 +22,13 @@ Interface para chamar o modelo. OpenRouter é a primeira implementação, pela A
 
 ## Ferramentas por webhook
 
-Contrato da chamada (spec 4.4):
+O módulo `tools` expõe o caso de uso `CallTool`, que o agente usa. O pedido sai pelo `ToolCaller` (porta), implementado pelo `HttpToolCaller` com o `fetch` nativo.
 
-- `POST` para a URL da ferramenta, com JSON: `{ tool, arguments, conversation: { id }, contact: { id, address, name } }`.
+- A URL da ferramenta é um URI Template (RFC 6570), preenchido com os argumentos pela biblioteca [`url-template`](https://github.com/bramstein/url-template).
+- `POST`, `PUT` e `PATCH` enviam o JSON `{ tool, arguments, conversation: { id }, contact: { id, address, name } }`; `GET` e `DELETE` vão sem corpo.
+- O cabeçalho da credencial `http_header` da ferramenta vai em toda chamada (veja [`security.md`](security.md)).
 - A resposta (JSON ou texto) é entregue ao modelo como resultado da ferramenta.
-- O timeout é configurável por variável de ambiente (padrão sugerido: 10 s).
-- Timeout, erro HTTP ou de rede: o modelo recebe um resultado de erro claro e decide o que dizer.
-- Tudo fica registrado em `ToolCall`.
-- Cabeçalhos da ferramenta podem conter segredos e ficam cifrados (veja [`security.md`](security.md)).
+- O timeout vem de `TOOL_WEBHOOK_TIMEOUT_MS` (padrão 10 s, validado pelo envalid).
+- Timeout, erro HTTP ou de rede viram um resultado de erro claro para o modelo (`{"error":"..."}`), sem lançar exceção.
+- Toda chamada fica registrada em `ToolCall` (tabela `tool_calls`).
+- No `LlmProvider`, as ferramentas vão como `tools` (formato de funções da OpenAI, que o OpenRouter repassa), e a resposta traz os `toolCalls` pedidos pelo modelo.

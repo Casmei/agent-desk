@@ -3,6 +3,7 @@ import { APP_PIPE } from '@nestjs/core';
 import { AgentModule } from './modules/agent/agent.module.js';
 import { ChannelsModule } from './modules/channels/channels.module.js';
 import { SendingGuardsModule } from './modules/sending-guards/sending-guards.module.js';
+import { ToolsModule } from './modules/tools/tools.module.js';
 import { AdminTokenModule } from './shared/admin-token/admin-token.module.js';
 import { DatabaseModule } from './shared/database/database.module.js';
 import { HealthModule } from './shared/health/health.module.js';
@@ -21,6 +22,7 @@ import { SecretEncryptionModule } from './shared/secret-encryption/secret-encryp
     ChannelsModule,
     SendingGuardsModule,
     AgentModule,
+    ToolsModule,
   ],
   providers: [
     {

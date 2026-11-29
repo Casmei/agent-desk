@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
 import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
+import { tools } from '../src/modules/tools/infrastructure/tools.schema.js';
 import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
 
@@ -41,6 +42,7 @@ describe('/credentials', () => {
   beforeEach(async () => {
     const { db } = app.get(DatabaseClient);
     await db.delete(channelConnections);
+    await db.delete(tools);
     await db.delete(credentials);
   });
 
@@ -91,6 +93,24 @@ describe('/credentials', () => {
 
     expect(response.body).toMatchObject({ type: 'openrouter', settings: {} });
     expect(response.text).not.toContain('sk-or-v1-secret');
+  });
+
+  it('creates an http header credential showing only the header name', async () => {
+    const response = await request(server)
+      .post('/credentials/http-header')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({
+        name: 'ERP da loja',
+        headerName: 'x-api-key',
+        headerValue: 'stock-secret-123',
+      })
+      .expect(201);
+
+    expect(response.body).toMatchObject({
+      type: 'http_header',
+      settings: { headerName: 'x-api-key' },
+    });
+    expect(response.text).not.toContain('stock-secret-123');
   });
 
   it('rejects an evolution credential without a valid base URL', async () => {

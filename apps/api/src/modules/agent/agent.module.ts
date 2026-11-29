@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { env } from '../../shared/config/env.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { CredentialsModule } from '../credentials/credentials.module.js';
+import { ToolsModule } from '../tools/tools.module.js';
 import { SendingGuardsModule } from '../sending-guards/sending-guards.module.js';
 import { CloseDebounceWindow } from './application/close-debounce-window.use-case.js';
 import {
@@ -22,6 +23,12 @@ import { ListAgentSkills } from './application/list-agent-skills.use-case.js';
 import { AgentRunRepository } from './infrastructure/agent-run.repository.js';
 import { AgentSkillRepository } from './infrastructure/agent-skill.repository.js';
 import { AgentSkillsController } from './interface/agent-skills.controller.js';
+import { AgentToolPort } from './application/agent-tool.port.js';
+import { AssociateTool } from './application/associate-tool.use-case.js';
+import { DissociateTool } from './application/dissociate-tool.use-case.js';
+import { ListAgentTools } from './application/list-agent-tools.use-case.js';
+import { AgentToolRepository } from './infrastructure/agent-tool.repository.js';
+import { AgentToolsController } from './interface/agent-tools.controller.js';
 import { CreateSkill } from './application/create-skill.use-case.js';
 import { ListSkills } from './application/list-skills.use-case.js';
 import { RemoveSkill } from './application/remove-skill.use-case.js';
@@ -43,10 +50,16 @@ import { OpenRouterLlmProvider } from './infrastructure/openrouter/openrouter.ll
   imports: [
     ConversationsModule,
     CredentialsModule,
+    ToolsModule,
     SendingGuardsModule,
     BullModule.registerQueue({ name: DEBOUNCE_WINDOW_QUEUE }),
   ],
-  controllers: [AgentsController, AgentSkillsController, SkillsController],
+  controllers: [
+    AgentsController,
+    AgentSkillsController,
+    AgentToolsController,
+    SkillsController,
+  ],
   providers: [
     CreateAgent,
     ListAgents,
@@ -69,6 +82,10 @@ import { OpenRouterLlmProvider } from './infrastructure/openrouter/openrouter.ll
     DissociateSkill,
     ListAgentSkills,
     { provide: AgentSkillPort, useClass: AgentSkillRepository },
+    AssociateTool,
+    DissociateTool,
+    ListAgentTools,
+    { provide: AgentToolPort, useClass: AgentToolRepository },
     {
       provide: LlmProvider,
       useFactory: () => new OpenRouterLlmProvider(env.OPENROUTER_BASE_URL),

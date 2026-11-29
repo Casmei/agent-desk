@@ -33,7 +33,7 @@ function updateWith(found: Agent | null) {
   } as unknown as FindCredential;
   const llm: LlmProvider = {
     credentialType: 'openrouter',
-    complete: async () => ({ text: 'unused' }),
+    complete: async () => ({ text: 'unused', toolCalls: [] }),
   };
   return { update: new UpdateAgent(agents, findCredential, llm), saved };
 }

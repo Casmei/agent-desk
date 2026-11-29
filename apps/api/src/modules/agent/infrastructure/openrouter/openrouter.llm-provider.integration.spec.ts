@@ -58,6 +58,7 @@ describe('OpenRouterLlmProvider', () => {
 
     const reply = await new OpenRouterLlmProvider(baseUrl).complete({
       credential,
+      tools: [],
       model: 'openai/gpt-4o-mini',
       messages: [
         { role: 'system', content: 'Você atende os clientes da loja.' },
@@ -65,13 +66,116 @@ describe('OpenRouterLlmProvider', () => {
       ],
     });
 
-    expect(reply).toEqual({ text: 'Temos sim!' });
+    expect(reply).toEqual({ text: 'Temos sim!', toolCalls: [] });
     expect(requests[0]?.headers.authorization).toBe('Bearer sk-or-v1-secret');
     expect(requests[0]?.body).toMatchObject({
       model: 'openai/gpt-4o-mini',
       messages: [
         { role: 'system', content: 'Você atende os clientes da loja.' },
         { role: 'user', content: 'Tem camiseta azul?' },
+      ],
+    });
+  });
+
+  it('sends the tools and the tool results, and reads the tool calls of the reply', async () => {
+    response = {
+      status: 200,
+      body: {
+        ...completion(''),
+        choices: [
+          {
+            index: 0,
+            finish_reason: 'tool_calls',
+            message: {
+              role: 'assistant',
+              content: null,
+              tool_calls: [
+                {
+                  id: 'call-2',
+                  type: 'function',
+                  function: {
+                    name: 'consultar_estoque',
+                    arguments: '{"sku":"CAM-VERDE"}',
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+
+    const reply = await new OpenRouterLlmProvider(baseUrl).complete({
+      credential,
+      model: 'openai/gpt-4o-mini',
+      tools: [
+        {
+          name: 'consultar_estoque',
+          description: 'Consulta o estoque de um produto pelo SKU.',
+          parameters: {
+            type: 'object',
+            properties: { sku: { type: 'string' } },
+          },
+        },
+      ],
+      messages: [
+        { role: 'user', content: 'Tem camiseta azul?' },
+        {
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            {
+              id: 'call-1',
+              name: 'consultar_estoque',
+              arguments: { sku: 'CAM-AZUL' },
+            },
+          ],
+        },
+        { role: 'tool', toolCallId: 'call-1', content: '{"qty":0}' },
+      ],
+    });
+
+    expect(reply).toEqual({
+      text: '',
+      toolCalls: [
+        {
+          id: 'call-2',
+          name: 'consultar_estoque',
+          arguments: { sku: 'CAM-VERDE' },
+        },
+      ],
+    });
+    expect(requests[0]?.body).toMatchObject({
+      tools: [
+        {
+          type: 'function',
+          function: {
+            name: 'consultar_estoque',
+            description: 'Consulta o estoque de um produto pelo SKU.',
+            parameters: {
+              type: 'object',
+              properties: { sku: { type: 'string' } },
+            },
+          },
+        },
+      ],
+      messages: [
+        { role: 'user', content: 'Tem camiseta azul?' },
+        {
+          role: 'assistant',
+          content: '',
+          tool_calls: [
+            {
+              id: 'call-1',
+              type: 'function',
+              function: {
+                name: 'consultar_estoque',
+                arguments: '{"sku":"CAM-AZUL"}',
+              },
+            },
+          ],
+        },
+        { role: 'tool', tool_call_id: 'call-1', content: '{"qty":0}' },
       ],
     });
   });
@@ -84,6 +188,7 @@ describe('OpenRouterLlmProvider', () => {
         credential,
         model: 'x/y',
         messages: [],
+        tools: [],
       }),
     ).rejects.toBeInstanceOf(LlmProviderUnavailableError);
   });

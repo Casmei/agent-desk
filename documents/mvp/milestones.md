@@ -48,10 +48,10 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 
 **Pronto quando:** uma ferramenta por webhook é cadastrada e chamada pelo agente, e o `ToolCall` é registrado.
 
-- [ ] **M4.1** Cadastrar ferramenta por webhook, com segredos cifrados. (REQ-TL-01, REQ-NF-06)
-- [ ] **M4.2** Expor as ferramentas do agente ao modelo. (REQ-TL-02)
-- [ ] **M4.3** Chamar com timeout por variável de ambiente e registrar o `ToolCall`. (REQ-TL-03, REQ-TL-04)
-- [ ] **M4.4** Repetir o loop até o máximo de iterações. O handoff por limite é ligado no M6. (REQ-TL-05)
+- [x] **M4.1** Cadastrar ferramenta por webhook, com segredos cifrados. (REQ-TL-01, REQ-NF-06)
+- [x] **M4.2** Expor as ferramentas do agente ao modelo. (REQ-TL-02)
+- [x] **M4.3** Chamar com timeout por variável de ambiente e registrar o `ToolCall`. (REQ-TL-03, REQ-TL-04)
+- [x] **M4.4** Repetir o loop até o máximo de iterações. O handoff por limite é ligado no M6. (REQ-TL-05)
 
 ## M5 Dono da conversa
 

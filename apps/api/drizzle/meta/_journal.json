@@ -120,6 +120,20 @@
       "when": 1795962582364,
       "tag": "0016_create_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795965064508,
+      "tag": "0017_create_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795965651682,
+      "tag": "0018_create_agent_tools_and_tool_calls",
+      "breakpoints": true
     }
   ]
 }

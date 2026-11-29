@@ -33,6 +33,7 @@ import { CredentialNotFoundError } from '../domain/credential-not-found.error.js
 import {
   CredentialResponseDto,
   EvolutionCredentialDto,
+  HttpHeaderCredentialDto,
   OpenRouterCredentialDto,
 } from './credential.dto.js';
 
@@ -83,6 +84,19 @@ export class CredentialsController {
     });
   }
 
+  @Post('http-header')
+  @ApiOperation({ summary: 'Cadastra uma credencial de cabeçalho HTTP' })
+  @ApiCreatedResponse({ type: CredentialResponseDto })
+  @ApiBadRequestResponse({ description: 'Corpo inválido.' })
+  createHttpHeader(
+    @Body() dto: HttpHeaderCredentialDto,
+  ): Promise<CredentialOutput> {
+    return this.createCredential.execute({
+      type: 'http_header',
+      ...httpHeaderContent(dto),
+    });
+  }
+
   @Put('evolution/:credentialId')
   @ApiOperation({ summary: 'Troca os dados de uma credencial da Evolution' })
   @ApiOkResponse({ type: CredentialResponseDto })
@@ -127,13 +141,38 @@ export class CredentialsController {
     }
   }
 
+  @Put('http-header/:credentialId')
+  @ApiOperation({
+    summary: 'Troca os dados de uma credencial de cabeçalho HTTP',
+  })
+  @ApiOkResponse({ type: CredentialResponseDto })
+  @ApiBadRequestResponse({ description: 'Corpo inválido.' })
+  @ApiNotFoundResponse({
+    description: 'Credencial de cabeçalho HTTP não encontrada.',
+  })
+  async replaceHttpHeader(
+    @Param('credentialId', ParseUUIDPipe) credentialId: string,
+    @Body() dto: HttpHeaderCredentialDto,
+  ): Promise<CredentialOutput> {
+    try {
+      return await this.replaceCredential.execute({
+        credentialId,
+        type: 'http_header',
+        ...httpHeaderContent(dto),
+      });
+    } catch (error) {
+      throw toHttpError(error);
+    }
+  }
+
   @Delete(':credentialId')
   @HttpCode(204)
   @ApiOperation({ summary: 'Remove a credencial' })
   @ApiNoContentResponse({ description: 'Credencial removida.' })
   @ApiNotFoundResponse({ description: 'Credencial não encontrada.' })
   @ApiConflictResponse({
-    description: 'A credencial está em uso por uma conexão ou um agente.',
+    description:
+      'A credencial está em uso por uma conexão, um agente ou uma ferramenta.',
   })
   async remove(
     @Param('credentialId', ParseUUIDPipe) credentialId: string,
@@ -156,6 +195,14 @@ function evolutionContent(dto: EvolutionCredentialDto) {
 
 function openRouterContent(dto: OpenRouterCredentialDto) {
   return { name: dto.name, settings: {}, secrets: { apiKey: dto.apiKey } };
+}
+
+function httpHeaderContent(dto: HttpHeaderCredentialDto) {
+  return {
+    name: dto.name,
+    settings: { headerName: dto.headerName },
+    secrets: { headerValue: dto.headerValue },
+  };
 }
 
 function toHttpError(error: unknown): unknown {

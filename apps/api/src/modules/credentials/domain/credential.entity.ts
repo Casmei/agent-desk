@@ -1,6 +1,6 @@
 import { randomUUIDv7 } from 'node:crypto';
 
-export type CredentialType = 'evolution' | 'openrouter';
+export type CredentialType = 'evolution' | 'openrouter' | 'http_header';
 
 export interface CredentialProps {
   id: string;

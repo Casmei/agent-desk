@@ -32,7 +32,8 @@
     "ioredis": "^6.1.0",
     "openai": "^7.65.0",
     "pg": "^8.23.1",
-    "reflect-metadata": "^0.2.2"
+    "reflect-metadata": "^0.2.2",
+    "url-template": "^3.1.1"
   },
   "devDependencies": {
     "@agent-desk/tsconfig": "workspace:*",

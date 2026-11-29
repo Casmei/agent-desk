@@ -1,4 +1,5 @@
-import type { Server } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { eq } from 'drizzle-orm';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { CloseDebounceWindow } from '../src/modules/agent/application/close-debo
 import { DEBOUNCE_WINDOW_QUEUE } from '../src/modules/agent/application/debounce-window.port.js';
 import { MESSAGE_DELIVERY_QUEUE } from '../src/modules/conversations/application/message-delivery.port.js';
 import {
+  type LlmCompletion,
   type LlmCompletionInput,
   LlmProvider,
 } from '../src/modules/agent/application/llm-provider.port.js';
@@ -29,19 +31,25 @@ import {
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
 import { sendingGuardSettings } from '../src/modules/sending-guards/infrastructure/sending-guard-settings.schema.js';
+import { toolCalls } from '../src/modules/tools/infrastructure/tool-calls.schema.js';
+import { tools } from '../src/modules/tools/infrastructure/tools.schema.js';
 import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
 
 // Takes a moment to answer, like a real model, so a second close finds the run still running.
 const llmCalls: LlmCompletionInput[] = [];
 let whileThinking: () => Promise<unknown> = async () => {};
+// Answers given before the default one, in order (a test that wants a tool call puts it here).
+let nextAnswers: LlmCompletion[] = [];
 const llm: LlmProvider = {
   credentialType: 'openrouter',
   complete: async (input) => {
     llmCalls.push(input);
     await whileThinking();
     await new Promise((resolve) => setTimeout(resolve, 200));
-    return { text: 'Temos sim! Qual tamanho?' };
+    return (
+      nextAnswers.shift() ?? { text: 'Temos sim! Qual tamanho?', toolCalls: [] }
+    );
   },
 };
 
@@ -53,6 +61,7 @@ describe('agent run started by the debounce window', () => {
   let webhookUrl: string;
   let webhookToken: string;
   let connectionId: string;
+  let agentId: string;
 
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
@@ -64,6 +73,7 @@ describe('agent run started by the debounce window', () => {
     await db.delete(sendingGuardSettings);
     await db.delete(channelConnections);
     await db.delete(agents);
+    await db.delete(tools);
     await db.delete(credentials);
   }
 
@@ -96,6 +106,7 @@ describe('agent run started by the debounce window', () => {
   beforeEach(async () => {
     llmCalls.length = 0;
     whileThinking = async () => {};
+    nextAnswers = [];
     await clearTables();
     await debounceQueue.obliterate({ force: true });
     await deliveryQueue.obliterate({ force: true });
@@ -104,7 +115,7 @@ describe('agent run started by the debounce window', () => {
       .set('x-admin-token', env.ADMIN_TOKEN)
       .send({ name: 'OpenRouter da loja', apiKey: 'sk-or-v1-secret' })
       .expect(201);
-    await request(server)
+    const agent = await request(server)
       .post('/agents')
       .set('x-admin-token', env.ADMIN_TOKEN)
       .send({
@@ -114,6 +125,7 @@ describe('agent run started by the debounce window', () => {
         credentialId: openRouter.body.id,
       })
       .expect(201);
+    agentId = agent.body.id;
     const credential = await request(server)
       .post('/credentials/evolution')
       .set('x-admin-token', env.ADMIN_TOKEN)
@@ -315,6 +327,112 @@ describe('agent run started by the debounce window', () => {
         { status: 'discarded', discardReason: 'human_takeover' },
       ]);
       expect(agentMessages).toEqual([]);
+    });
+  });
+
+  describe('with a webhook tool', () => {
+    let toolServer: Server;
+    let toolUrl: string;
+    const received: { headers: IncomingHttpHeaders; body: unknown }[] = [];
+
+    beforeAll(async () => {
+      toolServer = createServer(async (req, res) => {
+        let raw = '';
+        for await (const chunk of req) raw += chunk;
+        received.push({ headers: req.headers, body: JSON.parse(raw) });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('{"quantidade":3}');
+      });
+      await new Promise<void>((resolve) =>
+        toolServer.listen(0, '127.0.0.1', resolve),
+      );
+      toolUrl = `http://127.0.0.1:${(toolServer.address() as AddressInfo).port}`;
+    });
+
+    afterAll(async () => {
+      await new Promise((resolve) => toolServer.close(resolve));
+    });
+
+    it('calls the tool the model asks for with the contract and records the ToolCall', async () => {
+      received.length = 0;
+      const credential = await request(server)
+        .post('/credentials/http-header')
+        .set('x-admin-token', env.ADMIN_TOKEN)
+        .send({ name: 'ERP', headerName: 'x-api-key', headerValue: 'erp-123' })
+        .expect(201);
+      const tool = await request(server)
+        .post('/tools')
+        .set('x-admin-token', env.ADMIN_TOKEN)
+        .send({
+          name: 'consultar_estoque',
+          description: 'Consulta o estoque de um produto pelo SKU.',
+          parameters: {
+            type: 'object',
+            properties: { sku: { type: 'string' } },
+          },
+          method: 'POST',
+          url: `${toolUrl}/webhook/estoque`,
+          credentialId: credential.body.id,
+        })
+        .expect(201);
+      await request(server)
+        .put(`/agents/${agentId}/tools/${tool.body.id}`)
+        .set('x-admin-token', env.ADMIN_TOKEN)
+        .expect(204);
+      nextAnswers = [
+        {
+          text: '',
+          toolCalls: [
+            {
+              id: 'call-1',
+              name: 'consultar_estoque',
+              arguments: { sku: 'CAM-AZUL' },
+            },
+          ],
+        },
+      ];
+      await sendContactText('MSG1', 'Tem camiseta azul?', 0);
+
+      const closed = await closeTheWindow();
+
+      expect(closed).toMatchObject({
+        executed: { outcome: 'replied', text: 'Temos sim! Qual tamanho?' },
+      });
+      const [conversation] = await app
+        .get(DatabaseClient)
+        .db.select()
+        .from(conversations);
+      expect(received).toEqual([
+        {
+          headers: expect.objectContaining({ 'x-api-key': 'erp-123' }),
+          body: {
+            tool: 'consultar_estoque',
+            arguments: { sku: 'CAM-AZUL' },
+            conversation: { id: conversation?.id },
+            contact: {
+              id: conversation?.contactId,
+              address: '100000000000001@lid',
+              name: 'Contato Teste',
+            },
+          },
+        },
+      ]);
+      expect(llmCalls[1]?.messages.at(-1)).toEqual({
+        role: 'tool',
+        toolCallId: 'call-1',
+        content: '{"quantidade":3}',
+      });
+      expect(
+        await app.get(DatabaseClient).db.select().from(toolCalls),
+      ).toMatchObject([
+        {
+          toolName: 'consultar_estoque',
+          arguments: { sku: 'CAM-AZUL' },
+          status: 'succeeded',
+          response: '{"quantidade":3}',
+          error: null,
+        },
+      ]);
     });
   });
 });

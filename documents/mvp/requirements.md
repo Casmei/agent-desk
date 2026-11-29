@@ -196,7 +196,7 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ### REQ-TL-01 Cadastrar ferramenta por webhook
 
-**Enunciado.** O usuário cadastra uma `Tool` com nome, descrição para o modelo, parâmetros (JSON Schema), URL, método e cabeçalhos. Os cabeçalhos podem conter segredos, que são guardados cifrados.
+**Enunciado.** O usuário cadastra uma `Tool` com nome, descrição para o modelo, parâmetros (JSON Schema), método (`GET`, `POST`, `PUT`, `PATCH` ou `DELETE`), URL (URI Template, RFC 6570) e, se precisar, uma credencial de cabeçalho HTTP. O valor do cabeçalho pode ser um segredo e é guardado cifrado.
 
 **Critério de aceite.** A ferramenta é criada e listada. O valor dos cabeçalhos secretos é gravado cifrado no banco e não aparece em respostas da API nem em logs.
 
@@ -208,7 +208,7 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ### REQ-TL-03 Contrato da chamada
 
-**Enunciado.** A chamada à ferramenta é um `POST` para a URL, com JSON `{ tool, arguments, conversation: { id }, contact: { id, address, name } }`. A resposta (JSON ou texto) é entregue ao modelo como resultado da ferramenta.
+**Enunciado.** A chamada usa o método da ferramenta e a URL preenchida com os argumentos. Com `POST`, `PUT` ou `PATCH`, o corpo é o JSON `{ tool, arguments, conversation: { id }, contact: { id, address, name } }`; com `GET` ou `DELETE`, os argumentos vão só pela URL. A resposta (JSON ou texto) é entregue ao modelo como resultado da ferramenta.
 
 **Critério de aceite.** Um servidor de teste recebe exatamente esse corpo, e o modelo recebe o corpo da resposta como resultado da ferramenta.
 
