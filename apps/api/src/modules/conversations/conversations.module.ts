@@ -13,6 +13,7 @@ import { CountAgentMessagesSince } from './application/count-agent-messages-sinc
 import { GetConversationDestination } from './application/get-conversation-destination.use-case.js';
 import { GetConversationContact } from './application/get-conversation-contact.use-case.js';
 import { ShowTyping } from './application/show-typing.use-case.js';
+import { ListConversations } from './application/list-conversations.use-case.js';
 import { ListContactMessages } from './application/list-contact-messages.use-case.js';
 import { GetMessageDelivery } from './application/get-message-delivery.use-case.js';
 import { RecordInboundMessage } from './application/record-inbound-message.use-case.js';
@@ -26,15 +27,21 @@ import { MessageDeliveryQueue } from './infrastructure/message-delivery.queue.js
 import { MessageRepository } from './infrastructure/message.repository.js';
 import { ConversationMessagesController } from './interface/conversation-messages.controller.js';
 import { ConversationReleaseController } from './interface/conversation-release.controller.js';
+import { ConversationsController } from './interface/conversations.controller.js';
 
 @Module({
   imports: [BullModule.registerQueue({ name: MESSAGE_DELIVERY_QUEUE })],
-  controllers: [ConversationMessagesController, ConversationReleaseController],
+  controllers: [
+    ConversationsController,
+    ConversationMessagesController,
+    ConversationReleaseController,
+  ],
   providers: [
     RecordInboundMessage,
     RecognizeEcho,
     ReleaseConversation,
     SendConversationMessage,
+    ListConversations,
     GetMessageDelivery,
     RecordMessageDelivery,
     GetConversationOwner,

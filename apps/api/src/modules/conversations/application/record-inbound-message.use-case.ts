@@ -45,6 +45,7 @@ export class RecordInboundMessage {
     const conversation = await this.conversationOf(
       contact,
       input.ownerOfNewConversation,
+      input.sentAt,
     );
     // The takeover comes before the message: a retried webhook finds the message
     // already recorded, takes it for an echo, and would never hand the conversation over.
@@ -64,6 +65,7 @@ export class RecordInboundMessage {
         ? Message.receiveOwn(received)
         : Message.receive(received),
     );
+    if (isNew) await this.conversations.touch(conversation.id, input.sentAt);
     return { conversationId: conversation.id, ownerType, isNew };
   }
 
@@ -111,6 +113,7 @@ export class RecordInboundMessage {
   private async conversationOf(
     contact: Contact,
     owner: ConversationOwner,
+    firstMessageAt: Date,
   ): Promise<Conversation> {
     const known = await this.conversations.findByContact(contact.id);
     if (known) {
@@ -122,6 +125,7 @@ export class RecordInboundMessage {
       channelConnectionId: contact.channelConnectionId,
       contactId: contact.id,
       owner,
+      lastMessageAt: firstMessageAt,
     });
     const stored = await this.conversations.addIfAbsent(started);
     this.logDebugOf(

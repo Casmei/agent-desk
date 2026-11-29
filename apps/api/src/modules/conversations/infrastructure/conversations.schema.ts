@@ -50,6 +50,9 @@ export const conversations = pgTable(
     contactId: uuid('contact_id')
       .notNull()
       .references(() => contacts.id),
+    lastMessageAt: timestamp('last_message_at', {
+      withTimezone: true,
+    }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
@@ -59,6 +62,10 @@ export const conversations = pgTable(
       table.contactId,
     ),
     index('conversations_contact_id_idx').on(table.contactId),
+    index('conversations_last_message_at_id_idx').on(
+      table.lastMessageAt.desc(),
+      table.id.desc(),
+    ),
   ],
 );
 

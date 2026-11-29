@@ -82,6 +82,7 @@ describe('ToolCallRepository', () => {
       id: conversationId,
       channelConnectionId,
       contactId,
+      lastMessageAt: dates.createdAt,
       ...dates,
     });
     await db.insert(agents).values({

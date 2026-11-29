@@ -15,13 +15,16 @@ export interface ConversationProps {
   channelConnectionId: string;
   contactId: string;
   ownership: ConversationOwnership;
+  /** When the newest message was sent; it orders the inbox. */
+  lastMessageAt: Date;
   createdAt: Date;
   updatedAt: Date;
 }
 
+/** A conversation always starts from a message, so it is born with that message's time. */
 export type NewConversation = Pick<
   ConversationProps,
-  'channelConnectionId' | 'contactId'
+  'channelConnectionId' | 'contactId' | 'lastMessageAt'
 > & { owner: ConversationOwner };
 
 export class Conversation {
@@ -29,6 +32,7 @@ export class Conversation {
   readonly channelConnectionId: string;
   readonly contactId: string;
   readonly ownership: ConversationOwnership;
+  readonly lastMessageAt: Date;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
@@ -37,6 +41,7 @@ export class Conversation {
     this.channelConnectionId = props.channelConnectionId;
     this.contactId = props.contactId;
     this.ownership = props.ownership;
+    this.lastMessageAt = props.lastMessageAt;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
   }
@@ -52,6 +57,7 @@ export class Conversation {
       channelConnectionId: input.channelConnectionId,
       contactId: input.contactId,
       ownership: { id: randomUUIDv7(), owner: input.owner, startedAt: now },
+      lastMessageAt: input.lastMessageAt,
       createdAt: now,
       updatedAt: now,
     });

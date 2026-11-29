@@ -20,6 +20,8 @@ function getWith(found: Conversation | null) {
     addIfAbsent: async (conversation) => conversation,
     lastAgentOf: async () => null,
     changeOwner: async () => {},
+    touch: async () => {},
+    list: async () => [],
   };
   const contacts: ContactPort = {
     findById: async () => maria,
@@ -35,6 +37,7 @@ describe('GetConversationContact', () => {
       channelConnectionId: maria.channelConnectionId,
       contactId: maria.id,
       owner: { type: 'human' },
+      lastMessageAt: new Date(),
     });
 
     expect(

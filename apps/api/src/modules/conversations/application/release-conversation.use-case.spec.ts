@@ -23,6 +23,7 @@ function releaseWith({
       channelConnectionId: 'connection-id',
       contactId: 'contact-id',
       owner,
+      lastMessageAt: new Date(),
     });
   const ownerChanges: { conversationId: string; owner: ConversationOwner }[] =
     [];

@@ -89,6 +89,7 @@ describe('AgentRunRepository', () => {
       id: conversationId,
       channelConnectionId,
       contactId,
+      lastMessageAt: now,
       createdAt: now,
       updatedAt: now,
     });
