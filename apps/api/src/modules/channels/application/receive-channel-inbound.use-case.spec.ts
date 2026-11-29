@@ -33,6 +33,7 @@ const ownMessage: ChannelInbound = {
 function receiveWith({
   inbound,
   agent,
+  isEcho = true,
   result = {
     conversationId: 'conversation-id',
     ownerType: 'human',
@@ -41,6 +42,7 @@ function receiveWith({
 }: {
   inbound: ChannelInbound;
   agent: { agentId: string } | null;
+  isEcho?: boolean;
   result?: RecordedInboundMessage;
 }) {
   const normalized: unknown[] = [];
@@ -73,7 +75,7 @@ function receiveWith({
   const recognizeEcho = {
     execute: async (input: RecognizeEchoInput) => {
       echoChecks.push(input);
-      return true;
+      return isEcho;
     },
   } as unknown as RecognizeEcho;
   return {
@@ -177,7 +179,7 @@ describe('ReceiveChannelInbound', () => {
     expect(openedWindows).toEqual([]);
   });
 
-  it('checks an own message for an echo and neither records it nor opens the debounce window', async () => {
+  it('ignores an own message that is an echo', async () => {
     const { receive, echoChecks, recorded, openedWindows } = receiveWith({
       inbound: ownMessage,
       agent: { agentId: 'agent-id' },
@@ -194,6 +196,24 @@ describe('ReceiveChannelInbound', () => {
       },
     ]);
     expect(recorded).toEqual([]);
+    expect(openedWindows).toEqual([]);
+  });
+
+  it('records an own message that is not an echo as sent by the human, without opening the debounce window', async () => {
+    const { receive, recorded, openedWindows } = receiveWith({
+      inbound: ownMessage,
+      agent: { agentId: 'agent-id' },
+      isEcho: false,
+    });
+
+    await receive.execute({ connectionId: 'connection-id', payload: {} });
+
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+      author: 'human',
+      externalId: 'SENTMSG00000001',
+      ownerOfNewConversation: { type: 'human' },
+    });
     expect(openedWindows).toEqual([]);
   });
 });

@@ -24,6 +24,7 @@ function sendWith(found: Conversation | null) {
     destinationOf: async () => null,
     findByContact: async () => null,
     addIfAbsent: async (newConversation) => newConversation,
+    changeOwner: async () => {},
   };
   const messages: MessagePort = {
     hasExternalId: async () => false,

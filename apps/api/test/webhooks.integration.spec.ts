@@ -1,8 +1,10 @@
+import { randomUUIDv7 } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { INestApplication, LoggerService } from '@nestjs/common';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Test } from '@nestjs/testing';
 import type { Queue } from 'bullmq';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
@@ -251,12 +253,77 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     });
   });
 
-  it('does not record a message sent by the business number', async () => {
+  async function anAgent() {
+    await request(server)
+      .post('/agents')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({
+        name: 'Atendente da loja',
+        model: 'openai/gpt-4o-mini',
+        instructions: 'Você atende os clientes da loja.',
+      })
+      .expect(201);
+  }
+
+  it('hands the conversation over to the human who writes from the business number', async () => {
+    await anAgent();
+    await send(contactText);
+
     await send(ownMessage);
 
+    const { db } = app.get(DatabaseClient);
     expect(
-      await app.get(DatabaseClient).db.select().from(contacts),
-    ).toHaveLength(0);
+      await db
+        .select()
+        .from(conversationOwners)
+        .orderBy(conversationOwners.startedAt),
+    ).toMatchObject([
+      { ownerType: 'agent', endedAt: expect.any(Date) },
+      { ownerType: 'human', agentId: null, endedAt: null },
+    ]);
+    expect(
+      await db
+        .select()
+        .from(messages)
+        .where(eq(messages.externalId, 'TESTMSG00000003')),
+    ).toMatchObject([
+      {
+        direction: 'outbound',
+        author: 'human',
+        status: 'sent',
+        content: 'Já te respondo!',
+      },
+    ]);
+  });
+
+  it('keeps the agent in charge for the echo of a message the system sent', async () => {
+    await anAgent();
+    await send(contactText);
+    const { db } = app.get(DatabaseClient);
+    const [conversation] = await db.select().from(conversations);
+    if (!conversation)
+      throw new Error('the contact message opened no conversation');
+    const now = new Date();
+    await db.insert(messages).values({
+      id: randomUUIDv7(),
+      channelConnectionId: conversation.channelConnectionId,
+      conversationId: conversation.id,
+      externalId: 'TESTMSG00000003',
+      direction: 'outbound',
+      author: 'agent',
+      status: 'sent',
+      content: 'Já te respondo!',
+      sentAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await send(ownMessage);
+
+    expect(await db.select().from(conversationOwners)).toMatchObject([
+      { ownerType: 'agent', endedAt: null },
+    ]);
+    expect(await db.select().from(messages)).toHaveLength(2);
   });
 
   it.each([

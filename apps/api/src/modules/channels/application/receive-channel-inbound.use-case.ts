@@ -45,6 +45,30 @@ export class ReceiveChannelInbound {
         inbound.contactAlternativeAddress !== undefined,
     });
 
+    if (inbound.kind === 'own_message') {
+      const isEcho = await this.recognizeEcho.execute({
+        channelConnectionId: connectionId,
+        contactAddress: inbound.contactAddress,
+        externalId: inbound.externalId,
+        content: inbound.content,
+      });
+      if (isEcho) {
+        this.logger.log('own message is an echo', { connectionId });
+        return;
+      }
+      await this.recordInboundMessage.execute({
+        connectionId,
+        contactAddress: inbound.contactAddress,
+        contactDetails: inbound.contactDetails,
+        externalId: inbound.externalId,
+        content: inbound.content,
+        sentAt: inbound.sentAt,
+        author: 'human',
+        ownerOfNewConversation: { type: 'human' },
+      });
+      return;
+    }
+
     if (inbound.kind === 'contact_message') {
       const agent = await this.findAgentForNewConversations.execute();
       const recorded = await this.recordInboundMessage.execute({
@@ -54,6 +78,7 @@ export class ReceiveChannelInbound {
         externalId: inbound.externalId,
         content: inbound.content,
         sentAt: inbound.sentAt,
+        author: 'contact',
         ownerOfNewConversation: agent
           ? { type: 'agent', agentId: agent.agentId }
           : { type: 'human' },
@@ -63,20 +88,6 @@ export class ReceiveChannelInbound {
           conversationId: recorded.conversationId,
         });
       }
-    }
-
-    if (inbound.kind === 'own_message') {
-      const isEcho = await this.recognizeEcho.execute({
-        channelConnectionId: connectionId,
-        contactAddress: inbound.contactAddress,
-        externalId: inbound.externalId,
-        content: inbound.content,
-      });
-      // The HumanTakeover for an own message that is not an echo comes in M5.2.
-      this.logger.log(
-        isEcho ? 'own message is an echo' : 'own message not handled yet',
-        { connectionId },
-      );
     }
   }
 }

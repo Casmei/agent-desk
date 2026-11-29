@@ -133,4 +133,36 @@ describe('ConversationRepository', () => {
       endedAt: null,
     });
   });
+
+  it('closes the open ownership and opens one for the new owner', async () => {
+    const contact = await aContact();
+    const agent = Agent.create({
+      name: 'Atendente da loja',
+      model: 'openai/gpt-4o-mini',
+      instructions: 'Você atende os clientes da loja.',
+    });
+    await app.get(AgentRepository).save(agent);
+    const started = await repository.addIfAbsent(
+      Conversation.start({
+        channelConnectionId: contact.channelConnectionId,
+        contactId: contact.id,
+        owner: { type: 'agent', agentId: agent.id },
+      }),
+    );
+
+    await repository.changeOwner(started.id, { type: 'human' });
+
+    expect((await repository.findById(started.id))?.owner).toEqual({
+      type: 'human',
+    });
+    const ownerships = await database.db
+      .select()
+      .from(conversationOwners)
+      .orderBy(conversationOwners.startedAt);
+    expect(ownerships).toMatchObject([
+      { ownerType: 'agent', agentId: agent.id, endedAt: expect.any(Date) },
+      { ownerType: 'human', agentId: null, endedAt: null },
+    ]);
+    expect(ownerships[1]?.startedAt).toEqual(ownerships[0]?.endedAt);
+  });
 });
