@@ -108,3 +108,18 @@ A chave do provedor de modelo (`LlmProviderKey`). Única por provedor.
 | `created_at`, `updated_at` | `timestamptz` | Datas. `updated_at` muda quando a chave é trocada. |
 
 Índices: `llm_provider_keys_provider_key` (único), que garante uma chave por provedor (a gravação usa `insert ... on conflict do update`).
+
+### `agents` (módulo `agent`, M3.2)
+
+O agente (`Agent`). No MVP, no máximo uma linha; a regra fica no caso de uso `CreateAgent`, não no banco, para não travar vários agentes (roadmap).
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `name` | `text` | Nome do agente. |
+| `model` | `text` | Id do modelo no OpenRouter (ex.: `openai/gpt-4o-mini`). |
+| `instructions` | `text` | Instruções-base do agente. As skills ficam em tabela própria (M3.3). |
+| `history_message_count` | `integer` | Quantas mensagens da conversa entram no contexto (N). Padrão 20. |
+| `max_iterations` | `integer` | Máximo de iterações por execução. Padrão 5. |
+| `max_interruptions` | `integer` | Máximo de interrupções seguidas por conversa. Padrão 3. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |

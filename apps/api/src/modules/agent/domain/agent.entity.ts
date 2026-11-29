@@ -1,0 +1,78 @@
+import { randomUUIDv7 } from 'node:crypto';
+
+export interface AgentProps {
+  id: string;
+  name: string;
+  model: string;
+  instructions: string;
+  historyMessageCount: number;
+  maxIterations: number;
+  maxInterruptions: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+type AgentSettings = Omit<AgentProps, 'id' | 'createdAt' | 'updatedAt'>;
+
+// An absent field keeps the current value (or the default, on creation), so the
+// HTTP layer can pass optional fields through.
+export type AgentChanges = {
+  [K in keyof AgentSettings]?: AgentSettings[K] | undefined;
+};
+
+export type NewAgent = Pick<AgentSettings, 'name' | 'model' | 'instructions'> &
+  AgentChanges;
+
+export class Agent {
+  readonly id: string;
+  readonly name: string;
+  readonly model: string;
+  readonly instructions: string;
+  readonly historyMessageCount: number;
+  readonly maxIterations: number;
+  readonly maxInterruptions: number;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+
+  constructor(props: AgentProps) {
+    this.id = props.id;
+    this.name = props.name;
+    this.model = props.model;
+    this.instructions = props.instructions;
+    this.historyMessageCount = props.historyMessageCount;
+    this.maxIterations = props.maxIterations;
+    this.maxInterruptions = props.maxInterruptions;
+    this.createdAt = props.createdAt;
+    this.updatedAt = props.updatedAt;
+  }
+
+  static create(input: NewAgent): Agent {
+    const now = new Date();
+    return new Agent({
+      id: randomUUIDv7(),
+      name: input.name,
+      model: input.model,
+      instructions: input.instructions,
+      historyMessageCount: input.historyMessageCount ?? 20,
+      maxIterations: input.maxIterations ?? 5,
+      maxInterruptions: input.maxInterruptions ?? 3,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  update(changes: AgentChanges): Agent {
+    return new Agent({
+      id: this.id,
+      name: changes.name ?? this.name,
+      model: changes.model ?? this.model,
+      instructions: changes.instructions ?? this.instructions,
+      historyMessageCount:
+        changes.historyMessageCount ?? this.historyMessageCount,
+      maxIterations: changes.maxIterations ?? this.maxIterations,
+      maxInterruptions: changes.maxInterruptions ?? this.maxInterruptions,
+      createdAt: this.createdAt,
+      updatedAt: new Date(),
+    });
+  }
+}

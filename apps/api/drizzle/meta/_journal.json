@@ -50,6 +50,13 @@
       "when": 1795914860754,
       "tag": "0006_create_llm_provider_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795917780489,
+      "tag": "0007_create_agents",
+      "breakpoints": true
     }
   ]
 }
