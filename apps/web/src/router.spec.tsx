@@ -26,7 +26,7 @@ it('sends the owner to the login when there is no admin token', async () => {
   const router = renderAt('/settings/whatsapp');
 
   expect(
-    await screen.findByRole('heading', { name: 'Entrar no painel' }),
+    await screen.findByRole('heading', { name: 'Entrar' }),
   ).toBeTruthy();
   expect(router.state.location.pathname).toBe('/login');
 });
@@ -50,7 +50,7 @@ it('drops the token and goes back to the login when the API refuses it', async (
   const router = renderAt('/settings/whatsapp');
 
   expect(
-    await screen.findByRole('heading', { name: 'Entrar no painel' }),
+    await screen.findByRole('heading', { name: 'Entrar' }),
   ).toBeTruthy();
   expect(router.state.location.pathname).toBe('/login');
   expect(adminToken.read()).toBeNull();
