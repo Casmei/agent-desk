@@ -39,7 +39,7 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 - [x] **M3.4** Abrir e reiniciar a janela de debounce. (REQ-AG-03, REQ-AG-04)
 - [x] **M3.5** Executar a `AgentRun` e obter a resposta. (REQ-AG-05)
 - [ ] **M3.6** Interromper por mensagem nova, registrar o descarte e respeitar o limite de interrupções. (REQ-AG-06, REQ-AG-07)
-- [ ] **M3.7** Simular a digitação e enviar, rechecando o dono. (REQ-AG-08, REQ-AG-09, REQ-AG-11, REQ-CH-07)
+- [x] **M3.7** Simular a digitação e enviar, rechecando o dono. (REQ-AG-08, REQ-AG-09, REQ-AG-11, REQ-CH-07)
 - [ ] **M3.8** O áudio vira indicação para o agente. (REQ-AG-10)
 - [ ] **M3.9** Bloquear o envio automático com a pausa ligada (era o M2.2). (REQ-SG-02)
 - [ ] **M3.10** Contar os envios do dia e bloquear no limite (era o M2.3). O evento `SendingLimitReached` e o handoff são ligados no M6. (REQ-SG-03)

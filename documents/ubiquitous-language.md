@@ -98,6 +98,7 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 - `running`: a execução está rodando. No máximo uma por conversa.
 - `completed`: o modelo respondeu.
 - `failed`: a execução falhou (erro ou recusa do provedor de modelo, chave não cadastrada) ou ficou presa por mais de 5 minutos.
+- `discarded`: a execução terminou sem enviar a resposta (`AgentRunDiscarded`), com o motivo guardado.
 
 ### Motivos de descarte (`AgentRunDiscarded`)
 

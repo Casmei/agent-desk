@@ -6,6 +6,8 @@ import {
   MESSAGE_DELIVERY_QUEUE,
   type MessageDeliveryJob,
   MessageDeliveryPort,
+  SHOW_TYPING_JOB,
+  type ShowTypingJob,
 } from '../application/message-delivery.port.js';
 
 @Injectable()
@@ -19,6 +21,14 @@ export class MessageDeliveryQueue implements MessageDeliveryPort {
       attempts: 3,
       backoff: { type: 'exponential', delay: 1000 },
       removeOnComplete: true,
+    });
+  }
+
+  async showTyping(job: ShowTypingJob): Promise<void> {
+    await this.queue.add(SHOW_TYPING_JOB, job, {
+      attempts: 1,
+      removeOnComplete: true,
+      removeOnFail: true,
     });
   }
 }

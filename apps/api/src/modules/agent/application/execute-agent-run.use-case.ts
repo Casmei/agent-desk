@@ -11,10 +11,13 @@ import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.
 import { AgentRunPort } from './agent-run.port.js';
 import { AgentSkillPort } from './agent-skill.port.js';
 import { AgentPort } from './agent.port.js';
+import { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
 import { type LlmMessage, LlmProvider } from './llm-provider.port.js';
 
 export type AgentRunExecuted =
-  { outcome: 'replied'; text: string } | { outcome: 'failed'; reason: string };
+  | { outcome: 'replied'; text: string }
+  | { outcome: 'discarded'; reason: 'human_takeover' }
+  | { outcome: 'failed'; reason: string };
 
 @Injectable()
 export class ExecuteAgentRun {
@@ -26,11 +29,25 @@ export class ExecuteAgentRun {
     private readonly listConversationHistory: ListConversationHistory,
     private readonly llm: LlmProvider,
     private readonly agentRuns: AgentRunPort,
+    private readonly deliverAgentReply: DeliverAgentReply,
   ) {}
 
   async execute(run: AgentRun): Promise<AgentRunExecuted> {
     try {
       const text = await this.reply(run);
+      const delivered = await this.deliverAgentReply.execute({
+        conversationId: run.conversationId,
+        text,
+      });
+      if (delivered === 'owner_is_human') {
+        await this.agentRuns.finish(run.discard('human_takeover'));
+        this.logger.log('agent run discarded', {
+          agentRunId: run.id,
+          conversationId: run.conversationId,
+          reason: 'human_takeover',
+        });
+        return { outcome: 'discarded', reason: 'human_takeover' };
+      }
       await this.agentRuns.finish(run.complete());
       this.logger.log('agent run completed', {
         agentRunId: run.id,

@@ -42,6 +42,7 @@ function recordWith({
   };
   const conversations: ConversationPort = {
     findById: async () => null,
+    destinationOf: async () => null,
     findByContact: async () => conversation,
     addIfAbsent: async (newConversation) => {
       added.conversations.push(newConversation);

@@ -10,6 +10,7 @@ import { Skill } from '../domain/skill.entity.js';
 import type { AgentRunPort } from './agent-run.port.js';
 import type { AgentSkillPort } from './agent-skill.port.js';
 import type { AgentPort } from './agent.port.js';
+import type { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
 import { ExecuteAgentRun } from './execute-agent-run.use-case.js';
 import type { LlmCompletionInput, LlmProvider } from './llm-provider.port.js';
 
@@ -42,7 +43,11 @@ const history: ConversationHistoryMessage[] = [
   },
 ];
 
-function executeWith(complete: LlmProvider['complete']) {
+function executeWith(
+  complete: LlmProvider['complete'],
+  delivered: 'sent' | 'owner_is_human' = 'sent',
+) {
+  const deliveredTexts: string[] = [];
   const calls: LlmCompletionInput[] = [];
   const finished: AgentRun[] = [];
   const historyAsked: { until: Date; limit: number }[] = [];
@@ -76,6 +81,12 @@ function executeWith(complete: LlmProvider['complete']) {
     },
     failStale: async () => {},
   };
+  const deliverAgentReply = {
+    execute: async ({ text }: { text: string }) => {
+      deliveredTexts.push(text);
+      return delivered;
+    },
+  } as unknown as DeliverAgentReply;
   return {
     execute: new ExecuteAgentRun(
       agents,
@@ -83,7 +94,9 @@ function executeWith(complete: LlmProvider['complete']) {
       listConversationHistory,
       llm,
       agentRuns,
+      deliverAgentReply,
     ),
+    deliveredTexts,
     calls,
     finished,
     historyAsked,
@@ -116,13 +129,14 @@ describe('ExecuteAgentRun', () => {
     ]);
   });
 
-  it('completes the run with the reply of the model', async () => {
-    const { execute, finished } = executeWith(async () => ({
+  it('delivers the reply of the model and completes the run', async () => {
+    const { execute, finished, deliveredTexts } = executeWith(async () => ({
       text: 'Temos sim!',
     }));
 
     const executed = await execute.execute(run);
 
+    expect(deliveredTexts).toEqual(['Temos sim!']);
     expect(executed).toEqual({ outcome: 'replied', text: 'Temos sim!' });
     expect(finished[0]).toMatchObject({ id: run.id, status: 'completed' });
     expect(finished[0]?.finishedAt).toBeInstanceOf(Date);
@@ -140,5 +154,23 @@ describe('ExecuteAgentRun', () => {
       reason: 'LlmProviderUnavailableError',
     });
     expect(finished[0]).toMatchObject({ id: run.id, status: 'failed' });
+  });
+
+  it('discards the run when a human took the conversation before the reply went out', async () => {
+    const { execute, finished } = executeWith(
+      async () => ({ text: 'Temos sim!' }),
+      'owner_is_human',
+    );
+
+    const executed = await execute.execute(run);
+
+    expect(executed).toEqual({
+      outcome: 'discarded',
+      reason: 'human_takeover',
+    });
+    expect(finished[0]).toMatchObject({
+      status: 'discarded',
+      discardReason: 'human_takeover',
+    });
   });
 });

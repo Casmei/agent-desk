@@ -1,6 +1,9 @@
 import { randomUUIDv7 } from 'node:crypto';
 
-export type AgentRunStatus = 'running' | 'completed' | 'failed';
+export type AgentRunStatus = 'running' | 'completed' | 'failed' | 'discarded';
+
+/** Why a run ended without sending its reply (`AgentRunDiscarded`). */
+export type AgentRunDiscardReason = 'human_takeover';
 
 /** A run still `running` after this long is considered stuck (the process died in the middle). */
 export const AGENT_RUN_TIMEOUT_MS = 5 * 60 * 1000;
@@ -14,6 +17,8 @@ export interface AgentRunProps {
   batchUntil: Date;
   startedAt: Date;
   finishedAt: Date | null;
+  /** Set only when the status is `discarded`. */
+  discardReason: AgentRunDiscardReason | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -31,6 +36,7 @@ export class AgentRun {
   readonly batchUntil: Date;
   readonly startedAt: Date;
   readonly finishedAt: Date | null;
+  readonly discardReason: AgentRunDiscardReason | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
@@ -42,6 +48,7 @@ export class AgentRun {
     this.batchUntil = props.batchUntil;
     this.startedAt = props.startedAt;
     this.finishedAt = props.finishedAt;
+    this.discardReason = props.discardReason;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
   }
@@ -56,6 +63,7 @@ export class AgentRun {
       batchUntil: input.batchUntil,
       startedAt: now,
       finishedAt: null,
+      discardReason: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -69,7 +77,14 @@ export class AgentRun {
     return this.finishAs('failed');
   }
 
-  private finishAs(status: AgentRunStatus): AgentRun {
+  discard(reason: AgentRunDiscardReason): AgentRun {
+    return this.finishAs('discarded', reason);
+  }
+
+  private finishAs(
+    status: AgentRunStatus,
+    discardReason: AgentRunDiscardReason | null = null,
+  ): AgentRun {
     const now = new Date();
     return new AgentRun({
       id: this.id,
@@ -79,6 +94,7 @@ export class AgentRun {
       batchUntil: this.batchUntil,
       startedAt: this.startedAt,
       finishedAt: now,
+      discardReason,
       createdAt: this.createdAt,
       updatedAt: now,
     });

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  check,
   index,
   pgTable,
   text,
@@ -8,7 +9,10 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { conversations } from '../../conversations/infrastructure/conversations.schema.js';
-import type { AgentRunStatus } from '../domain/agent-run.entity.js';
+import type {
+  AgentRunDiscardReason,
+  AgentRunStatus,
+} from '../domain/agent-run.entity.js';
 import { agents } from './agents.schema.js';
 
 export const agentRuns = pgTable(
@@ -25,6 +29,7 @@ export const agentRuns = pgTable(
     batchUntil: timestamp('batch_until', { withTimezone: true }).notNull(),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
+    discardReason: text('discard_reason').$type<AgentRunDiscardReason>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
@@ -37,5 +42,9 @@ export const agentRuns = pgTable(
       table.startedAt,
     ),
     index('agent_runs_agent_id_idx').on(table.agentId),
+    check(
+      'agent_runs_status_discard_reason_check',
+      sql`(${table.status} = 'discarded') = (${table.discardReason} is not null)`,
+    ),
   ],
 );

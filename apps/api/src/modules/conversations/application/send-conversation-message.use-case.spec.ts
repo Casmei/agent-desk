@@ -21,6 +21,7 @@ function sendWith(found: Conversation | null) {
   const scheduled: MessageDeliveryJob[] = [];
   const conversations: ConversationPort = {
     findById: async () => found,
+    destinationOf: async () => null,
     findByContact: async () => null,
     addIfAbsent: async (newConversation) => newConversation,
   };
@@ -38,6 +39,7 @@ function sendWith(found: Conversation | null) {
     schedule: async (job) => {
       scheduled.push(job);
     },
+    showTyping: async () => {},
   };
   return {
     send: new SendConversationMessage(conversations, messages, delivery),
@@ -52,6 +54,7 @@ describe('SendConversationMessage', () => {
 
     const output = await send.execute({
       conversationId: conversation.id,
+      author: 'human',
       text: 'Temos sim!',
     });
 
@@ -71,9 +74,25 @@ describe('SendConversationMessage', () => {
     const { send, added, scheduled } = sendWith(null);
 
     await expect(
-      send.execute({ conversationId: conversation.id, text: 'Oi' }),
+      send.execute({
+        conversationId: conversation.id,
+        author: 'human',
+        text: 'Oi',
+      }),
     ).rejects.toBeInstanceOf(ConversationNotFoundError);
     expect(added).toHaveLength(0);
     expect(scheduled).toHaveLength(0);
+  });
+
+  it('records the message with the agent as the author when the agent sends it', async () => {
+    const { send, added } = sendWith(conversation);
+
+    await send.execute({
+      conversationId: conversation.id,
+      author: 'agent',
+      text: 'Temos sim!',
+    });
+
+    expect(added[0]).toMatchObject({ author: 'agent', direction: 'outbound' });
   });
 });
