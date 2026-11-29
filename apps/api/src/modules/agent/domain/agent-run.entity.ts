@@ -3,7 +3,8 @@ import { randomUUIDv7 } from 'node:crypto';
 export type AgentRunStatus = 'running' | 'completed' | 'failed' | 'discarded';
 
 /** Why a run ended without sending its reply (`AgentRunDiscarded`). */
-export type AgentRunDiscardReason = 'human_takeover';
+export type AgentRunDiscardReason =
+  'human_takeover' | 'superseded_by_new_message';
 
 /** A run still `running` after this long is considered stuck (the process died in the middle). */
 export const AGENT_RUN_TIMEOUT_MS = 5 * 60 * 1000;

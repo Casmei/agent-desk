@@ -142,4 +142,18 @@ describe('AgentRunRepository', () => {
     const [row] = await database.db.select().from(agentRuns);
     expect(row?.status).toBe('running');
   });
+
+  it('counts the runs superseded in a row, up to the last one that was not', async () => {
+    const finishAs = async (end: (run: AgentRun) => AgentRun, at: number) => {
+      const run = aRun(new Date(at));
+      await repository.startIfIdle(run);
+      await repository.finish(end(run));
+    };
+    await finishAs((run) => run.discard('superseded_by_new_message'), 1000);
+    await finishAs((run) => run.complete(), 2000);
+    await finishAs((run) => run.discard('superseded_by_new_message'), 3000);
+    await finishAs((run) => run.discard('superseded_by_new_message'), 4000);
+
+    expect(await repository.consecutiveSupersededOf(conversationId)).toBe(2);
+  });
 });

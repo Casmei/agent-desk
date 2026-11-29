@@ -29,9 +29,11 @@ import { DatabaseClient } from '../src/shared/database/database-client.js';
 
 // Takes a moment to answer, like a real model, so a second close finds the run still running.
 const llmCalls: LlmCompletionInput[] = [];
+let whileThinking: () => Promise<unknown> = async () => {};
 const llm: LlmProvider = {
   complete: async (input) => {
     llmCalls.push(input);
+    await whileThinking();
     await new Promise((resolve) => setTimeout(resolve, 200));
     return { text: 'Temos sim! Qual tamanho?' };
   },
@@ -84,6 +86,7 @@ describe('agent run started by the debounce window', () => {
 
   beforeEach(async () => {
     llmCalls.length = 0;
+    whileThinking = async () => {};
     await clearTables();
     await debounceQueue.obliterate({ force: true });
     await deliveryQueue.obliterate({ force: true });
@@ -181,5 +184,26 @@ describe('agent run started by the debounce window', () => {
     expect(
       await app.get(DatabaseClient).db.select().from(agentRuns),
     ).toHaveLength(1);
+  });
+
+  it('discards the run and reopens the window when the contact writes while the model thinks', async () => {
+    await sendContactText('MSG1', 'Tem camiseta azul?', 0);
+    whileThinking = () => sendContactText('MSG2', 'Na verdade, a verde', 5);
+    await debounceQueue.obliterate({ force: true });
+
+    const closed = await closeTheWindow();
+
+    expect(closed).toMatchObject({
+      outcome: 'agent_run_started',
+      executed: { outcome: 'discarded', reason: 'superseded_by_new_message' },
+    });
+    const { db } = app.get(DatabaseClient);
+    expect(await db.select().from(agentRuns)).toMatchObject([
+      { status: 'discarded', discardReason: 'superseded_by_new_message' },
+    ]);
+    expect(
+      await db.select().from(messages).where(eq(messages.author, 'agent')),
+    ).toEqual([]);
+    expect(await debounceQueue.getJobs(['delayed'])).toHaveLength(1);
   });
 });
