@@ -41,6 +41,8 @@ Regras:
 - Envio bloqueado por trava: a mensagem não sai e o bloqueio é registrado.
 - Se for o limite diário, emite `SendingLimitReached` e a conversa vai para humano.
 - Na ordem do envio automático, as travas vêm depois da lista negra e antes da simulação de digitação.
+- **Contagem do dia:** são as mensagens do agente da conexão com status `pending` ou `sent`, desde a meia-noite no fuso configurado. Mensagens que falharam não contam. A contagem vem direto da tabela de mensagens, sem contador à parte. Os avisos de ouvintes (M6) também vão contar.
+- **Bloqueio registrado:** o envio barrado gera uma linha de log `automatic sending blocked`, com o motivo (`paused` ou `daily_limit_reached`), e a execução do agente termina descartada com `sending_paused` ou `daily_limit_reached`. O evento `SendingLimitReached` e o handoff entram no M6.
 
 ## Eventos que emite / consome
 

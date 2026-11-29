@@ -21,6 +21,8 @@ export interface ContactMessage {
 export interface ConversationHistoryMessage {
   author: MessageAuthor;
   content: string;
+  /** An audio the MVP does not store nor transcribe; its content is only a placeholder. */
+  isAudio: boolean;
   sentAt: Date;
 }
 
@@ -46,4 +48,9 @@ export abstract class MessagePort {
     messageId: string,
     outcome: DeliveryOutcome,
   ): Promise<void>;
+  /** Agent messages of the connection sent, or waiting to be sent, since `since`. */
+  abstract countAgentMessagesSince(
+    channelConnectionId: string,
+    since: Date,
+  ): Promise<number>;
 }

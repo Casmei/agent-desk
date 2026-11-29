@@ -6,6 +6,7 @@ import {
 } from '../../conversations/application/list-conversation-history.use-case.js';
 import type { Agent } from '../domain/agent.entity.js';
 import { agentInstructions } from '../domain/agent-instructions.js';
+import { AUDIO_INDICATION } from '../domain/audio-indication.js';
 import type {
   AgentRun,
   AgentRunDiscardReason,
@@ -16,7 +17,10 @@ import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.
 import { AgentRunPort } from './agent-run.port.js';
 import { AgentSkillPort } from './agent-skill.port.js';
 import { AgentPort } from './agent.port.js';
-import { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
+import {
+  type AgentReplyDelivered,
+  DeliverAgentReply,
+} from './deliver-agent-reply.use-case.js';
 import { type LlmMessage, LlmProvider } from './llm-provider.port.js';
 import { OpenDebounceWindow } from './open-debounce-window.use-case.js';
 
@@ -84,11 +88,8 @@ export class ExecuteAgentRun {
       text,
       interruptibleAfter: interruptible ? run.batchUntil : null,
     });
-    if (delivered === 'owner_is_human') {
-      return this.discard(run, 'human_takeover');
-    }
-    if (delivered === 'superseded') {
-      return this.discard(run, 'superseded_by_new_message');
+    if (delivered !== 'sent') {
+      return this.discard(run, DISCARD_REASON[delivered]);
     }
 
     await this.agentRuns.finish(run.complete());
@@ -139,11 +140,21 @@ export class ExecuteAgentRun {
   }
 }
 
+const DISCARD_REASON: Record<
+  Exclude<AgentReplyDelivered, 'sent'>,
+  AgentRunDiscardReason
+> = {
+  owner_is_human: 'human_takeover',
+  superseded: 'superseded_by_new_message',
+  sending_paused: 'sending_paused',
+  daily_limit_reached: 'daily_limit_reached',
+};
+
 function toLlmMessage(message: ConversationHistoryMessage): LlmMessage {
   // The human answers from the business number, so for the model both humans and the agent are the assistant side.
   return {
     role: message.author === 'contact' ? 'user' : 'assistant',
-    content: message.content,
+    content: message.isAudio ? AUDIO_INDICATION : message.content,
   };
 }
 

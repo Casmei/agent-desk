@@ -181,7 +181,7 @@ A execução do agente (`AgentRun`): um ciclo do agente sobre um lote de mensage
 | `batch_until` | `timestamptz` | `sent_at` da última mensagem do contato do lote. O lote da próxima execução começa depois dele. |
 | `started_at` | `timestamptz` | Início da execução. |
 | `finished_at` | `timestamptz`, anulável | Fim da execução. Nulo enquanto ela roda. |
-| `discard_reason` | `text`, anulável | Motivo do descarte (`AgentRunDiscarded`): `human_takeover` ou `superseded_by_new_message`. Preenchido se, e só se, `status = 'discarded'`. |
+| `discard_reason` | `text`, anulável | Motivo do descarte (`AgentRunDiscarded`): `human_takeover`, `superseded_by_new_message`, `sending_paused` ou `daily_limit_reached`. Preenchido se, e só se, `status = 'discarded'`. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
 Índices: `agent_runs_conversation_id_key` (único parcial, `where status = 'running'`), que garante uma execução rodando por conversa; `agent_runs_conversation_id_idx` (`conversation_id`, `started_at`), para a FK e a busca da última execução; e `agent_runs_agent_id_idx`, para a FK do agente. Restrição: `agent_runs_status_discard_reason_check`, que amarra o motivo ao status `discarded`.

@@ -2,6 +2,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { env } from '../../shared/config/env.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
+import { SendingGuardsModule } from '../sending-guards/sending-guards.module.js';
 import { CloseDebounceWindow } from './application/close-debounce-window.use-case.js';
 import {
   DEBOUNCE_WINDOW_QUEUE,
@@ -45,6 +46,7 @@ import { LlmProviderKeysController } from './interface/llm-provider-keys.control
 @Module({
   imports: [
     ConversationsModule,
+    SendingGuardsModule,
     BullModule.registerQueue({ name: DEBOUNCE_WINDOW_QUEUE }),
   ],
   controllers: [

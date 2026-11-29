@@ -9,6 +9,8 @@ import {
 import { MessagePort } from './application/message.port.js';
 import { GetConversationOwner } from './application/get-conversation-owner.use-case.js';
 import { ListConversationHistory } from './application/list-conversation-history.use-case.js';
+import { CountAgentMessagesSince } from './application/count-agent-messages-since.use-case.js';
+import { GetConversationDestination } from './application/get-conversation-destination.use-case.js';
 import { ShowTyping } from './application/show-typing.use-case.js';
 import { ListContactMessages } from './application/list-contact-messages.use-case.js';
 import { GetMessageDelivery } from './application/get-message-delivery.use-case.js';
@@ -33,6 +35,8 @@ import { ConversationMessagesController } from './interface/conversation-message
     ListContactMessages,
     ListConversationHistory,
     ShowTyping,
+    GetConversationDestination,
+    CountAgentMessagesSince,
     { provide: ContactPort, useClass: ContactRepository },
     { provide: ConversationPort, useClass: ConversationRepository },
     { provide: MessagePort, useClass: MessageRepository },
@@ -47,6 +51,8 @@ import { ConversationMessagesController } from './interface/conversation-message
     ListConversationHistory,
     ShowTyping,
     SendConversationMessage,
+    GetConversationDestination,
+    CountAgentMessagesSince,
   ],
 })
 export class ConversationsModule {}
