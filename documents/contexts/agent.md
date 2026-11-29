@@ -43,7 +43,7 @@ Entidades tracejadas pertencem a outro contexto.
 ## Entidades e regras
 
 - **`Agent`**: nome, modelo, instruções, skills, ferramentas, limites e parâmetros.
-- **`Skill`**: bloco de instrução nomeado e reutilizável, associado ao agente.
+- **`Skill`**: bloco de instrução nomeado e reutilizável, associado ao agente. Tem nome (único) e instruções. A API de gestão cria em `POST /skills`, lista em `GET /skills`, atualiza em `PATCH /skills/:skillId` e remove em `DELETE /skills/:skillId`.
 - **`DebounceWindow`**: tempo de espera para juntar mensagens seguidas do contato.
 - **`AgentRun`**: um ciclo do agente sobre um lote de mensagens (chamadas ao modelo, ferramentas, resposta, custo).
 - **`AgentRunDiscarded`**: execução que não enviou, com motivo (`superseded_by_new_message` ou `human_takeover`).

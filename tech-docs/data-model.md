@@ -141,3 +141,16 @@ O agente (`Agent`). No MVP, no máximo uma linha; a regra fica no caso de uso `C
 | `max_interruptions` | `integer` | Máximo de interrupções seguidas por conversa. Padrão 3. |
 | `takes_new_conversations` | `boolean` | Se o agente assume as conversas novas. Padrão `true`. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+### `skills` (módulo `agent`, M3.3)
+
+A skill (`Skill`): bloco de instrução nomeado e reutilizável. Não pertence a um agente: a associação fica numa tabela à parte, para a mesma skill servir a vários agentes.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `name` | `text` | Nome da skill, até 100 caracteres. Vira o título da seção nas instruções do agente. |
+| `instructions` | `text` | O bloco de instrução, até 20 mil caracteres. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `skills_name_key` (único). Um nome repetido é recusado com 409.

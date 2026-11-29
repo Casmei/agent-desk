@@ -42,6 +42,8 @@ describe('GET /docs-json', () => {
       '/health',
       '/llm-provider-keys',
       '/llm-provider-keys/openrouter',
+      '/skills',
+      '/skills/{skillId}',
       '/webhooks/evolution/{connectionId}',
     ]);
   });
