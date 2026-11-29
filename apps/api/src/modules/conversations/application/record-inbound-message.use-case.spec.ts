@@ -14,7 +14,10 @@ const input = {
   externalId: 'TESTMSG00000001',
   content: { type: 'text' as const, text: 'Oi' },
   sentAt: new Date(1795800000 * 1000),
+  ownerOfNewConversation: { type: 'human' as const },
 };
+
+const agentId = '00000000-0000-7000-8000-0000000000a1';
 
 function recordWith({
   contact,
@@ -76,6 +79,17 @@ describe('RecordInboundMessage', () => {
     });
   });
 
+  it('opens a new conversation with the agent that takes new conversations', async () => {
+    const { record, added } = recordWith({ contact: null, conversation: null });
+
+    await record.execute({
+      ...input,
+      ownerOfNewConversation: { type: 'agent', agentId },
+    });
+
+    expect(added.conversations[0]?.owner).toEqual({ type: 'agent', agentId });
+  });
+
   it('reuses the contact and the conversation of a known address', async () => {
     const contact = Contact.create({
       channelConnectionId: input.connectionId,
@@ -85,6 +99,7 @@ describe('RecordInboundMessage', () => {
     const conversation = Conversation.start({
       channelConnectionId: input.connectionId,
       contactId: contact.id,
+      owner: { type: 'human' },
     });
     const { record, added } = recordWith({ contact, conversation });
 
@@ -103,6 +118,7 @@ describe('RecordInboundMessage', () => {
     const conversation = Conversation.start({
       channelConnectionId: input.connectionId,
       contactId: contact.id,
+      owner: { type: 'human' },
     });
     const { record, added } = recordWith({ contact, conversation });
 

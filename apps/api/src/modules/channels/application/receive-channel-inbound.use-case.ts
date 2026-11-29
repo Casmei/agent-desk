@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { FindAgentForNewConversations } from '../../agent/application/find-agent-for-new-conversations.use-case.js';
 import { RecordInboundMessage } from '../../conversations/application/record-inbound-message.use-case.js';
 import { discardReasonOf } from '../domain/inbound-discard-reason.js';
 import { ChannelConnector } from './channel-connector.port.js';
@@ -10,6 +11,7 @@ export class ReceiveChannelInbound {
   constructor(
     private readonly connector: ChannelConnector,
     private readonly recordInboundMessage: RecordInboundMessage,
+    private readonly findAgentForNewConversations: FindAgentForNewConversations,
   ) {}
 
   async execute({
@@ -40,6 +42,7 @@ export class ReceiveChannelInbound {
     });
 
     if (inbound.kind === 'contact_message') {
+      const agent = await this.findAgentForNewConversations.execute();
       await this.recordInboundMessage.execute({
         connectionId,
         contactAddress: inbound.contactAddress,
@@ -47,6 +50,9 @@ export class ReceiveChannelInbound {
         externalId: inbound.externalId,
         content: inbound.content,
         sentAt: inbound.sentAt,
+        ownerOfNewConversation: agent
+          ? { type: 'agent', agentId: agent.agentId }
+          : { type: 'human' },
       });
     }
   }

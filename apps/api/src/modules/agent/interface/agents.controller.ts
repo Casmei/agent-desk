@@ -68,6 +68,7 @@ export class AgentsController {
         historyMessageCount: dto.historyMessageCount,
         maxIterations: dto.maxIterations,
         maxInterruptions: dto.maxInterruptions,
+        takesNewConversations: dto.takesNewConversations,
       });
     } catch (error) {
       if (error instanceof AgentAlreadyExistsError) {
@@ -95,6 +96,7 @@ export class AgentsController {
         historyMessageCount: dto.historyMessageCount,
         maxIterations: dto.maxIterations,
         maxInterruptions: dto.maxInterruptions,
+        takesNewConversations: dto.takesNewConversations,
       });
     } catch (error) {
       if (error instanceof AgentNotFoundError) {

@@ -21,6 +21,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Mensagem | `Message` | Uma mensagem da conversa. Tem direção e autor. |
 | Autor | `MessageAuthor` | `contact`, `agent` ou `human`. |
 | Dono da conversa | `ConversationOwner` | Quem está no comando agora: um agente ou humano. |
+| Posse da conversa | `ConversationOwnership` | O período em que um dono está no comando da conversa, do início ao fim. A posse aberta é a do dono atual; as fechadas formam o histórico. |
 | Agente | `Agent` | Nome, modelo, instruções, skills, ferramentas e limites. |
 | Skill | `Skill` | Bloco de instrução nomeado e reutilizável, associado ao agente. |
 | Ferramenta | `Tool` | Capacidade que o agente pode chamar. No MVP, sempre um webhook. |

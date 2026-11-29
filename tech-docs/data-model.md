@@ -57,10 +57,27 @@ A conversa (`Conversation`): a thread entre uma conexão e um contato. Única po
 | `id` | `uuid` | uuid v7, gerado no domínio. |
 | `channel_connection_id` | `uuid` | FK para `channel_connections` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
 | `contact_id` | `uuid` | FK para `contacts`. |
-| `owner_type` | `text` | Tipo do dono da conversa (`ConversationOwner`): `agent` ou `human`. O id do agente entra no M3, numa coluna `owner_agent_id`. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
 Índices: `conversations_channel_connection_id_contact_id_key` (único), que também cobre a FK da conexão, e `conversations_contact_id_idx`, para a FK do contato e a busca da conversa de um contato.
+
+O dono da conversa não fica aqui: fica na posse aberta em `conversation_owners` ([ADR 0023](decisions/0023-conversation-ownership-history.md)).
+
+### `conversation_owners` (módulo `conversations`, M3.2)
+
+A posse da conversa (`ConversationOwnership`): uma linha por período em que um dono esteve no comando. A posse aberta (`ended_at` nulo) é a do dono atual.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `conversation_id` | `uuid` | FK para `conversations`. |
+| `owner_type` | `text` | Tipo do dono (`ConversationOwner`): `agent` ou `human`. |
+| `agent_id` | `uuid`, anulável | FK para `agents` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). Preenchida se, e só se, `owner_type = 'agent'`. |
+| `started_at` | `timestamptz` | Início da posse. |
+| `ended_at` | `timestamptz`, anulável | Fim da posse. Nulo enquanto for o dono atual. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `conversation_owners_conversation_id_key` (único parcial, `where ended_at is null`), que garante uma posse aberta por conversa; `conversation_owners_conversation_id_idx`, para a FK e o histórico da conversa; e `conversation_owners_agent_id_idx`, para a FK do agente. Restrição: `conversation_owners_owner_type_agent_id_check`, que amarra `agent_id` ao tipo `agent`.
 
 ### `messages` (módulo `conversations`, M1.4)
 
@@ -122,4 +139,5 @@ O agente (`Agent`). No MVP, no máximo uma linha; a regra fica no caso de uso `C
 | `history_message_count` | `integer` | Quantas mensagens da conversa entram no contexto (N). Padrão 20. |
 | `max_iterations` | `integer` | Máximo de iterações por execução. Padrão 5. |
 | `max_interruptions` | `integer` | Máximo de interrupções seguidas por conversa. Padrão 3. |
+| `takes_new_conversations` | `boolean` | Se o agente assume as conversas novas. Padrão `true`. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |

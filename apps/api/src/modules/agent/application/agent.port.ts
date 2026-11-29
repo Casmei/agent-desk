@@ -16,6 +16,7 @@ export type AgentOutput = Pick<
   | 'historyMessageCount'
   | 'maxIterations'
   | 'maxInterruptions'
+  | 'takesNewConversations'
   | 'createdAt'
   | 'updatedAt'
 >;
@@ -29,6 +30,7 @@ export function toAgentOutput(agent: Agent): AgentOutput {
     historyMessageCount: agent.historyMessageCount,
     maxIterations: agent.maxIterations,
     maxInterruptions: agent.maxInterruptions,
+    takesNewConversations: agent.takesNewConversations,
     createdAt: agent.createdAt,
     updatedAt: agent.updatedAt,
   };

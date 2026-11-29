@@ -1,65 +1,109 @@
 import { Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull, type SQL } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { ConversationPort } from '../application/conversation.port.js';
-import { Conversation } from '../domain/conversation.entity.js';
-import { conversations } from './conversations.schema.js';
+import {
+  Conversation,
+  type ConversationOwner,
+} from '../domain/conversation.entity.js';
+import { conversationOwners, conversations } from './conversations.schema.js';
 
 type ConversationRow = typeof conversations.$inferSelect;
+type ConversationOwnerRow = typeof conversationOwners.$inferSelect;
 
 @Injectable()
 export class ConversationRepository implements ConversationPort {
   constructor(private readonly database: DatabaseClient) {}
 
-  async findById(id: string): Promise<Conversation | null> {
-    const [row] = await this.database.db
-      .select()
-      .from(conversations)
-      .where(eq(conversations.id, id));
-    return row ? toEntity(row) : null;
+  findById(id: string): Promise<Conversation | null> {
+    return this.findOne(eq(conversations.id, id));
   }
 
-  async findByContact(contactId: string): Promise<Conversation | null> {
-    const [row] = await this.database.db
-      .select()
-      .from(conversations)
-      .where(eq(conversations.contactId, contactId));
-    return row ? toEntity(row) : null;
+  findByContact(contactId: string): Promise<Conversation | null> {
+    return this.findOne(eq(conversations.contactId, contactId));
   }
 
   async addIfAbsent(conversation: Conversation): Promise<Conversation> {
-    const [inserted] = await this.database.db
-      .insert(conversations)
-      .values(toRow(conversation))
-      .onConflictDoNothing({
-        target: [conversations.channelConnectionId, conversations.contactId],
-      })
-      .returning();
-    if (inserted) return toEntity(inserted);
+    const added = await this.database.db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(conversations)
+        .values(toConversationRow(conversation))
+        .onConflictDoNothing({
+          target: [conversations.channelConnectionId, conversations.contactId],
+        })
+        .returning();
+      if (!inserted) return false;
+
+      await tx.insert(conversationOwners).values(toFirstOwnerRow(conversation));
+      return true;
+    });
+    if (added) return conversation;
 
     // The insert only skips when the row exists, so the lookup always finds it.
     return (await this.findByContact(conversation.contactId)) as Conversation;
   }
+
+  private async findOne(where: SQL): Promise<Conversation | null> {
+    const [row] = await this.database.db
+      .select()
+      .from(conversations)
+      .innerJoin(
+        conversationOwners,
+        and(
+          eq(conversationOwners.conversationId, conversations.id),
+          isNull(conversationOwners.endedAt),
+        ),
+      )
+      .where(where);
+    return row ? toEntity(row.conversations, row.conversation_owners) : null;
+  }
 }
 
-function toRow(conversation: Conversation): ConversationRow {
+function toConversationRow(conversation: Conversation): ConversationRow {
   return {
     id: conversation.id,
     channelConnectionId: conversation.channelConnectionId,
     contactId: conversation.contactId,
-    ownerType: conversation.owner.type,
     createdAt: conversation.createdAt,
     updatedAt: conversation.updatedAt,
   };
 }
 
-function toEntity(row: ConversationRow): Conversation {
+function toFirstOwnerRow(conversation: Conversation): ConversationOwnerRow {
+  const { ownership } = conversation;
+  return {
+    id: ownership.id,
+    conversationId: conversation.id,
+    ownerType: ownership.owner.type,
+    agentId: ownership.owner.type === 'agent' ? ownership.owner.agentId : null,
+    startedAt: ownership.startedAt,
+    endedAt: null,
+    createdAt: conversation.createdAt,
+    updatedAt: conversation.createdAt,
+  };
+}
+
+function toEntity(
+  row: ConversationRow,
+  ownerRow: ConversationOwnerRow,
+): Conversation {
   return new Conversation({
     id: row.id,
     channelConnectionId: row.channelConnectionId,
     contactId: row.contactId,
-    owner: { type: row.ownerType },
+    ownership: {
+      id: ownerRow.id,
+      owner: ownerOf(ownerRow),
+      startedAt: ownerRow.startedAt,
+    },
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   });
+}
+
+function ownerOf(row: ConversationOwnerRow): ConversationOwner {
+  // The table check guarantees an agent ownership always has its agent id.
+  return row.ownerType === 'agent'
+    ? { type: 'agent', agentId: row.agentId as string }
+    : { type: 'human' };
 }

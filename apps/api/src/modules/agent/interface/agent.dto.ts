@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -55,6 +56,15 @@ export class CreateAgentDto {
   @Min(1)
   @Max(10)
   maxInterruptions?: number;
+
+  @ApiPropertyOptional({
+    default: true,
+    description:
+      'Se o agente assume as conversas novas. Desligado, elas nascem com humano.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  takesNewConversations?: boolean;
 }
 
 export class UpdateAgentDto extends PartialType(CreateAgentDto) {}
@@ -80,6 +90,9 @@ export class AgentResponseDto implements AgentOutput {
 
   @ApiProperty()
   maxInterruptions!: number;
+
+  @ApiProperty()
+  takesNewConversations!: boolean;
 
   @ApiProperty()
   createdAt!: Date;

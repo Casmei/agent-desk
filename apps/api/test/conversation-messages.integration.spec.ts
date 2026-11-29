@@ -11,6 +11,7 @@ import { channelConnections } from '../src/modules/channels/infrastructure/chann
 import { MESSAGE_DELIVERY_QUEUE } from '../src/modules/conversations/application/message-delivery.port.js';
 import {
   contacts,
+  conversationOwners,
   conversations,
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
@@ -25,6 +26,7 @@ describe('POST /conversations/:conversationId/messages', () => {
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
     await db.delete(messages);
+    await db.delete(conversationOwners);
     await db.delete(conversations);
     await db.delete(contacts);
     await db.delete(channelConnections);

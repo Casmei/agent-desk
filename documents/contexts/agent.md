@@ -84,6 +84,7 @@ Todos por agente, exceto o tempo do debounce e os parâmetros da simulação de 
 | Mensagens de histórico (N) | 20 | 1 a 100 |
 | Máximo de iterações por execução | 5 | 1 a 20 |
 | Máximo de interrupções seguidas por conversa | 3 | 1 a 10 |
+| Assume as conversas novas (`takesNewConversations`) | sim | sim ou não |
 
 A API de gestão cria o agente em `POST /agents`, lista em `GET /agents` e atualiza só os campos informados em `PATCH /agents/:agentId`. No MVP existe **no máximo um agente**: criar um segundo responde 409. As instruções são o texto-base do agente; os blocos reutilizáveis são as skills (`Skill`).
 

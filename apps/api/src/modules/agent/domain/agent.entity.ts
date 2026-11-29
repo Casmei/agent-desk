@@ -8,6 +8,7 @@ export interface AgentProps {
   historyMessageCount: number;
   maxIterations: number;
   maxInterruptions: number;
+  takesNewConversations: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -31,6 +32,7 @@ export class Agent {
   readonly historyMessageCount: number;
   readonly maxIterations: number;
   readonly maxInterruptions: number;
+  readonly takesNewConversations: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
@@ -42,6 +44,7 @@ export class Agent {
     this.historyMessageCount = props.historyMessageCount;
     this.maxIterations = props.maxIterations;
     this.maxInterruptions = props.maxInterruptions;
+    this.takesNewConversations = props.takesNewConversations;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
   }
@@ -56,6 +59,7 @@ export class Agent {
       historyMessageCount: input.historyMessageCount ?? 20,
       maxIterations: input.maxIterations ?? 5,
       maxInterruptions: input.maxInterruptions ?? 3,
+      takesNewConversations: input.takesNewConversations ?? true,
       createdAt: now,
       updatedAt: now,
     });
@@ -71,6 +75,8 @@ export class Agent {
         changes.historyMessageCount ?? this.historyMessageCount,
       maxIterations: changes.maxIterations ?? this.maxIterations,
       maxInterruptions: changes.maxInterruptions ?? this.maxInterruptions,
+      takesNewConversations:
+        changes.takesNewConversations ?? this.takesNewConversations,
       createdAt: this.createdAt,
       updatedAt: new Date(),
     });

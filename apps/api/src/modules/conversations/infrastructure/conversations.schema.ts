@@ -1,4 +1,6 @@
+import { sql } from 'drizzle-orm';
 import {
+  check,
   index,
   jsonb,
   pgTable,
@@ -7,6 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { agents } from '../../agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
 import type { ConversationOwner } from '../domain/conversation.entity.js';
 import type {
@@ -47,7 +50,6 @@ export const conversations = pgTable(
     contactId: uuid('contact_id')
       .notNull()
       .references(() => contacts.id),
-    ownerType: text('owner_type').$type<ConversationOwner['type']>().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
@@ -57,6 +59,33 @@ export const conversations = pgTable(
       table.contactId,
     ),
     index('conversations_contact_id_idx').on(table.contactId),
+  ],
+);
+
+export const conversationOwners = pgTable(
+  'conversation_owners',
+  {
+    id: uuid('id').primaryKey(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id),
+    ownerType: text('owner_type').$type<ConversationOwner['type']>().notNull(),
+    agentId: uuid('agent_id').references(() => agents.id),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('conversation_owners_conversation_id_key')
+      .on(table.conversationId)
+      .where(sql`${table.endedAt} is null`),
+    index('conversation_owners_conversation_id_idx').on(table.conversationId),
+    index('conversation_owners_agent_id_idx').on(table.agentId),
+    check(
+      'conversation_owners_owner_type_agent_id_check',
+      sql`(${table.ownerType} = 'agent') = (${table.agentId} is not null)`,
+    ),
   ],
 );
 

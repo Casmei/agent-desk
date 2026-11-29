@@ -45,6 +45,7 @@ function toRow(agent: Agent): AgentRow {
     historyMessageCount: agent.historyMessageCount,
     maxIterations: agent.maxIterations,
     maxInterruptions: agent.maxInterruptions,
+    takesNewConversations: agent.takesNewConversations,
     createdAt: agent.createdAt,
     updatedAt: agent.updatedAt,
   };

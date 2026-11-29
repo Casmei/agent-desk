@@ -4,12 +4,19 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { DatabaseModule } from '../../../shared/database/database.module.js';
+import { Agent } from '../../agent/domain/agent.entity.js';
+import { AgentRepository } from '../../agent/infrastructure/agent.repository.js';
+import { agents } from '../../agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
 import { Contact } from '../domain/contact.entity.js';
 import { Conversation } from '../domain/conversation.entity.js';
 import { ContactRepository } from './contact.repository.js';
 import { ConversationRepository } from './conversation.repository.js';
-import { contacts, conversations } from './conversations.schema.js';
+import {
+  contacts,
+  conversationOwners,
+  conversations,
+} from './conversations.schema.js';
 
 describe('ConversationRepository', () => {
   let app: INestApplication;
@@ -18,9 +25,11 @@ describe('ConversationRepository', () => {
   let database: DatabaseClient;
 
   async function clearTables() {
+    await database.db.delete(conversationOwners);
     await database.db.delete(conversations);
     await database.db.delete(contacts);
     await database.db.delete(channelConnections);
+    await database.db.delete(agents);
   }
 
   async function aContact(): Promise<Contact> {
@@ -48,7 +57,7 @@ describe('ConversationRepository', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [DatabaseModule],
-      providers: [ConversationRepository, ContactRepository],
+      providers: [ConversationRepository, ContactRepository, AgentRepository],
     }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
@@ -70,6 +79,7 @@ describe('ConversationRepository', () => {
       Conversation.start({
         channelConnectionId: contact.channelConnectionId,
         contactId: contact.id,
+        owner: { type: 'human' },
       });
 
     const [first, second] = await Promise.all([
@@ -79,5 +89,36 @@ describe('ConversationRepository', () => {
 
     expect(first).toEqual(second);
     expect(await database.db.select().from(conversations)).toHaveLength(1);
+    expect(await database.db.select().from(conversationOwners)).toHaveLength(1);
+  });
+
+  it('opens the first ownership with the owner the conversation started with', async () => {
+    const contact = await aContact();
+    const agent = Agent.create({
+      name: 'Atendente da loja',
+      model: 'openai/gpt-4o-mini',
+      instructions: 'Você atende os clientes da loja.',
+    });
+    await app.get(AgentRepository).save(agent);
+
+    const started = await repository.addIfAbsent(
+      Conversation.start({
+        channelConnectionId: contact.channelConnectionId,
+        contactId: contact.id,
+        owner: { type: 'agent', agentId: agent.id },
+      }),
+    );
+
+    expect((await repository.findById(started.id))?.owner).toEqual({
+      type: 'agent',
+      agentId: agent.id,
+    });
+    const [ownership] = await database.db.select().from(conversationOwners);
+    expect(ownership).toMatchObject({
+      conversationId: started.id,
+      ownerType: 'agent',
+      agentId: agent.id,
+      endedAt: null,
+    });
   });
 });

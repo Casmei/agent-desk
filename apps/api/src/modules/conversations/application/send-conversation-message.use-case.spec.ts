@@ -13,6 +13,7 @@ import { SendConversationMessage } from './send-conversation-message.use-case.js
 const conversation = Conversation.start({
   channelConnectionId: '00000000-0000-7000-8000-000000000001',
   contactId: '00000000-0000-7000-8000-000000000002',
+  owner: { type: 'human' },
 });
 
 function sendWith(found: Conversation | null) {

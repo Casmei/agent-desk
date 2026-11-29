@@ -55,6 +55,7 @@ describe('/agents', () => {
         historyMessageCount: 20,
         maxIterations: 5,
         maxInterruptions: 2,
+        takesNewConversations: true,
       },
     ]);
   });

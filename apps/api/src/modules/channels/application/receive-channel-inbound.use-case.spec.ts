@@ -1,30 +1,94 @@
 import { describe, expect, it } from 'vitest';
-import type { RecordInboundMessage } from '../../conversations/application/record-inbound-message.use-case.js';
+import type { FindAgentForNewConversations } from '../../agent/application/find-agent-for-new-conversations.use-case.js';
+import type {
+  RecordInboundMessage,
+  RecordInboundMessageInput,
+} from '../../conversations/application/record-inbound-message.use-case.js';
+import type { ChannelInbound } from '../domain/channel-inbound.js';
 import type { ChannelConnector } from './channel-connector.port.js';
 import { ReceiveChannelInbound } from './receive-channel-inbound.use-case.js';
 
+const contactMessage: ChannelInbound = {
+  kind: 'contact_message',
+  contactAddress: '100000000000001@lid',
+  contactAlternativeAddress: undefined,
+  contactDetails: { channel: 'whatsapp' },
+  externalId: 'TESTMSG00000001',
+  content: { type: 'text', text: 'Oi' },
+  sentAt: new Date(1795800000 * 1000),
+};
+
+function receiveWith({
+  inbound,
+  agent,
+}: {
+  inbound: ChannelInbound;
+  agent: { agentId: string } | null;
+}) {
+  const normalized: unknown[] = [];
+  const recorded: RecordInboundMessageInput[] = [];
+  const connector: ChannelConnector = {
+    normalizeInbound: (payload) => {
+      normalized.push(payload);
+      return inbound;
+    },
+    statusOf: async () => 'connected',
+    sendText: async () => ({ externalId: 'unused' }),
+  };
+  const recordInboundMessage = {
+    execute: async (input: RecordInboundMessageInput) => {
+      recorded.push(input);
+    },
+  } as unknown as RecordInboundMessage;
+  const findAgentForNewConversations = {
+    execute: async () => agent,
+  } as unknown as FindAgentForNewConversations;
+  return {
+    receive: new ReceiveChannelInbound(
+      connector,
+      recordInboundMessage,
+      findAgentForNewConversations,
+    ),
+    normalized,
+    recorded,
+  };
+}
+
 describe('ReceiveChannelInbound', () => {
   it('normalizes the payload with the channel connector', async () => {
-    let received: unknown;
-    const connector: ChannelConnector = {
-      normalizeInbound: (payload) => {
-        received = payload;
-        return { kind: 'group' };
-      },
-      statusOf: async () => 'connected',
-      sendText: async () => ({ externalId: 'unused' }),
-    };
+    const { receive, normalized } = receiveWith({
+      inbound: { kind: 'group' },
+      agent: null,
+    });
     const payload = { event: 'messages.upsert' };
 
-    const recordInboundMessage = {
-      execute: async () => {},
-    } as unknown as RecordInboundMessage;
+    await receive.execute({ connectionId: 'connection-id', payload });
 
-    await new ReceiveChannelInbound(connector, recordInboundMessage).execute({
-      connectionId: 'connection-id',
-      payload,
+    expect(normalized).toEqual([payload]);
+  });
+
+  it('gives a new conversation to the agent that takes new conversations', async () => {
+    const { receive, recorded } = receiveWith({
+      inbound: contactMessage,
+      agent: { agentId: 'agent-id' },
     });
 
-    expect(received).toBe(payload);
+    await receive.execute({ connectionId: 'connection-id', payload: {} });
+
+    expect(recorded[0]?.ownerOfNewConversation).toEqual({
+      type: 'agent',
+      agentId: 'agent-id',
+    });
+  });
+
+  it('gives a new conversation to a human when no agent takes new conversations', async () => {
+    const { receive, recorded } = receiveWith({
+      inbound: contactMessage,
+      agent: null,
+    });
+
+    await receive.execute({ connectionId: 'connection-id', payload: {} });
+
+    expect(recorded[0]?.ownerOfNewConversation).toEqual({ type: 'human' });
   });
 });

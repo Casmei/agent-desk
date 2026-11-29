@@ -14,9 +14,11 @@ import {
   ownMessage,
   statusMessage,
 } from '../src/modules/channels/infrastructure/evolution/evolution-webhook.fixtures.js';
+import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
 import {
   contacts,
+  conversationOwners,
   conversations,
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
@@ -40,9 +42,11 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
     await db.delete(messages);
+    await db.delete(conversationOwners);
     await db.delete(conversations);
     await db.delete(contacts);
     await db.delete(channelConnections);
+    await db.delete(agents);
   }
 
   function send(payload: object) {
@@ -155,10 +159,29 @@ describe('POST /webhooks/evolution/:connectionId', () => {
       .select()
       .from(conversations);
     expect(otherConversations).toHaveLength(0);
-    expect(conversation).toMatchObject({
-      contactId: contact?.id,
-      ownerType: 'human',
-    });
+    expect(conversation).toMatchObject({ contactId: contact?.id });
+    expect(await db.select().from(conversationOwners)).toMatchObject([
+      { conversationId: conversation?.id, ownerType: 'human', agentId: null },
+    ]);
+  });
+
+  it('gives a new conversation to the agent once the agent exists', async () => {
+    const agent = await request(server)
+      .post('/agents')
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({
+        name: 'Atendente da loja',
+        model: 'openai/gpt-4o-mini',
+        instructions: 'Você atende os clientes da loja.',
+      })
+      .expect(201);
+
+    await send(contactText);
+
+    const { db } = app.get(DatabaseClient);
+    expect(await db.select().from(conversationOwners)).toMatchObject([
+      { ownerType: 'agent', agentId: agent.body.id, endedAt: null },
+    ]);
   });
 
   it('reuses the contact and the conversation for a second message from the same address', async () => {

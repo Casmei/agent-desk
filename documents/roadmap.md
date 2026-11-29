@@ -95,6 +95,14 @@ Cada item tem um título e os campos que se aplicam a ele:
 - **Depende de:** um jeito de descobrir que dois contatos são a mesma pessoa (por um dado em comum, como telefone ou e-mail, manualmente, ou pelo agente perguntando) e uma regra de por qual canal responder (por exemplo, o último que a pessoa usou).
 - **O que já prepara:** o endereço do contato é opaco para o domínio, e os dados de exibição ficam por canal (`ContactDetails`). As unicidades por conexão (`contacts` e `conversations`) serão as que mudam.
 
+### Vários atendentes humanos
+
+- **O que é:** mais de uma pessoa atende pelo agent-desk na mesma conexão. Cada atendente tem login próprio, a conversa pode ter um atendente específico como dono e cada mensagem enviada pelo sistema registra quem a escreveu.
+- **Por que ficou fora:** no MVP, quem administra entra pelo token de administração ([ADR 0006](../tech-docs/decisions/0006-admin-token-instead-of-login.md)), sem usuários. O humano é um só.
+- **Depende de:** usuários com login.
+- **Observação:** quem responde pelo celular do número não pode ser identificado, porque todas essas mensagens chegam como `fromMe` do mesmo número. Só quem responde pelo agent-desk tem autoria individual.
+- **O que já prepara:** o dono da conversa é um tipo (`agent` ou `human`) mais a identificação de quem é, e não "o agente".
+
 ### Lista de bloqueio de contatos e modo teste
 
 - **O que é:** proteger contatos específicos e testar sem falar com clientes reais.
@@ -118,6 +126,12 @@ Cada item tem um título e os campos que se aplicam a ele:
 
 - **O que é:** uma instalação atendendo vários negócios.
 - **Por que ficou fora:** adiado conscientemente. O dono do projeto sabe que adicionar multi-tenant depois é caro e escolheu deixá-lo fora do MVP mesmo assim, para manter uma instalação por comerciante e a simplicidade ([ADR 0005](../tech-docs/decisions/0005-single-install-no-multi-tenant.md)).
+
+### Credenciais centralizadas
+
+- **O que é:** um lugar só para todos os segredos (como as credenciais do n8n): uma entidade de credencial com tipo, nome e segredo cifrado. A conexão, a chave do provedor de modelo, as ferramentas e os plugins passam a apontar para uma credencial em vez de guardar o próprio segredo.
+- **Por que ficou fora:** no MVP, cada dono guarda o próprio segredo (`channel_connections.connector_secrets_encrypted`, `llm_provider_keys.api_key_encrypted` e, no M4, os cabeçalhos das ferramentas). Centralizar antes de ter os plugins seria abstração sem o caso real.
+- **O que já prepara:** todo segredo usa o mesmo formato cifrado (`ad-v1-...`, [ADR 0016](../tech-docs/decisions/0016-secret-encryption.md)) e nunca volta em resposta. A migração pode mover o texto cifrado sem decifrá-lo.
 
 ### Publicar imagem Docker
 
