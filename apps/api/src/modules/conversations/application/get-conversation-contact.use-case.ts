@@ -28,6 +28,10 @@ export class GetConversationContact {
     if (!contact) throw new ConversationNotFoundError(conversationId);
 
     const { profileName } = contact.channelDetails as { profileName?: string };
-    return { id: contact.id, address: contact.address, name: profileName ?? null };
+    return {
+      id: contact.id,
+      address: contact.address,
+      name: profileName ?? null,
+    };
   }
 }

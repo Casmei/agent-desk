@@ -18,7 +18,12 @@ beforeAll(async () => {
   server = createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
-    received.push({ method: req.method, url: req.url, headers: req.headers, body });
+    received.push({
+      method: req.method,
+      url: req.url,
+      headers: req.headers,
+      body,
+    });
     await new Promise((resolve) => setTimeout(resolve, answer.delayMs));
     res.writeHead(answer.status, { 'content-type': 'application/json' });
     res.end(answer.body);
@@ -53,7 +58,10 @@ describe('HttpToolCaller', () => {
     expect(received[0]).toMatchObject({
       method: 'POST',
       url: '/webhook/estoque',
-      headers: { 'x-api-key': 'stock-secret', 'content-type': 'application/json' },
+      headers: {
+        'x-api-key': 'stock-secret',
+        'content-type': 'application/json',
+      },
     });
     expect(JSON.parse(received[0]?.body ?? '')).toEqual({
       tool: 'consultar_estoque',

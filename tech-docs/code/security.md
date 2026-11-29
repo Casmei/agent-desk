@@ -2,7 +2,7 @@
 
 ## Segredos
 
-- O token de acesso da Evolution, a chave do OpenRouter e os cabeçalhos das ferramentas por webhook (que podem conter segredos) são **cifrados em repouso**. Colunas têm sufixo `*_encrypted` (veja [`data-model.md`](../data-model.md)).
+- O token de acesso da Evolution, a chave do OpenRouter e o valor do cabeçalho das ferramentas por webhook (credencial `http_header`) são **cifrados em repouso**. Colunas têm sufixo `*_encrypted` (veja [`data-model.md`](../data-model.md)).
 - Segredo nunca aparece em log, em resposta de API nem em mensagem de erro. Veja [`logging.md`](logging.md).
 - Segredos que o comerciante entrega (a chave da Evolution, a do OpenRouter) nunca voltam em resposta. Segredos que o sistema gera para ele (o token do webhook) aparecem uma única vez, na resposta de criação, e ficam só como hash SHA-256 (colunas `*_hash`).
 - Segredos reais não entram no repositório. Só o `.env.example`, com valores de exemplo.

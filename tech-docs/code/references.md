@@ -33,6 +33,7 @@ O ponto de partida é o que o `nest new` (template ESM) e o `nest g` geram. Na d
 | envalid | [README do envalid](https://github.com/af/envalid) |
 | class-validator | [README do class-validator](https://github.com/typestack/class-validator) |
 | Vitest | [Guia do Vitest](https://vitest.dev/guide/) |
+| url-template | [README do url-template](https://github.com/bramstein/url-template) e [RFC 6570](https://www.rfc-editor.org/rfc/rfc6570.html) |
 | OpenTelemetry JS | [Documentação do OpenTelemetry JS](https://opentelemetry.io/docs/languages/js/) e [suporte a ESM](https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/esm-support.md) |
 | oxlint | [Linter do oxlint](https://oxc.rs/docs/guide/usage/linter) |
 

@@ -62,7 +62,8 @@ export class ToolsController {
     description: 'Credencial de cabeçalho HTTP não encontrada.',
   })
   @ApiConflictResponse({
-    description: 'Já existe uma ferramenta com esse nome, ou o nome é reservado.',
+    description:
+      'Já existe uma ferramenta com esse nome, ou o nome é reservado.',
   })
   async create(@Body() dto: CreateToolDto): Promise<ToolOutput> {
     try {
@@ -87,7 +88,8 @@ export class ToolsController {
     description: 'Ferramenta ou credencial não encontradas.',
   })
   @ApiConflictResponse({
-    description: 'Já existe uma ferramenta com esse nome, ou o nome é reservado.',
+    description:
+      'Já existe uma ferramenta com esse nome, ou o nome é reservado.',
   })
   async update(
     @Param('toolId', ParseUUIDPipe) toolId: string,

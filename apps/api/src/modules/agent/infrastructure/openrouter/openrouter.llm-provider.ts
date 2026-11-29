@@ -73,7 +73,10 @@ function toOpenAiMessage(message: LlmMessage): ChatCompletionMessageParam {
       tool_calls: message.toolCalls.map((call) => ({
         id: call.id,
         type: 'function',
-        function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+        function: {
+          name: call.name,
+          arguments: JSON.stringify(call.arguments),
+        },
       })),
     };
   }

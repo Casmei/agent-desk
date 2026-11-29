@@ -153,8 +153,8 @@ describe('/tools', () => {
       .send({ ...stock, credentialId })
       .expect(201);
 
-    await asAdmin(request(server).delete(`/credentials/${credentialId}`)).expect(
-      409,
-    );
+    await asAdmin(
+      request(server).delete(`/credentials/${credentialId}`),
+    ).expect(409);
   });
 });

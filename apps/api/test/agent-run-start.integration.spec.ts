@@ -1,8 +1,4 @@
-import {
-  createServer,
-  type IncomingHttpHeaders,
-  type Server,
-} from 'node:http';
+import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { eq } from 'drizzle-orm';
 import { getQueueToken } from '@nestjs/bullmq';
@@ -370,7 +366,10 @@ describe('agent run started by the debounce window', () => {
         .send({
           name: 'consultar_estoque',
           description: 'Consulta o estoque de um produto pelo SKU.',
-          parameters: { type: 'object', properties: { sku: { type: 'string' } } },
+          parameters: {
+            type: 'object',
+            properties: { sku: { type: 'string' } },
+          },
           method: 'POST',
           url: `${toolUrl}/webhook/estoque`,
           credentialId: credential.body.id,
@@ -384,7 +383,11 @@ describe('agent run started by the debounce window', () => {
         {
           text: '',
           toolCalls: [
-            { id: 'call-1', name: 'consultar_estoque', arguments: { sku: 'CAM-AZUL' } },
+            {
+              id: 'call-1',
+              name: 'consultar_estoque',
+              arguments: { sku: 'CAM-AZUL' },
+            },
           ],
         },
       ];

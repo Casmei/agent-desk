@@ -112,7 +112,10 @@ describe('OpenRouterLlmProvider', () => {
         {
           name: 'consultar_estoque',
           description: 'Consulta o estoque de um produto pelo SKU.',
-          parameters: { type: 'object', properties: { sku: { type: 'string' } } },
+          parameters: {
+            type: 'object',
+            properties: { sku: { type: 'string' } },
+          },
         },
       ],
       messages: [
@@ -121,7 +124,11 @@ describe('OpenRouterLlmProvider', () => {
           role: 'assistant',
           content: '',
           toolCalls: [
-            { id: 'call-1', name: 'consultar_estoque', arguments: { sku: 'CAM-AZUL' } },
+            {
+              id: 'call-1',
+              name: 'consultar_estoque',
+              arguments: { sku: 'CAM-AZUL' },
+            },
           ],
         },
         { role: 'tool', toolCallId: 'call-1', content: '{"qty":0}' },
@@ -131,7 +138,11 @@ describe('OpenRouterLlmProvider', () => {
     expect(reply).toEqual({
       text: '',
       toolCalls: [
-        { id: 'call-2', name: 'consultar_estoque', arguments: { sku: 'CAM-VERDE' } },
+        {
+          id: 'call-2',
+          name: 'consultar_estoque',
+          arguments: { sku: 'CAM-VERDE' },
+        },
       ],
     });
     expect(requests[0]?.body).toMatchObject({
@@ -141,7 +152,10 @@ describe('OpenRouterLlmProvider', () => {
           function: {
             name: 'consultar_estoque',
             description: 'Consulta o estoque de um produto pelo SKU.',
-            parameters: { type: 'object', properties: { sku: { type: 'string' } } },
+            parameters: {
+              type: 'object',
+              properties: { sku: { type: 'string' } },
+            },
           },
         },
       ],
@@ -154,7 +168,10 @@ describe('OpenRouterLlmProvider', () => {
             {
               id: 'call-1',
               type: 'function',
-              function: { name: 'consultar_estoque', arguments: '{"sku":"CAM-AZUL"}' },
+              function: {
+                name: 'consultar_estoque',
+                arguments: '{"sku":"CAM-AZUL"}',
+              },
             },
           ],
         },

@@ -22,11 +22,10 @@ export interface ToolCallProps {
   updatedAt: Date;
 }
 
-export interface NewToolCall
-  extends Pick<
-    ToolCallProps,
-    'agentRunId' | 'toolId' | 'toolName' | 'arguments' | 'durationMs'
-  > {
+export interface NewToolCall extends Pick<
+  ToolCallProps,
+  'agentRunId' | 'toolId' | 'toolName' | 'arguments' | 'durationMs'
+> {
   outcome: ToolCallOutcome;
 }
 

@@ -7,7 +7,11 @@ import { Tool } from '../domain/tool.entity.js';
 import type { ToolCall } from '../domain/tool-call.entity.js';
 import { CallTool } from './call-tool.use-case.js';
 import type { ToolCallPort } from './tool-call.port.js';
-import type { ToolCaller, ToolRequest, ToolResponse } from './tool-caller.port.js';
+import type {
+  ToolCaller,
+  ToolRequest,
+  ToolResponse,
+} from './tool-caller.port.js';
 import type { ToolPort } from './tool.port.js';
 
 const headerCredential: CredentialWithSecrets = {

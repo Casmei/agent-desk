@@ -24,9 +24,10 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Posse da conversa | `ConversationOwnership` | O período em que um dono está no comando da conversa, do início ao fim. A posse aberta é a do dono atual; as fechadas formam o histórico. |
 | Agente | `Agent` | Nome, modelo, instruções, skills, ferramentas e limites. |
 | Skill | `Skill` | Bloco de instrução nomeado e reutilizável, associado ao agente. |
-| Ferramenta | `Tool` | Capacidade que o agente pode chamar. No MVP, sempre um webhook. |
+| Ferramenta | `Tool` | Capacidade que o agente pode chamar. No MVP, sempre um webhook: nome (o nome da função que o modelo vê), descrição, parâmetros (JSON Schema), método, URL (URI Template) e, se precisar, uma credencial de cabeçalho. |
+| Método da ferramenta | `ToolMethod` | O método HTTP da chamada da ferramenta: `GET`, `POST`, `PUT`, `PATCH` ou `DELETE`. |
 | Ferramenta padrão | `BuiltInTool` | Ferramenta que todo agente tem (ex.: handoff). |
-| Chamada de ferramenta | `ToolCall` | Registro de uma chamada: argumentos, resposta, duração, erro. |
+| Chamada de ferramenta | `ToolCall` | Registro de uma chamada: argumentos, status, resposta, erro e duração. |
 | Execução do agente | `AgentRun` | Um ciclo do agente sobre um lote de mensagens: chamadas ao modelo, ferramentas, resposta, custo. |
 | Janela de debounce | `DebounceWindow` | Tempo de espera para juntar mensagens seguidas do contato. No MVP, o tempo é um padrão fixo (8 s). |
 | Handoff | `Handoff` | Troca do dono da conversa. No MVP, sempre do agente para humano. |
@@ -37,7 +38,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Ouvinte | `EventSubscription` | Regra "quando ocorrer o evento X, execute a ação Y". |
 | Ação do ouvinte | `SubscriptionAction` | `webhook` (externo) ou ação interna `send_channel_message`. |
 | Lista negra | `ForbiddenTerm` | Palavra ou frase que nunca pode sair numa mensagem automática. |
-| Execução descartada | `AgentRunDiscarded` | Execução que não enviou, com motivo (`superseded_by_new_message`, `human_takeover`). |
+| Execução descartada | `AgentRunDiscarded` | Execução que não enviou, com motivo (por exemplo, `superseded_by_new_message`, `human_takeover` ou `max_iterations_reached`). |
 | Trava de envio | `SendingGuard` | Regra que limita os envios automáticos para proteger o número. |
 | Configuração das travas de envio | `SendingGuardSettings` | Os valores das travas de envio de uma conexão: pausa dos envios automáticos, limite de envios por dia e fuso usado para contar o dia. |
 | Simulação de digitação | `TypingSimulation` | "Digitando…" + atraso proporcional ao tamanho da resposta. No MVP, os parâmetros são padrões fixos. |
@@ -60,6 +61,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 
 - `evolution`: acesso à Evolution. Configuração `{ baseUrl }`, segredos `{ apiKey }`.
 - `openrouter`: acesso ao OpenRouter. Sem configuração, segredos `{ apiKey }`.
+- `http_header`: um cabeçalho HTTP enviado nas chamadas de uma ferramenta. Configuração `{ headerName }`, segredos `{ headerValue }`.
 
 ### Tipos de entrada do canal (`ChannelInbound.kind`)
 
@@ -114,6 +116,12 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 - `human_takeover`: o humano assumiu a conversa.
 - `sending_paused`: a pausa dos envios automáticos da conexão estava ligada.
 - `daily_limit_reached`: a conexão já tinha atingido o limite de envios automáticos do dia.
+- `max_iterations_reached`: o modelo ainda pedia ferramenta na última iteração permitida ao agente.
+
+### Status da chamada de ferramenta (`ToolCallStatus`)
+
+- `succeeded`: o sistema de fora respondeu com sucesso (status HTTP 2xx).
+- `failed`: timeout, erro de rede ou status HTTP de erro. O erro fica guardado.
 
 ### Escopo de gasto (`scope` de `SpendingLimitReached`)
 

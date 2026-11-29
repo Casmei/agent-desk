@@ -49,7 +49,7 @@ A credencial (`Credential`): o que dá acesso a um serviço externo. O formato d
 | `secrets_encrypted` | `text` | JSON com os segredos, cifrado no formato `ad-v1-...` ([ADR 0016](decisions/0016-secret-encryption.md)). Na Evolution e no OpenRouter: `{ apiKey }`. Nunca volta em resposta nem em log. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. `updated_at` muda quando a credencial é trocada. |
 
-Quem aponta para ela: `channel_connections.credential_id` e `agents.credential_id`, as duas com `on delete restrict`. Remover uma credencial em uso responde `409`.
+Quem aponta para ela: `channel_connections.credential_id`, `agents.credential_id` e `tools.credential_id`, todas com `on delete restrict`. Remover uma credencial em uso responde `409`.
 
 ### `contacts` (módulo `conversations`, M1.4)
 
@@ -188,7 +188,56 @@ A execução do agente (`AgentRun`): um ciclo do agente sobre um lote de mensage
 | `batch_until` | `timestamptz` | `sent_at` da última mensagem do contato do lote. O lote da próxima execução começa depois dele. |
 | `started_at` | `timestamptz` | Início da execução. |
 | `finished_at` | `timestamptz`, anulável | Fim da execução. Nulo enquanto ela roda. |
-| `discard_reason` | `text`, anulável | Motivo do descarte (`AgentRunDiscarded`): `human_takeover`, `superseded_by_new_message`, `sending_paused` ou `daily_limit_reached`. Preenchido se, e só se, `status = 'discarded'`. |
+| `discard_reason` | `text`, anulável | Motivo do descarte (`AgentRunDiscarded`): `human_takeover`, `superseded_by_new_message`, `sending_paused`, `daily_limit_reached` ou `max_iterations_reached`. Preenchido se, e só se, `status = 'discarded'`. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
 Índices: `agent_runs_conversation_id_key` (único parcial, `where status = 'running'`), que garante uma execução rodando por conversa; `agent_runs_conversation_id_idx` (`conversation_id`, `started_at`), para a FK e a busca da última execução; e `agent_runs_agent_id_idx`, para a FK do agente. Restrição: `agent_runs_status_discard_reason_check`, que amarra o motivo ao status `discarded`.
+
+### `tools` (módulo `tools`, M4.1)
+
+A ferramenta (`Tool`) por webhook.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `name` | `text` | Nome da função que o modelo vê (`^[a-zA-Z0-9_-]{1,64}$`). `handoff_to_human` é reservado. |
+| `description` | `text` | O que a ferramenta faz, para o modelo, até 1024 caracteres. |
+| `parameters` | `jsonb` | JSON Schema dos argumentos. |
+| `method` | `text` | Método HTTP (`ToolMethod`): `GET`, `POST`, `PUT`, `PATCH` ou `DELETE`. |
+| `url` | `text` | URL da chamada, como URI Template (RFC 6570). |
+| `credential_id` | `uuid`, anulável | FK para `credentials`, `on delete restrict` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). A credencial `http_header` enviada nas chamadas. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `tools_name_key` (único; um nome repetido é recusado com 409) e `tools_credential_id_idx`, para a FK da credencial.
+
+### `agent_tools` (módulo `agent`, M4.2)
+
+A associação entre agente e ferramenta (n:n), no mesmo formato de `agent_skills`.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no repositório: a associação não tem entidade de domínio. |
+| `agent_id` | `uuid` | FK para `agents`, `on delete cascade`. |
+| `tool_id` | `uuid` | FK para `tools`, `on delete cascade` (exceção entre módulos): remover a ferramenta remove as associações. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. `created_at` dá a ordem das ferramentas no pedido ao modelo. |
+
+Índices: `agent_tools_agent_id_tool_id_key` (único), que torna a associação idempotente e cobre a FK do agente, e `agent_tools_tool_id_idx`, para a FK da ferramenta.
+
+### `tool_calls` (módulo `tools`, M4.3)
+
+A chamada de ferramenta (`ToolCall`): uma linha por chamada feita durante uma execução.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `agent_run_id` | `uuid` | FK para `agent_runs`, `on delete cascade` (exceção entre módulos). |
+| `tool_id` | `uuid`, anulável | FK para `tools`, `on delete set null`: o histórico sobrevive à remoção da ferramenta. |
+| `tool_name` | `text` | Nome da ferramenta no momento da chamada. |
+| `arguments` | `jsonb` | Argumentos que o modelo preencheu. |
+| `status` | `text` | `succeeded` ou `failed` (`ToolCallStatus`). |
+| `response` | `text`, anulável | Corpo da resposta, quando houve resposta (também num erro HTTP). |
+| `error` | `text`, anulável | O erro (`HTTP 503`, `timed out after 10000 ms`, `network error: ...`). Preenchido se, e só se, `status = 'failed'`. |
+| `duration_ms` | `integer` | Duração da chamada. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `tool_calls_agent_run_id_idx` e `tool_calls_tool_id_idx`, para as FKs. Restrição: `tool_calls_status_error_check`, que amarra o erro ao status `failed`.

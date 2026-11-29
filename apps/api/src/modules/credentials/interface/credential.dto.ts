@@ -67,8 +67,7 @@ export class HttpHeaderCredentialDto extends CredentialNameDto {
   headerName!: string;
 
   @ApiProperty({
-    description:
-      'Valor do cabeçalho. Guardado cifrado e nunca devolvido.',
+    description: 'Valor do cabeçalho. Guardado cifrado e nunca devolvido.',
     example: 'Bearer token-123',
     writeOnly: true,
   })
