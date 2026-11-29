@@ -48,4 +48,9 @@ export abstract class MessagePort {
     messageId: string,
     outcome: DeliveryOutcome,
   ): Promise<void>;
+  /** Agent messages of the connection sent, or waiting to be sent, since `since`. */
+  abstract countAgentMessagesSince(
+    channelConnectionId: string,
+    since: Date,
+  ): Promise<number>;
 }

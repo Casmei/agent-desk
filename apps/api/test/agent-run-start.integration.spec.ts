@@ -24,6 +24,7 @@ import {
   conversations,
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
+import { sendingGuardSettings } from '../src/modules/sending-guards/infrastructure/sending-guard-settings.schema.js';
 import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
 
@@ -46,6 +47,7 @@ describe('agent run started by the debounce window', () => {
   let deliveryQueue: Queue;
   let webhookUrl: string;
   let webhookToken: string;
+  let connectionId: string;
 
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
@@ -54,6 +56,7 @@ describe('agent run started by the debounce window', () => {
     await db.delete(conversationOwners);
     await db.delete(conversations);
     await db.delete(contacts);
+    await db.delete(sendingGuardSettings);
     await db.delete(channelConnections);
     await db.delete(agents);
   }
@@ -108,6 +111,7 @@ describe('agent run started by the debounce window', () => {
         apiKey: 'evo-api-key-123',
       })
       .expect(201);
+    connectionId = connection.body.id;
     webhookUrl = `/webhooks/evolution/${connection.body.id}`;
     webhookToken = connection.body.webhookToken;
   });
@@ -205,5 +209,24 @@ describe('agent run started by the debounce window', () => {
       await db.select().from(messages).where(eq(messages.author, 'agent')),
     ).toEqual([]);
     expect(await debounceQueue.getJobs(['delayed'])).toHaveLength(1);
+  });
+
+  it('sends nothing while the automatic sending of the connection is paused', async () => {
+    await request(server)
+      .patch(`/channel-connections/${connectionId}/sending-guards`)
+      .set('x-admin-token', env.ADMIN_TOKEN)
+      .send({ automaticSendingPaused: true })
+      .expect(200);
+    await sendContactText('MSG1', 'Oi', 0);
+
+    const closed = await closeTheWindow();
+
+    expect(closed).toMatchObject({
+      executed: { outcome: 'discarded', reason: 'sending_paused' },
+    });
+    const { db } = app.get(DatabaseClient);
+    expect(
+      await db.select().from(messages).where(eq(messages.author, 'agent')),
+    ).toEqual([]);
   });
 });

@@ -188,4 +188,39 @@ describe('MessageRepository', () => {
 
     expect(audio).toMatchObject({ author: 'contact', isAudio: true });
   });
+
+  it('counts the agent messages of the connection sent or waiting to be sent since a moment', async () => {
+    const conversation = await aConversation();
+    const send = (author: 'agent' | 'human') =>
+      Message.send({
+        channelConnectionId: conversation.channelConnectionId,
+        conversationId: conversation.id,
+        author,
+        text: 'Oi',
+      });
+    const sent = send('agent');
+    const failed = send('agent');
+    await repository.addIfAbsent(sent);
+    await repository.recordDelivery(sent.id, {
+      status: 'sent',
+      externalId: 'X1',
+    });
+    await repository.addIfAbsent(send('agent'));
+    await repository.addIfAbsent(failed);
+    await repository.recordDelivery(failed.id, { status: 'failed' });
+    await repository.addIfAbsent(send('human'));
+
+    expect(
+      await repository.countAgentMessagesSince(
+        conversation.channelConnectionId,
+        new Date(Date.now() - 60_000),
+      ),
+    ).toBe(2);
+    expect(
+      await repository.countAgentMessagesSince(
+        conversation.channelConnectionId,
+        new Date(Date.now() + 60_000),
+      ),
+    ).toBe(0);
+  });
 });

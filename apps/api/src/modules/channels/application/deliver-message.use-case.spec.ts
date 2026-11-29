@@ -40,6 +40,7 @@ function deliverWith({
     addIfAbsent: async () => true,
     contactMessagesOf: async () => [],
     historyOf: async () => [],
+    countAgentMessagesSince: async () => 0,
     findDelivery: async () => delivery,
     recordDelivery: async (_messageId, outcome) => {
       recorded.push(outcome);

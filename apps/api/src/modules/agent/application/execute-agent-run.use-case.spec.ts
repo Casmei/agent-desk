@@ -62,7 +62,12 @@ function executeWith({
   consecutiveSuperseded = 0,
 }: {
   complete?: LlmProvider['complete'];
-  delivered?: 'sent' | 'owner_is_human' | 'superseded';
+  delivered?:
+    | 'sent'
+    | 'owner_is_human'
+    | 'superseded'
+    | 'sending_paused'
+    | 'daily_limit_reached';
   newMessages?: ContactMessage[];
   consecutiveSuperseded?: number;
 } = {}) {
@@ -292,5 +297,15 @@ describe('ExecuteAgentRun', () => {
       content:
         '[O contato mandou um áudio, e você não consegue ouvir áudios. Peça, com gentileza, que ele escreva a mensagem.]',
     });
+  });
+
+  it('discards the run with the guard that blocked the reply', async () => {
+    const { execute, finished } = executeWith({ delivered: 'sending_paused' });
+
+    expect(await execute.execute(run)).toEqual({
+      outcome: 'discarded',
+      reason: 'sending_paused',
+    });
+    expect(finished[0]?.discardReason).toBe('sending_paused');
   });
 });
