@@ -1,23 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import {
-  IsIn,
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  isUUID,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import type {
-  ConversationListCursor,
-  ConversationListItem,
+  ConversationOwnershipEntry,
+  ConversationSummary,
 } from '../application/conversation.port.js';
 import type { ConversationOwner } from '../domain/conversation.entity.js';
 import type { MessageAuthor, MessageStatus } from '../domain/message.entity.js';
+import { PageQueryDto } from './page.dto.js';
 
-export class ListConversationsQueryDto {
+export class ListConversationsQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     description:
       'Busca no nome, no telefone e no endereço do contato e no texto de qualquer mensagem, sem diferenciar maiúsculas nem acentos.',
@@ -32,21 +23,6 @@ export class ListConversationsQueryDto {
   @IsOptional()
   @IsIn(['human', 'agent'])
   owner?: ConversationOwner['type'];
-
-  @ApiPropertyOptional({
-    description: 'O `nextCursor` da página anterior.',
-  })
-  @IsOptional()
-  @IsString()
-  cursor?: string;
-
-  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 30 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit = 30;
 }
 
 class ContactResponseDto {
@@ -95,9 +71,12 @@ class ConversationOwnerResponseDto {
   agentId?: string;
 }
 
-export class ConversationListItemResponseDto implements ConversationListItem {
+export class ConversationSummaryResponseDto implements ConversationSummary {
   @ApiProperty({ format: 'uuid' })
   id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  channelConnectionId!: string;
 
   @ApiProperty()
   lastMessageAt!: Date;
@@ -113,8 +92,8 @@ export class ConversationListItemResponseDto implements ConversationListItem {
 }
 
 export class ConversationListPageResponseDto {
-  @ApiProperty({ type: [ConversationListItemResponseDto] })
-  items!: ConversationListItemResponseDto[];
+  @ApiProperty({ type: [ConversationSummaryResponseDto] })
+  items!: ConversationSummaryResponseDto[];
 
   @ApiProperty({
     type: String,
@@ -124,24 +103,17 @@ export class ConversationListPageResponseDto {
   nextCursor!: string | null;
 }
 
-export function encodeCursor(cursor: ConversationListCursor): string {
-  return Buffer.from(
-    JSON.stringify([cursor.lastMessageAt.toISOString(), cursor.id]),
-  ).toString('base64url');
-}
+export class ConversationOwnershipResponseDto implements ConversationOwnershipEntry {
+  @ApiProperty({ type: ConversationOwnerResponseDto })
+  owner!: ConversationOwner;
 
-/** Null when the cursor was not made by `encodeCursor`. */
-export function decodeCursor(value: string): ConversationListCursor | null {
-  try {
-    const decoded: unknown = JSON.parse(
-      Buffer.from(value, 'base64url').toString(),
-    );
-    if (!Array.isArray(decoded) || decoded.length !== 2) return null;
-    const [lastMessageAt, id] = decoded;
-    if (typeof lastMessageAt !== 'string' || !isUUID(id)) return null;
-    const date = new Date(lastMessageAt);
-    return Number.isNaN(date.getTime()) ? null : { lastMessageAt: date, id };
-  } catch {
-    return null;
-  }
+  @ApiProperty()
+  startedAt!: Date;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'Nulo na posse aberta, a do dono atual.',
+  })
+  endedAt!: Date | null;
 }

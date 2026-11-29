@@ -1,6 +1,7 @@
 import type {
   Conversation,
   ConversationOwner,
+  ConversationOwnership,
 } from '../domain/conversation.entity.js';
 import type { MessageAuthor, MessageStatus } from '../domain/message.entity.js';
 
@@ -18,8 +19,10 @@ export interface ConversationListQuery {
   limit: number;
 }
 
-export interface ConversationListItem {
+/** What the inbox shows of a conversation, in the list and on top of the thread. */
+export interface ConversationSummary {
   id: string;
+  channelConnectionId: string;
   lastMessageAt: Date;
   contact: {
     id: string;
@@ -35,6 +38,11 @@ export interface ConversationListItem {
   };
   owner: ConversationOwner;
 }
+
+/** An ownership of the history: closed ones have `endedAt`; the open one, the current owner, has null. */
+export type ConversationOwnershipEntry = Omit<ConversationOwnership, 'id'> & {
+  endedAt: Date | null;
+};
 
 export abstract class ConversationPort {
   abstract findById(id: string): Promise<Conversation | null>;
@@ -55,5 +63,10 @@ export abstract class ConversationPort {
   /** Moves the conversation to the time of a new message; a message older than the last one changes nothing. */
   abstract touch(conversationId: string, sentAt: Date): Promise<void>;
   /** Conversations by their last message, newest first. */
-  abstract list(query: ConversationListQuery): Promise<ConversationListItem[]>;
+  abstract list(query: ConversationListQuery): Promise<ConversationSummary[]>;
+  abstract findSummary(id: string): Promise<ConversationSummary | null>;
+  /** Every ownership of the conversation, oldest first. */
+  abstract ownershipsOf(
+    conversationId: string,
+  ): Promise<ConversationOwnershipEntry[]>;
 }

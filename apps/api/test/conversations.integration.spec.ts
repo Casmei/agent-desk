@@ -5,7 +5,12 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { Agent } from '../src/modules/agent/domain/agent.entity.js';
+import { AgentPort } from '../src/modules/agent/application/agent.port.js';
+import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
+import { ConversationPort } from '../src/modules/conversations/application/conversation.port.js';
+import { AUDIO_CONTENT } from '../src/modules/conversations/domain/message.entity.js';
 import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
 import {
   contacts,
@@ -16,7 +21,7 @@ import {
 import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
 
-describe('GET /conversations', () => {
+describe('reading conversations', () => {
   let app: INestApplication;
   let server: Server;
   let database: DatabaseClient;
@@ -27,6 +32,7 @@ describe('GET /conversations', () => {
     await database.db.delete(conversationOwners);
     await database.db.delete(conversations);
     await database.db.delete(contacts);
+    await database.db.delete(agents);
     await database.db.delete(channelConnections);
     await database.db.delete(credentials);
   }
@@ -115,11 +121,15 @@ describe('GET /conversations', () => {
     return id;
   }
 
-  function list(query: Record<string, string> = {}) {
+  function get(path: string, query: Record<string, string> = {}) {
     return request(server)
-      .get('/conversations')
+      .get(path)
       .query(query)
       .set('x-admin-token', env.ADMIN_TOKEN);
+  }
+
+  function list(query: Record<string, string> = {}) {
+    return get('/conversations', query);
   }
 
   beforeAll(async () => {
@@ -162,6 +172,7 @@ describe('GET /conversations', () => {
     ]);
     expect(response.body.items[0]).toEqual({
       id: newer,
+      channelConnectionId,
       lastMessageAt: '2026-11-29T14:32:00.000Z',
       contact: {
         id: expect.any(String),
@@ -270,5 +281,136 @@ describe('GET /conversations', () => {
 
   it('rejects an invalid cursor', async () => {
     await list({ cursor: 'not-a-cursor' }).expect(400);
+  });
+
+  it('returns one conversation with its contact, last message and owner', async () => {
+    const id = await aConversation({
+      profileName: 'Mariana Souza',
+      texts: ['Tem o tênis 38 na cor preta?'],
+      lastMessageAt: '2026-11-29T14:32:00Z',
+    });
+
+    const response = await get(`/conversations/${id}`).expect(200);
+
+    expect(response.body).toEqual({
+      id,
+      channelConnectionId,
+      lastMessageAt: '2026-11-29T14:32:00.000Z',
+      contact: {
+        id: expect.any(String),
+        address: expect.any(String),
+        details: { channel: 'whatsapp', profileName: 'Mariana Souza' },
+      },
+      lastMessage: {
+        author: 'contact',
+        content: 'Tem o tênis 38 na cor preta?',
+        isAudio: false,
+        status: 'received',
+        sentAt: '2026-11-29T14:32:00.000Z',
+      },
+      owner: { type: 'human' },
+    });
+  });
+
+  it('answers 404 on every read route for an unknown conversation', async () => {
+    const unknown = '0197c4e0-0000-7000-8000-000000000000';
+
+    await get(`/conversations/${unknown}`).expect(404);
+    await get(`/conversations/${unknown}/messages`).expect(404);
+    await get(`/conversations/${unknown}/ownerships`).expect(404);
+  });
+
+  it('pages the messages of a conversation from the newest to the oldest', async () => {
+    const id = await aConversation({
+      profileName: 'Mariana Souza',
+      texts: ['primeira', 'segunda', 'terceira'],
+      lastMessageAt: '2026-11-29T14:32:00Z',
+    });
+
+    const first = await get(`/conversations/${id}/messages`, {
+      limit: '2',
+    }).expect(200);
+    const second = await get(`/conversations/${id}/messages`, {
+      limit: '2',
+      cursor: first.body.nextCursor,
+    }).expect(200);
+
+    expect(first.body.items[0]).toEqual({
+      id: expect.any(String),
+      direction: 'inbound',
+      author: 'contact',
+      content: 'terceira',
+      isAudio: false,
+      status: 'received',
+      sentAt: '2026-11-29T14:32:00.000Z',
+    });
+    expect(
+      [...first.body.items, ...second.body.items].map(
+        (message: { content: string }) => message.content,
+      ),
+    ).toEqual(['terceira', 'segunda', 'primeira']);
+    expect(second.body.nextCursor).toBeNull();
+  });
+
+  it('marks an audio message in the thread', async () => {
+    const id = await aConversation({
+      profileName: 'Pedro Alves',
+      texts: [AUDIO_CONTENT],
+      lastMessageAt: '2026-11-29T11:02:00Z',
+    });
+
+    const response = await get(`/conversations/${id}/messages`).expect(200);
+
+    expect(response.body.items[0]).toMatchObject({ isAudio: true });
+  });
+
+  it('rejects an invalid message cursor', async () => {
+    const id = await aConversation({
+      profileName: 'Mariana Souza',
+      texts: ['Oi'],
+      lastMessageAt: '2026-11-29T14:32:00Z',
+    });
+
+    await get(`/conversations/${id}/messages`, { cursor: 'xyz' }).expect(400);
+  });
+
+  it('lists the ownerships of a conversation from the oldest to the current one', async () => {
+    const id = await aConversation({
+      profileName: 'Mariana Souza',
+      texts: ['Oi'],
+      lastMessageAt: '2026-11-29T14:32:00Z',
+    });
+    const agent = Agent.create({
+      name: 'Agente de vendas',
+      model: 'openai/gpt-4o-mini',
+      instructions: 'Você atende os clientes da loja.',
+    });
+    await app.get(AgentPort).save(agent);
+    const conversationPort = app.get(ConversationPort);
+    await conversationPort.changeOwner(id, {
+      type: 'agent',
+      agentId: agent.id,
+    });
+    await conversationPort.changeOwner(id, { type: 'human' });
+
+    const response = await get(`/conversations/${id}/ownerships`).expect(200);
+
+    expect(response.body).toEqual([
+      {
+        owner: { type: 'human' },
+        startedAt: expect.any(String),
+        endedAt: expect.any(String),
+      },
+      {
+        owner: { type: 'agent', agentId: agent.id },
+        startedAt: expect.any(String),
+        endedAt: expect.any(String),
+      },
+      {
+        owner: { type: 'human' },
+        startedAt: expect.any(String),
+        endedAt: null,
+      },
+    ]);
   });
 });

@@ -141,6 +141,13 @@
       "when": 1795987430012,
       "tag": "0019_add_conversations_last_message_at",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795988072130,
+      "tag": "0020_index_messages_by_conversation_sent_at",
+      "breakpoints": true
     }
   ]
 }

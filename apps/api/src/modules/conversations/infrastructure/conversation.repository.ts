@@ -2,6 +2,7 @@ import { randomUUIDv7 } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   and,
+  asc,
   desc,
   eq,
   exists,
@@ -14,8 +15,9 @@ import {
 } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import {
-  type ConversationListItem,
+  type ConversationSummary,
   type ConversationListQuery,
+  type ConversationOwnershipEntry,
   ConversationPort,
 } from '../application/conversation.port.js';
 import {
@@ -140,7 +142,49 @@ export class ConversationRepository implements ConversationPort {
       );
   }
 
-  async list(query: ConversationListQuery): Promise<ConversationListItem[]> {
+  list(query: ConversationListQuery): Promise<ConversationSummary[]> {
+    return this.summaries(
+      and(
+        query.owner ? eq(conversationOwners.ownerType, query.owner) : undefined,
+        query.before
+          ? or(
+              lt(conversations.lastMessageAt, query.before.lastMessageAt),
+              and(
+                eq(conversations.lastMessageAt, query.before.lastMessageAt),
+                lt(conversations.id, query.before.id),
+              ),
+            )
+          : undefined,
+        query.search ? this.matches(query.search) : undefined,
+      ),
+      query.limit,
+    );
+  }
+
+  async findSummary(id: string): Promise<ConversationSummary | null> {
+    const [summary] = await this.summaries(eq(conversations.id, id), 1);
+    return summary ?? null;
+  }
+
+  async ownershipsOf(
+    conversationId: string,
+  ): Promise<ConversationOwnershipEntry[]> {
+    const rows = await this.database.db
+      .select()
+      .from(conversationOwners)
+      .where(eq(conversationOwners.conversationId, conversationId))
+      .orderBy(asc(conversationOwners.startedAt), asc(conversationOwners.id));
+    return rows.map((row) => ({
+      owner: ownerOf(row),
+      startedAt: row.startedAt,
+      endedAt: row.endedAt,
+    }));
+  }
+
+  private async summaries(
+    where: SQL | undefined,
+    limit: number,
+  ): Promise<ConversationSummary[]> {
     const lastMessage = this.database.db
       .select({
         author: messages.author,
@@ -176,28 +220,13 @@ export class ConversationRepository implements ConversationPort {
         ),
       )
       .innerJoinLateral(lastMessage, sql`true`)
-      .where(
-        and(
-          query.owner
-            ? eq(conversationOwners.ownerType, query.owner)
-            : undefined,
-          query.before
-            ? or(
-                lt(conversations.lastMessageAt, query.before.lastMessageAt),
-                and(
-                  eq(conversations.lastMessageAt, query.before.lastMessageAt),
-                  lt(conversations.id, query.before.id),
-                ),
-              )
-            : undefined,
-          query.search ? this.matches(query.search) : undefined,
-        ),
-      )
+      .where(where)
       .orderBy(desc(conversations.lastMessageAt), desc(conversations.id))
-      .limit(query.limit);
+      .limit(limit);
 
     return rows.map((row) => ({
       id: row.conversation.id,
+      channelConnectionId: row.conversation.channelConnectionId,
       lastMessageAt: row.conversation.lastMessageAt,
       contact: {
         id: row.contact.id,

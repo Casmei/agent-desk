@@ -1,8 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, gte, gt, inArray, lte } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  gt,
+  inArray,
+  lt,
+  lte,
+  or,
+} from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import {
   type ContactMessage,
+  type ConversationMessage,
+  type MessageCursor,
   type ConversationHistoryMessage,
   type DeliveryOutcome,
   type MessageDelivery,
@@ -131,6 +145,47 @@ export class MessageRepository implements MessagePort {
     return latestFirst.reverse().map((message) => ({
       ...message,
       isAudio: message.content === AUDIO_CONTENT,
+    }));
+  }
+
+  async messagesOf({
+    conversationId,
+    before,
+    limit,
+  }: {
+    conversationId: string;
+    before: MessageCursor | null;
+    limit: number;
+  }): Promise<ConversationMessage[]> {
+    const rows = await this.database.db
+      .select({
+        id: messages.id,
+        direction: messages.direction,
+        author: messages.author,
+        content: messages.content,
+        status: messages.status,
+        sentAt: messages.sentAt,
+      })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          before
+            ? or(
+                lt(messages.sentAt, before.sentAt),
+                and(
+                  eq(messages.sentAt, before.sentAt),
+                  lt(messages.id, before.id),
+                ),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(desc(messages.sentAt), desc(messages.id))
+      .limit(limit);
+    return rows.map((row) => ({
+      ...row,
+      isAudio: row.content === AUDIO_CONTENT,
     }));
   }
 

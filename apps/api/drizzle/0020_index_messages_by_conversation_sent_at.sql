@@ -1,0 +1,2 @@
+DROP INDEX "messages_conversation_id_idx";--> statement-breakpoint
+CREATE INDEX "messages_conversation_id_sent_at_id_idx" ON "messages" USING btree ("conversation_id","sent_at" DESC NULLS LAST,"id" DESC NULLS LAST);

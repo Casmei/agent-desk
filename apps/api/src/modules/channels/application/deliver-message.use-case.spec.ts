@@ -57,6 +57,7 @@ function deliverWith({
     recordDelivery: async (_messageId, outcome) => {
       recorded.push(outcome);
     },
+    messagesOf: async () => [],
   };
   const connections: ChannelConnectionPort = {
     save: async () => {},

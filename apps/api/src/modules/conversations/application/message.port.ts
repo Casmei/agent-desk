@@ -26,6 +26,20 @@ export interface ConversationHistoryMessage {
   sentAt: Date;
 }
 
+/** Where a page of the thread ends: the next page has the messages sent right before this one. */
+export interface MessageCursor {
+  sentAt: Date;
+  id: string;
+}
+
+export type ConversationMessage = Pick<
+  Message,
+  'id' | 'direction' | 'author' | 'content' | 'status' | 'sentAt'
+> & {
+  /** An audio the MVP does not store nor transcribe; its content is only a placeholder. */
+  isAudio: boolean;
+};
+
 export type DeliveryOutcome =
   { status: 'sent'; externalId: string } | { status: 'failed' };
 
@@ -54,6 +68,12 @@ export abstract class MessagePort {
     until: Date,
     limit: number,
   ): Promise<ConversationHistoryMessage[]>;
+  /** A page of the thread, newest first. */
+  abstract messagesOf(query: {
+    conversationId: string;
+    before: MessageCursor | null;
+    limit: number;
+  }): Promise<ConversationMessage[]>;
   abstract recordDelivery(
     messageId: string,
     outcome: DeliveryOutcome,

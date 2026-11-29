@@ -71,6 +71,11 @@ Cada item tem um título e os campos que se aplicam a ele:
 - **O que é:** o Instagram como outro canal, pelo conector da Meta.
 - **O que já prepara:** a conexão guarda o canal, e o `Contact` guarda o endereço como um identificador opaco, com os dados de exibição do canal à parte.
 
+### Nome da conexão
+
+- **O que é:** um nome para a conexão (por exemplo, "Loja Centro"), mostrado no inbox ao lado do canal ("WhatsApp · Loja Centro").
+- **Por que ficou fora:** a conexão não tem nome, e criar a coluna muda o cadastro da conexão. Com uma conexão só por instalação, o inbox mostra só o canal.
+
 ### Debounce e digitação configuráveis por conexão
 
 - **O que é:** o comerciante ajusta, por conexão, o tempo da janela de debounce e os parâmetros da simulação de digitação.

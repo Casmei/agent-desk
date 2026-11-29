@@ -14,6 +14,9 @@ import { GetConversationDestination } from './application/get-conversation-desti
 import { GetConversationContact } from './application/get-conversation-contact.use-case.js';
 import { ShowTyping } from './application/show-typing.use-case.js';
 import { ListConversations } from './application/list-conversations.use-case.js';
+import { GetConversation } from './application/get-conversation.use-case.js';
+import { ListConversationMessages } from './application/list-conversation-messages.use-case.js';
+import { ListConversationOwnerships } from './application/list-conversation-ownerships.use-case.js';
 import { ListContactMessages } from './application/list-contact-messages.use-case.js';
 import { GetMessageDelivery } from './application/get-message-delivery.use-case.js';
 import { RecordInboundMessage } from './application/record-inbound-message.use-case.js';
@@ -42,6 +45,9 @@ import { ConversationsController } from './interface/conversations.controller.js
     ReleaseConversation,
     SendConversationMessage,
     ListConversations,
+    GetConversation,
+    ListConversationMessages,
+    ListConversationOwnerships,
     GetMessageDelivery,
     RecordMessageDelivery,
     GetConversationOwner,
