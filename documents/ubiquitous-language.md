@@ -29,6 +29,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Ferramenta padrão | `BuiltInTool` | Ferramenta que todo agente tem (ex.: handoff). |
 | Chamada de ferramenta | `ToolCall` | Registro de uma chamada: argumentos, status, resposta, erro e duração. |
 | Execução do agente | `AgentRun` | Um ciclo do agente sobre um lote de mensagens: chamadas ao modelo, ferramentas, resposta, custo. |
+| Contexto do agente | `AgentContext` | O que o agente vê numa execução: as instruções com as skills e a conversa até o fim do lote, com as chamadas de ferramenta das execuções concluídas no meio. |
 | Janela de debounce | `DebounceWindow` | Tempo de espera para juntar mensagens seguidas do contato. No MVP, o tempo é um padrão fixo (8 s). |
 | Handoff | `Handoff` | Troca do dono da conversa. No MVP, sempre do agente para humano. |
 | Assumir (humano) | `HumanTakeover` | Handoff disparado porque o humano falou na conversa. |

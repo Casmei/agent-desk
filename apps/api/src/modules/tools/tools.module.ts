@@ -3,6 +3,7 @@ import { env } from '../../shared/config/env.js';
 import { CredentialsModule } from '../credentials/credentials.module.js';
 import { CallTool } from './application/call-tool.use-case.js';
 import { CreateTool } from './application/create-tool.use-case.js';
+import { ListToolCallsByAgentRuns } from './application/list-tool-calls-by-agent-runs.use-case.js';
 import { ListToolsByIds } from './application/list-tools-by-ids.use-case.js';
 import { ListTools } from './application/list-tools.use-case.js';
 import { RemoveTool } from './application/remove-tool.use-case.js';
@@ -24,6 +25,7 @@ import { ToolsController } from './interface/tools.controller.js';
     UpdateTool,
     RemoveTool,
     ListToolsByIds,
+    ListToolCallsByAgentRuns,
     CallTool,
     { provide: ToolPort, useClass: ToolRepository },
     { provide: ToolCallPort, useClass: ToolCallRepository },
@@ -32,6 +34,6 @@ import { ToolsController } from './interface/tools.controller.js';
       useFactory: () => new HttpToolCaller(env.TOOL_WEBHOOK_TIMEOUT_MS),
     },
   ],
-  exports: [ListToolsByIds, CallTool],
+  exports: [ListToolsByIds, ListToolCallsByAgentRuns, CallTool],
 })
 export class ToolsModule {}

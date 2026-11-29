@@ -65,6 +65,7 @@ function callWith(response: ToolResponse) {
     save: async (toolCall) => {
       recorded.push(toolCall);
     },
+    findByAgentRunIds: async () => [],
   };
   const callTool = new CallTool(tools, findCredential, caller, toolCalls);
   return { callTool, requests, recorded };

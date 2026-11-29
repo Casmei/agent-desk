@@ -1,16 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ListContactMessages } from '../../conversations/application/list-contact-messages.use-case.js';
-import {
-  type ConversationHistoryMessage,
-  ListConversationHistory,
-} from '../../conversations/application/list-conversation-history.use-case.js';
+import { ListConversationHistory } from '../../conversations/application/list-conversation-history.use-case.js';
 import { GetConversationContact } from '../../conversations/application/get-conversation-contact.use-case.js';
 import { FindCredential } from '../../credentials/application/find-credential.use-case.js';
 import { CallTool } from '../../tools/application/call-tool.use-case.js';
+import {
+  ListToolCallsByAgentRuns,
+  type ToolCallOutput,
+} from '../../tools/application/list-tool-calls-by-agent-runs.use-case.js';
 import type { ToolOutput } from '../../tools/application/tool.port.js';
 import type { Agent } from '../domain/agent.entity.js';
-import { agentInstructions } from '../domain/agent-instructions.js';
-import { AUDIO_INDICATION } from '../domain/audio-indication.js';
+import {
+  AgentContext,
+  type AgentContextEntry,
+  type ContextToolCall,
+} from '../domain/agent-context.js';
 import type {
   AgentRun,
   AgentRunDiscardReason,
@@ -53,6 +57,7 @@ export class ExecuteAgentRun {
     private readonly findCredential: FindCredential,
     private readonly llm: LlmProvider,
     private readonly callTool: CallTool,
+    private readonly listToolCallsByAgentRuns: ListToolCallsByAgentRuns,
     private readonly agentRuns: AgentRunPort,
     private readonly deliverAgentReply: DeliverAgentReply,
     private readonly openDebounceWindow: OpenDebounceWindow,
@@ -134,10 +139,13 @@ export class ExecuteAgentRun {
       limit: agent.historyMessageCount,
     });
     const tools = await this.listAgentTools.execute({ agentId: agent.id });
-    const messages: LlmMessage[] = [
-      { role: 'system', content: agentInstructions(agent, skills) },
-      ...history.map(toLlmMessage),
-    ];
+    const context = AgentContext.build({
+      agent,
+      skills,
+      history,
+      toolCalls: await this.pastToolCallsOf(run, history[0]?.sentAt),
+    });
+    const messages = context.entries.flatMap(toLlmMessages);
 
     for (let iteration = 1; iteration <= agent.maxIterations; iteration++) {
       const completion = await this.llm.complete({
@@ -163,6 +171,22 @@ export class ExecuteAgentRun {
       }
     }
     return null;
+  }
+
+  /** The calls of the completed runs since the oldest message of the history (ADR 0027). */
+  private async pastToolCallsOf(
+    run: AgentRun,
+    since: Date | undefined,
+  ): Promise<ContextToolCall[]> {
+    if (!since) return [];
+    const runs = await this.agentRuns.findCompletedSince(
+      run.conversationId,
+      since,
+    );
+    const calls = await this.listToolCallsByAgentRuns.execute({
+      agentRunIds: runs.map((completed) => completed.id),
+    });
+    return calls.map(toContextToolCall);
   }
 
   private async resultOf(
@@ -226,12 +250,38 @@ function toLlmTool(tool: ToolOutput): LlmToolDefinition {
   };
 }
 
-function toLlmMessage(message: ConversationHistoryMessage): LlmMessage {
-  // The human answers from the business number, so for the model both humans and the agent are the assistant side.
+function toContextToolCall(call: ToolCallOutput): ContextToolCall {
   return {
-    role: message.author === 'contact' ? 'user' : 'assistant',
-    content: message.isAudio ? AUDIO_INDICATION : message.content,
+    id: call.id,
+    toolName: call.toolName,
+    arguments: call.arguments,
+    status: call.status,
+    response: call.response,
+    error: call.error,
+    calledAt: call.createdAt,
   };
+}
+
+function toLlmMessages(entry: AgentContextEntry): LlmMessage[] {
+  switch (entry.kind) {
+    case 'instructions':
+      return [{ role: 'system', content: entry.text }];
+    case 'contact_message':
+      return [{ role: 'user', content: entry.text }];
+    case 'reply':
+      return [{ role: 'assistant', content: entry.text }];
+    case 'tool_call':
+      return [
+        {
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            { id: entry.id, name: entry.toolName, arguments: entry.arguments },
+          ],
+        },
+        { role: 'tool', toolCallId: entry.id, content: entry.result },
+      ];
+  }
 }
 
 function isExpectedFailure(

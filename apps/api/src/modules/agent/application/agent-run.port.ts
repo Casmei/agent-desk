@@ -13,4 +13,9 @@ export abstract class AgentRunPort {
   ): Promise<void>;
   /** How many of the latest finished runs of the conversation were superseded by a new message, in a row. */
   abstract consecutiveSupersededOf(conversationId: string): Promise<number>;
+  /** The completed runs of the conversation started at or after `since`, oldest first. */
+  abstract findCompletedSince(
+    conversationId: string,
+    since: Date,
+  ): Promise<AgentRun[]>;
 }

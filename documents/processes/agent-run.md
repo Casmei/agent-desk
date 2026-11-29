@@ -48,7 +48,7 @@ flowchart TD
 
 1. A janela de debounce fecha e uma `AgentRun` está pronta para começar. **Só existe uma execução por conversa por vez.**
 2. **Antes de começar, o dono da conversa é verificado de novo.** Se virou humano, nada acontece.
-3. O contexto é montado com as instruções do agente, as skills, o histórico recente (as últimas N mensagens) e a descrição das ferramentas.
+3. O contexto (`AgentContext`) é montado com as instruções do agente, as skills, o histórico recente (as últimas N mensagens), as chamadas de ferramenta das execuções concluídas nesse trecho do histórico ([ADR 0027](../../tech-docs/decisions/0027-tool-calls-in-agent-context.md)) e a descrição das ferramentas.
 4. O sistema chama o modelo, direto pela interface `LlmProvider`, sem framework de agente. Toda chamada registra o modelo usado, os tokens e o custo.
 5. O modelo pode chamar ferramentas em sequência, até o **máximo de iterações por execução** (padrão 5). Cada chamada fica registrada em `ToolCall`. Passou do máximo, a execução termina descartada (`max_iterations_reached`) sem enviar nada; o handoff para humano nesse caso é ligado no M6.6.
 6. **Interrupção:** se chega mensagem nova do contato enquanto a execução ainda não enviou a resposta, a interrupção pode ocorrer durante a chamada ao modelo, durante a chamada de uma ferramenta ou durante a espera da simulação de digitação (não só depois do modelo). Nesse caso a execução é interrompida e a chamada ao modelo é abortada quando possível. A nova janela de debounce começa, e a próxima execução recebe todas as mensagens juntas.

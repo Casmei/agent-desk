@@ -169,4 +169,34 @@ describe('AgentRunRepository', () => {
 
     expect(await repository.consecutiveSupersededOf(conversationId)).toBe(2);
   });
+
+  it('lists the completed runs of the conversation started since the given instant', async () => {
+    const finishedAt = async (
+      end: (run: AgentRun) => AgentRun,
+      startedAt: number,
+    ) => {
+      const run = new AgentRun({
+        ...aRun(new Date(startedAt)),
+        startedAt: new Date(startedAt),
+      });
+      await repository.startIfIdle(run);
+      const finished = end(run);
+      await repository.finish(finished);
+      return finished;
+    };
+    await finishedAt((run) => run.complete(), 1000);
+    const completed = await finishedAt((run) => run.complete(), 3000);
+    await finishedAt((run) => run.discard('superseded_by_new_message'), 4000);
+    await finishedAt((run) => run.fail(), 5000);
+    await repository.startIfIdle(
+      new AgentRun({ ...aRun(new Date(6000)), startedAt: new Date(6000) }),
+    );
+
+    const listed = await repository.findCompletedSince(
+      conversationId,
+      new Date(2000),
+    );
+
+    expect(listed.map((run) => run.id)).toEqual([completed.id]);
+  });
 });

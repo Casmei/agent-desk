@@ -16,6 +16,10 @@ import type {
   CallTool,
   CallToolInput,
 } from '../../tools/application/call-tool.use-case.js';
+import type {
+  ListToolCallsByAgentRuns,
+  ToolCallOutput,
+} from '../../tools/application/list-tool-calls-by-agent-runs.use-case.js';
 import type { ToolOutput } from '../../tools/application/tool.port.js';
 import { Agent } from '../domain/agent.entity.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
@@ -106,6 +110,8 @@ function executeWith({
   consecutiveSuperseded = 0,
   runAgent = agent,
   agentTools = [],
+  completedRuns = [],
+  pastToolCalls = [],
 }: {
   complete?: LlmProvider['complete'];
   delivered?:
@@ -118,6 +124,8 @@ function executeWith({
   consecutiveSuperseded?: number;
   runAgent?: Agent;
   agentTools?: ToolOutput[];
+  completedRuns?: AgentRun[];
+  pastToolCalls?: ToolCallOutput[];
 } = {}) {
   const deliveries: { text: string; interruptibleAfter: Date | null }[] = [];
   const reopenedWindows: string[] = [];
@@ -125,6 +133,8 @@ function executeWith({
   const finished: AgentRun[] = [];
   const historyAsked: { until: Date; limit: number }[] = [];
   const toolCalls: CallToolInput[] = [];
+  const completedRunsAsked: { conversationId: string; since: Date }[] = [];
+  const toolCallsAsked: string[][] = [];
   const agents: AgentPort = {
     list: async () => [runAgent],
     findById: async () => runAgent,
@@ -156,6 +166,12 @@ function executeWith({
       return { content: '{"qty":3}' };
     },
   } as unknown as CallTool;
+  const listToolCallsByAgentRuns = {
+    execute: async ({ agentRunIds }: { agentRunIds: string[] }) => {
+      toolCallsAsked.push(agentRunIds);
+      return pastToolCalls;
+    },
+  } as unknown as ListToolCallsByAgentRuns;
   const findCredential = {
     execute: async ({ credentialId }: { credentialId: string }) =>
       credentialId === credential.id ? credential : null,
@@ -175,6 +191,10 @@ function executeWith({
     },
     failStale: async () => {},
     consecutiveSupersededOf: async () => consecutiveSuperseded,
+    findCompletedSince: async (conversationId, since) => {
+      completedRunsAsked.push({ conversationId, since });
+      return completedRuns;
+    },
   };
   const deliverAgentReply = {
     execute: async (delivery: {
@@ -204,6 +224,7 @@ function executeWith({
       findCredential,
       llm,
       callTool,
+      listToolCallsByAgentRuns,
       agentRuns,
       deliverAgentReply,
       openDebounceWindow,
@@ -214,6 +235,8 @@ function executeWith({
     finished,
     historyAsked,
     toolCalls,
+    completedRunsAsked,
+    toolCallsAsked,
   };
 }
 
@@ -300,6 +323,50 @@ describe('ExecuteAgentRun', () => {
     ]);
     expect(deliveries).toEqual([
       { text: 'Temos 3!', interruptibleAfter: run.batchUntil },
+    ]);
+  });
+
+  it('sends the model the tool calls of the previous completed runs in the history', async () => {
+    const previousRun = new AgentRun({
+      ...run.complete(),
+      id: '00000000-0000-7000-8000-0000000000c7',
+    });
+    const pastCall: ToolCallOutput = {
+      id: '00000000-0000-7000-8000-0000000000c8',
+      agentRunId: previousRun.id,
+      toolName: 'consultar_estoque',
+      arguments: { sku: 'CAM-AZUL' },
+      status: 'succeeded',
+      response: '{"qty":3}',
+      error: null,
+      createdAt: new Date(1795800002_000),
+    };
+    const { execute, calls, completedRunsAsked, toolCallsAsked } = executeWith(
+      { completedRuns: [previousRun], pastToolCalls: [pastCall] },
+    );
+
+    await execute.execute(run);
+
+    expect(completedRunsAsked).toEqual([
+      { conversationId: run.conversationId, since: history[0]?.sentAt },
+    ]);
+    expect(toolCallsAsked).toEqual([[previousRun.id]]);
+    expect(calls[0]?.messages.slice(1)).toEqual([
+      { role: 'user', content: 'Oi' },
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: [
+          {
+            id: pastCall.id,
+            name: 'consultar_estoque',
+            arguments: { sku: 'CAM-AZUL' },
+          },
+        ],
+      },
+      { role: 'tool', toolCallId: pastCall.id, content: '{"qty":3}' },
+      { role: 'assistant', content: 'Olá! Já te ajudo.' },
+      { role: 'user', content: 'Tem camiseta azul?' },
     ]);
   });
 

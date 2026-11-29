@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt, ne, sql } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { AgentRunPort } from '../application/agent-run.port.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
@@ -76,6 +76,24 @@ export class AgentRunRepository implements AgentRunPort {
       (run) => run.discardReason !== 'superseded_by_new_message',
     );
     return notSuperseded === -1 ? latest.length : notSuperseded;
+  }
+
+  async findCompletedSince(
+    conversationId: string,
+    since: Date,
+  ): Promise<AgentRun[]> {
+    const rows = await this.database.db
+      .select()
+      .from(agentRuns)
+      .where(
+        and(
+          eq(agentRuns.conversationId, conversationId),
+          eq(agentRuns.status, 'completed'),
+          gte(agentRuns.startedAt, since),
+        ),
+      )
+      .orderBy(asc(agentRuns.startedAt), asc(agentRuns.id));
+    return rows.map(toEntity);
   }
 }
 
