@@ -1,4 +1,14 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { ConversationsModule } from '../conversations/conversations.module.js';
+import { CloseDebounceWindow } from './application/close-debounce-window.use-case.js';
+import {
+  DEBOUNCE_WINDOW_QUEUE,
+  DebounceWindowPort,
+} from './application/debounce-window.port.js';
+import { OpenDebounceWindow } from './application/open-debounce-window.use-case.js';
+import { DebounceWindowQueue } from './infrastructure/debounce-window.queue.js';
+import { DebounceWindowConsumer } from './interface/debounce-window.consumer.js';
 import { AgentPort } from './application/agent.port.js';
 import { AgentSkillPort } from './application/agent-skill.port.js';
 import { AssociateSkill } from './application/associate-skill.use-case.js';
@@ -26,6 +36,10 @@ import { LlmProviderKeyRepository } from './infrastructure/llm-provider-key.repo
 import { LlmProviderKeysController } from './interface/llm-provider-keys.controller.js';
 
 @Module({
+  imports: [
+    ConversationsModule,
+    BullModule.registerQueue({ name: DEBOUNCE_WINDOW_QUEUE }),
+  ],
   controllers: [
     AgentsController,
     AgentSkillsController,
@@ -37,6 +51,10 @@ import { LlmProviderKeysController } from './interface/llm-provider-keys.control
     ListAgents,
     UpdateAgent,
     FindAgentForNewConversations,
+    OpenDebounceWindow,
+    CloseDebounceWindow,
+    DebounceWindowConsumer,
+    { provide: DebounceWindowPort, useClass: DebounceWindowQueue },
     { provide: AgentPort, useClass: AgentRepository },
     CreateSkill,
     ListSkills,
@@ -51,6 +69,6 @@ import { LlmProviderKeysController } from './interface/llm-provider-keys.control
     ListLlmProviderKeys,
     { provide: LlmProviderKeyPort, useClass: LlmProviderKeyRepository },
   ],
-  exports: [FindAgentForNewConversations],
+  exports: [FindAgentForNewConversations, OpenDebounceWindow],
 })
 export class AgentModule {}

@@ -22,9 +22,11 @@ const agentId = '00000000-0000-7000-8000-0000000000a1';
 function recordWith({
   contact,
   conversation,
+  alreadyRecorded = false,
 }: {
   contact: Contact | null;
   conversation: Conversation | null;
+  alreadyRecorded?: boolean;
 }) {
   const added: {
     contacts: Contact[];
@@ -51,6 +53,7 @@ function recordWith({
     recordDelivery: async () => {},
     addIfAbsent: async (message) => {
       added.messages.push(message);
+      return !alreadyRecorded;
     },
   };
   return {
@@ -131,5 +134,32 @@ describe('RecordInboundMessage', () => {
       externalId: input.externalId,
       content: 'Oi',
     });
+  });
+
+  it('tells the caller which conversation got the message and who owns it', async () => {
+    const { record, added } = recordWith({ contact: null, conversation: null });
+
+    const recorded = await record.execute({
+      ...input,
+      ownerOfNewConversation: { type: 'agent', agentId },
+    });
+
+    expect(recorded).toEqual({
+      conversationId: added.conversations[0]?.id,
+      ownerType: 'agent',
+      isNew: true,
+    });
+  });
+
+  it('tells the caller when the message had already been recorded', async () => {
+    const { record } = recordWith({
+      contact: null,
+      conversation: null,
+      alreadyRecorded: true,
+    });
+
+    const recorded = await record.execute(input);
+
+    expect(recorded.isNew).toBe(false);
   });
 });

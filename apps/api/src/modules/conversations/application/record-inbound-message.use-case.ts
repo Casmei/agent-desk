@@ -19,6 +19,13 @@ export interface RecordInboundMessageInput {
   ownerOfNewConversation: ConversationOwner;
 }
 
+export interface RecordedInboundMessage {
+  conversationId: string;
+  ownerType: ConversationOwner['type'];
+  /** False when the same message had already been recorded (a repeated webhook). */
+  isNew: boolean;
+}
+
 @Injectable()
 export class RecordInboundMessage {
   private readonly logger = new Logger(RecordInboundMessage.name);
@@ -29,13 +36,15 @@ export class RecordInboundMessage {
     private readonly messages: MessagePort,
   ) {}
 
-  async execute(input: RecordInboundMessageInput): Promise<void> {
+  async execute(
+    input: RecordInboundMessageInput,
+  ): Promise<RecordedInboundMessage> {
     const contact = await this.contactOf(input);
     const conversation = await this.conversationOf(
       contact,
       input.ownerOfNewConversation,
     );
-    await this.messages.addIfAbsent(
+    const isNew = await this.messages.addIfAbsent(
       Message.receive({
         channelConnectionId: input.connectionId,
         conversationId: conversation.id,
@@ -44,6 +53,11 @@ export class RecordInboundMessage {
         sentAt: input.sentAt,
       }),
     );
+    return {
+      conversationId: conversation.id,
+      ownerType: conversation.owner.type,
+      isNew,
+    };
   }
 
   private async contactOf(input: RecordInboundMessageInput): Promise<Contact> {

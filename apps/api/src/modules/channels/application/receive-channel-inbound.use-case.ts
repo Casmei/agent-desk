@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { FindAgentForNewConversations } from '../../agent/application/find-agent-for-new-conversations.use-case.js';
+import { OpenDebounceWindow } from '../../agent/application/open-debounce-window.use-case.js';
 import { RecordInboundMessage } from '../../conversations/application/record-inbound-message.use-case.js';
 import { discardReasonOf } from '../domain/inbound-discard-reason.js';
 import { ChannelConnector } from './channel-connector.port.js';
@@ -12,6 +13,7 @@ export class ReceiveChannelInbound {
     private readonly connector: ChannelConnector,
     private readonly recordInboundMessage: RecordInboundMessage,
     private readonly findAgentForNewConversations: FindAgentForNewConversations,
+    private readonly openDebounceWindow: OpenDebounceWindow,
   ) {}
 
   async execute({
@@ -43,7 +45,7 @@ export class ReceiveChannelInbound {
 
     if (inbound.kind === 'contact_message') {
       const agent = await this.findAgentForNewConversations.execute();
-      await this.recordInboundMessage.execute({
+      const recorded = await this.recordInboundMessage.execute({
         connectionId,
         contactAddress: inbound.contactAddress,
         contactDetails: inbound.contactDetails,
@@ -54,6 +56,11 @@ export class ReceiveChannelInbound {
           ? { type: 'agent', agentId: agent.agentId }
           : { type: 'human' },
       });
+      if (recorded.isNew && recorded.ownerType === 'agent') {
+        await this.openDebounceWindow.execute({
+          conversationId: recorded.conversationId,
+        });
+      }
     }
   }
 }

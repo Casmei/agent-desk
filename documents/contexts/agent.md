@@ -54,6 +54,7 @@ Entidades tracejadas pertencem a outro contexto.
 Regras:
 
 - Se o dono da conversa é o agente, a mensagem do contato abre a `DebounceWindow` ou a **reinicia**.
+- A janela fica na fila (modo debounce do BullMQ): cada mensagem nova da conversa substitui o fechamento agendado e recomeça os 8 s. Um webhook repetido não reinicia a janela. O desenho está em [`tech-docs/design/debounce-window.md`](../../tech-docs/design/debounce-window.md).
 - Ao fechar a janela, uma `AgentRun` começa. **Antes de começar, o dono da conversa é verificado de novo**: se virou humano, nada acontece.
 - Só existe **uma execução por conversa por vez**.
 - Se chega mensagem nova do contato enquanto a execução ainda não enviou a resposta (pensando, chamando ferramenta ou "digitando"), a execução é **interrompida** (a chamada ao modelo é abortada quando possível). A nova janela começa e a próxima execução recebe **todas** as mensagens juntas.

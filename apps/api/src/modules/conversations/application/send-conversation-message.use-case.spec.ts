@@ -29,6 +29,7 @@ function sendWith(found: Conversation | null) {
     recordDelivery: async () => {},
     addIfAbsent: async (message) => {
       added.push(message);
+      return true;
     },
   };
   const delivery: MessageDeliveryPort = {
