@@ -32,6 +32,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Handoff | `Handoff` | Troca do dono da conversa. No MVP, sempre do agente para humano. |
 | Assumir (humano) | `HumanTakeover` | Handoff disparado porque o humano falou na conversa. |
 | Devolver | `Release` | O humano devolve a conversa ao agente. |
+| Eco | `echo` | Mensagem do próprio número que volta pelo webhook e é a volta de uma mensagem enviada pelo sistema. É reconhecida e ignorada, sem `HumanTakeover`. |
 | Evento | `DomainEvent` | Fato ocorrido no domínio (ex.: `ConversationHandedOff`). |
 | Ouvinte | `EventSubscription` | Regra "quando ocorrer o evento X, execute a ação Y". |
 | Ação do ouvinte | `SubscriptionAction` | `webhook` (externo) ou ação interna `send_channel_message`. |

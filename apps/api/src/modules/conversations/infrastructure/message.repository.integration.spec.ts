@@ -235,4 +235,35 @@ describe('MessageRepository', () => {
       ),
     ).toBe(0);
   });
+
+  it('tells whether the connection has a message with an external id', async () => {
+    const conversation = await aConversation();
+    const sent = Message.send({
+      channelConnectionId: conversation.channelConnectionId,
+      conversationId: conversation.id,
+      author: 'agent',
+      text: 'Oi',
+    });
+    await repository.addIfAbsent(sent);
+    await repository.recordDelivery(sent.id, {
+      status: 'sent',
+      externalId: 'SENTMSG00000001',
+    });
+
+    expect(
+      await repository.hasExternalId(
+        conversation.channelConnectionId,
+        'SENTMSG00000001',
+      ),
+    ).toBe(true);
+    expect(
+      await repository.hasExternalId(randomUUIDv7(), 'SENTMSG00000001'),
+    ).toBe(false);
+    expect(
+      await repository.hasExternalId(
+        conversation.channelConnectionId,
+        'PHONEMSG0000001',
+      ),
+    ).toBe(false);
+  });
 });

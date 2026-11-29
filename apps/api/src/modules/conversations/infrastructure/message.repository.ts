@@ -28,6 +28,23 @@ export class MessageRepository implements MessagePort {
     return inserted.length > 0;
   }
 
+  async hasExternalId(
+    channelConnectionId: string,
+    externalId: string,
+  ): Promise<boolean> {
+    const [row] = await this.database.db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.channelConnectionId, channelConnectionId),
+          eq(messages.externalId, externalId),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   async findDelivery(messageId: string): Promise<MessageDelivery | null> {
     const [row] = await this.database.db
       .select({

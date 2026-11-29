@@ -15,6 +15,7 @@ import { ShowTyping } from './application/show-typing.use-case.js';
 import { ListContactMessages } from './application/list-contact-messages.use-case.js';
 import { GetMessageDelivery } from './application/get-message-delivery.use-case.js';
 import { RecordInboundMessage } from './application/record-inbound-message.use-case.js';
+import { RecognizeEcho } from './application/recognize-echo.use-case.js';
 import { RecordMessageDelivery } from './application/record-message-delivery.use-case.js';
 import { SendConversationMessage } from './application/send-conversation-message.use-case.js';
 import { ContactRepository } from './infrastructure/contact.repository.js';
@@ -28,6 +29,7 @@ import { ConversationMessagesController } from './interface/conversation-message
   controllers: [ConversationMessagesController],
   providers: [
     RecordInboundMessage,
+    RecognizeEcho,
     SendConversationMessage,
     GetMessageDelivery,
     RecordMessageDelivery,
@@ -44,6 +46,7 @@ import { ConversationMessagesController } from './interface/conversation-message
   ],
   exports: [
     RecordInboundMessage,
+    RecognizeEcho,
     GetMessageDelivery,
     RecordMessageDelivery,
     GetConversationOwner,

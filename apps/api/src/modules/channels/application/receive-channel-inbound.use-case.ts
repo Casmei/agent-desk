@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { FindAgentForNewConversations } from '../../agent/application/find-agent-for-new-conversations.use-case.js';
 import { OpenDebounceWindow } from '../../agent/application/open-debounce-window.use-case.js';
+import { RecognizeEcho } from '../../conversations/application/recognize-echo.use-case.js';
 import { RecordInboundMessage } from '../../conversations/application/record-inbound-message.use-case.js';
 import { discardReasonOf } from '../domain/inbound-discard-reason.js';
 import { ChannelConnector } from './channel-connector.port.js';
@@ -14,6 +15,7 @@ export class ReceiveChannelInbound {
     private readonly recordInboundMessage: RecordInboundMessage,
     private readonly findAgentForNewConversations: FindAgentForNewConversations,
     private readonly openDebounceWindow: OpenDebounceWindow,
+    private readonly recognizeEcho: RecognizeEcho,
   ) {}
 
   async execute({
@@ -61,6 +63,18 @@ export class ReceiveChannelInbound {
           conversationId: recorded.conversationId,
         });
       }
+    }
+
+    if (inbound.kind === 'own_message') {
+      const isEcho = await this.recognizeEcho.execute({
+        channelConnectionId: connectionId,
+        externalId: inbound.externalId,
+      });
+      // The HumanTakeover for an own message that is not an echo comes in M5.2.
+      this.logger.log(
+        isEcho ? 'own message is an echo' : 'own message not handled yet',
+        { connectionId },
+      );
     }
   }
 }

@@ -6,6 +6,7 @@ import type {
   RecordInboundMessage,
   RecordInboundMessageInput,
 } from '../../conversations/application/record-inbound-message.use-case.js';
+import type { RecognizeEcho } from '../../conversations/application/recognize-echo.use-case.js';
 import type { ChannelInbound } from '../domain/channel-inbound.js';
 import type { ChannelConnector } from './channel-connector.port.js';
 import { ReceiveChannelInbound } from './receive-channel-inbound.use-case.js';
@@ -18,6 +19,12 @@ const contactMessage: ChannelInbound = {
   externalId: 'TESTMSG00000001',
   content: { type: 'text', text: 'Oi' },
   sentAt: new Date(1795800000 * 1000),
+};
+
+const ownMessage: ChannelInbound = {
+  ...contactMessage,
+  kind: 'own_message',
+  externalId: 'SENTMSG00000001',
 };
 
 function receiveWith({
@@ -36,6 +43,7 @@ function receiveWith({
   const normalized: unknown[] = [];
   const recorded: RecordInboundMessageInput[] = [];
   const openedWindows: string[] = [];
+  const echoChecks: { channelConnectionId: string; externalId: string }[] = [];
   const connector: ChannelConnector = {
     credentialType: 'evolution',
     normalizeInbound: (payload) => {
@@ -59,16 +67,27 @@ function receiveWith({
   const findAgentForNewConversations = {
     execute: async () => agent,
   } as unknown as FindAgentForNewConversations;
+  const recognizeEcho = {
+    execute: async (input: {
+      channelConnectionId: string;
+      externalId: string;
+    }) => {
+      echoChecks.push(input);
+      return true;
+    },
+  } as unknown as RecognizeEcho;
   return {
     receive: new ReceiveChannelInbound(
       connector,
       recordInboundMessage,
       findAgentForNewConversations,
       openDebounceWindow,
+      recognizeEcho,
     ),
     normalized,
     recorded,
     openedWindows,
+    echoChecks,
   };
 }
 
@@ -155,6 +174,21 @@ describe('ReceiveChannelInbound', () => {
 
     await receive.execute({ connectionId: 'connection-id', payload: {} });
 
+    expect(openedWindows).toEqual([]);
+  });
+
+  it('checks an own message for an echo and neither records it nor opens the debounce window', async () => {
+    const { receive, echoChecks, recorded, openedWindows } = receiveWith({
+      inbound: ownMessage,
+      agent: { agentId: 'agent-id' },
+    });
+
+    await receive.execute({ connectionId: 'connection-id', payload: {} });
+
+    expect(echoChecks).toEqual([
+      { channelConnectionId: 'connection-id', externalId: 'SENTMSG00000001' },
+    ]);
+    expect(recorded).toEqual([]);
     expect(openedWindows).toEqual([]);
   });
 });
