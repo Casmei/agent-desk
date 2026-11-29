@@ -341,9 +341,10 @@ describe('ExecuteAgentRun', () => {
       error: null,
       createdAt: new Date(1795800002_000),
     };
-    const { execute, calls, completedRunsAsked, toolCallsAsked } = executeWith(
-      { completedRuns: [previousRun], pastToolCalls: [pastCall] },
-    );
+    const { execute, calls, completedRunsAsked, toolCallsAsked } = executeWith({
+      completedRuns: [previousRun],
+      pastToolCalls: [pastCall],
+    });
 
     await execute.execute(run);
 
