@@ -11,6 +11,7 @@ import { GetConversationOwner } from './application/get-conversation-owner.use-c
 import { ListConversationHistory } from './application/list-conversation-history.use-case.js';
 import { CountAgentMessagesSince } from './application/count-agent-messages-since.use-case.js';
 import { GetConversationDestination } from './application/get-conversation-destination.use-case.js';
+import { GetConversationContact } from './application/get-conversation-contact.use-case.js';
 import { ShowTyping } from './application/show-typing.use-case.js';
 import { ListContactMessages } from './application/list-contact-messages.use-case.js';
 import { GetMessageDelivery } from './application/get-message-delivery.use-case.js';
@@ -41,6 +42,7 @@ import { ConversationReleaseController } from './interface/conversation-release.
     ListConversationHistory,
     ShowTyping,
     GetConversationDestination,
+    GetConversationContact,
     CountAgentMessagesSince,
     { provide: ContactPort, useClass: ContactRepository },
     { provide: ConversationPort, useClass: ConversationRepository },
@@ -58,6 +60,7 @@ import { ConversationReleaseController } from './interface/conversation-release.
     ShowTyping,
     SendConversationMessage,
     GetConversationDestination,
+    GetConversationContact,
     CountAgentMessagesSince,
   ],
 })

@@ -127,6 +127,13 @@
       "when": 1795965064508,
       "tag": "0017_create_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795965651682,
+      "tag": "0018_create_agent_tools_and_tool_calls",
+      "breakpoints": true
     }
   ]
 }

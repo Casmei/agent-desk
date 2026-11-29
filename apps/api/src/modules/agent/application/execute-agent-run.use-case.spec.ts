@@ -7,10 +7,16 @@ import type {
   ConversationHistoryMessage,
   ListConversationHistory,
 } from '../../conversations/application/list-conversation-history.use-case.js';
+import type { GetConversationContact } from '../../conversations/application/get-conversation-contact.use-case.js';
 import type {
   CredentialWithSecrets,
   FindCredential,
 } from '../../credentials/application/find-credential.use-case.js';
+import type {
+  CallTool,
+  CallToolInput,
+} from '../../tools/application/call-tool.use-case.js';
+import type { ToolOutput } from '../../tools/application/tool.port.js';
 import { Agent } from '../domain/agent.entity.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
 import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.error.js';
@@ -20,8 +26,13 @@ import type { AgentSkillPort } from './agent-skill.port.js';
 import type { AgentPort } from './agent.port.js';
 import type { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
 import { ExecuteAgentRun } from './execute-agent-run.use-case.js';
+import type { ListAgentTools } from './list-agent-tools.use-case.js';
 import type { OpenDebounceWindow } from './open-debounce-window.use-case.js';
-import type { LlmCompletionInput, LlmProvider } from './llm-provider.port.js';
+import type {
+  LlmCompletion,
+  LlmCompletionInput,
+  LlmProvider,
+} from './llm-provider.port.js';
 
 const credential: CredentialWithSecrets = {
   id: '00000000-0000-7000-8000-0000000000c9',
@@ -40,6 +51,28 @@ const exchanges = Skill.create({
   name: 'Política de trocas',
   instructions: 'Trocas em até 7 dias com nota fiscal.',
 });
+const stockTool: ToolOutput = {
+  id: '00000000-0000-7000-8000-0000000000d2',
+  name: 'consultar_estoque',
+  description: 'Consulta o estoque de um produto pelo SKU.',
+  parameters: { type: 'object', properties: { sku: { type: 'string' } } },
+  method: 'GET',
+  url: 'https://erp.loja.com/estoque/{sku}',
+  credentialId: null,
+  createdAt: new Date(1795800000_000),
+  updatedAt: new Date(1795800000_000),
+};
+const contact = {
+  id: '00000000-0000-7000-8000-0000000000c2',
+  address: '100000000000001@lid',
+  name: 'Maria',
+};
+const askForStock: LlmCompletion = {
+  text: '',
+  toolCalls: [
+    { id: 'call-1', name: 'consultar_estoque', arguments: { sku: 'CAM-AZUL' } },
+  ],
+};
 const run = AgentRun.start({
   conversationId: '00000000-0000-7000-8000-0000000000c1',
   agentId: agent.id,
@@ -67,11 +100,12 @@ const history: ConversationHistoryMessage[] = [
 ];
 
 function executeWith({
-  complete = async () => ({ text: 'Temos sim!' }),
+  complete = async () => ({ text: 'Temos sim!', toolCalls: [] }),
   delivered = 'sent',
   newMessages = [],
   consecutiveSuperseded = 0,
   runAgent = agent,
+  agentTools = [],
 }: {
   complete?: LlmProvider['complete'];
   delivered?:
@@ -83,12 +117,14 @@ function executeWith({
   newMessages?: ContactMessage[];
   consecutiveSuperseded?: number;
   runAgent?: Agent;
+  agentTools?: ToolOutput[];
 } = {}) {
   const deliveries: { text: string; interruptibleAfter: Date | null }[] = [];
   const reopenedWindows: string[] = [];
   const calls: LlmCompletionInput[] = [];
   const finished: AgentRun[] = [];
   const historyAsked: { until: Date; limit: number }[] = [];
+  const toolCalls: CallToolInput[] = [];
   const agents: AgentPort = {
     list: async () => [runAgent],
     findById: async () => runAgent,
@@ -108,6 +144,18 @@ function executeWith({
   const listContactMessages = {
     execute: async () => newMessages,
   } as unknown as ListContactMessages;
+  const listAgentTools = {
+    execute: async () => agentTools,
+  } as unknown as ListAgentTools;
+  const getConversationContact = {
+    execute: async () => contact,
+  } as unknown as GetConversationContact;
+  const callTool = {
+    execute: async (input: CallToolInput) => {
+      toolCalls.push(input);
+      return { content: '{"qty":3}' };
+    },
+  } as unknown as CallTool;
   const findCredential = {
     execute: async ({ credentialId }: { credentialId: string }) =>
       credentialId === credential.id ? credential : null,
@@ -149,10 +197,13 @@ function executeWith({
     execute: new ExecuteAgentRun(
       agents,
       agentSkills,
+      listAgentTools,
       listConversationHistory,
       listContactMessages,
+      getConversationContact,
       findCredential,
       llm,
+      callTool,
       agentRuns,
       deliverAgentReply,
       openDebounceWindow,
@@ -162,6 +213,7 @@ function executeWith({
     calls,
     finished,
     historyAsked,
+    toolCalls,
   };
 }
 
@@ -182,6 +234,7 @@ describe('ExecuteAgentRun', () => {
       {
         credential,
         model: 'openai/gpt-4o-mini',
+        tools: [],
         messages: [
           {
             role: 'system',
@@ -207,6 +260,84 @@ describe('ExecuteAgentRun', () => {
     expect(executed).toEqual({ outcome: 'replied', text: 'Temos sim!' });
     expect(finished[0]).toMatchObject({ id: run.id, status: 'completed' });
     expect(finished[0]?.finishedAt).toBeInstanceOf(Date);
+  });
+
+  it('offers the tools associated with the agent to the model', async () => {
+    const { execute, calls } = executeWith({ agentTools: [stockTool] });
+
+    await execute.execute(run);
+
+    expect(calls[0]?.tools).toEqual([
+      {
+        name: 'consultar_estoque',
+        description: 'Consulta o estoque de um produto pelo SKU.',
+        parameters: { type: 'object', properties: { sku: { type: 'string' } } },
+      },
+    ]);
+  });
+
+  it('calls the tool the model asked for and gives the result back to the model', async () => {
+    const answers = [askForStock, { text: 'Temos 3!', toolCalls: [] }];
+    const { execute, calls, toolCalls, deliveries } = executeWith({
+      agentTools: [stockTool],
+      complete: async () => answers.shift() ?? { text: '', toolCalls: [] },
+    });
+
+    await execute.execute(run);
+
+    expect(toolCalls).toEqual([
+      {
+        toolId: stockTool.id,
+        arguments: { sku: 'CAM-AZUL' },
+        agentRunId: run.id,
+        conversation: { id: run.conversationId },
+        contact,
+      },
+    ]);
+    expect(calls[1]?.messages.slice(-2)).toEqual([
+      { role: 'assistant', content: '', toolCalls: askForStock.toolCalls },
+      { role: 'tool', toolCallId: 'call-1', content: '{"qty":3}' },
+    ]);
+    expect(deliveries).toEqual([
+      { text: 'Temos 3!', interruptibleAfter: run.batchUntil },
+    ]);
+  });
+
+  it('tells the model when it asks for a tool the agent does not have', async () => {
+    const answers = [askForStock, { text: 'Não sei.', toolCalls: [] }];
+    const { execute, calls, toolCalls } = executeWith({
+      complete: async () => answers.shift() ?? { text: '', toolCalls: [] },
+    });
+
+    await execute.execute(run);
+
+    expect(toolCalls).toHaveLength(0);
+    expect(calls[1]?.messages.at(-1)).toEqual({
+      role: 'tool',
+      toolCallId: 'call-1',
+      content: JSON.stringify({ error: 'unknown tool consultar_estoque' }),
+    });
+  });
+
+  it('discards the run when the model still asks for a tool at the last iteration', async () => {
+    const { execute, calls, toolCalls, deliveries, finished } = executeWith({
+      agentTools: [stockTool],
+      complete: async () => askForStock,
+    });
+
+    const executed = await execute.execute(run);
+
+    expect(calls).toHaveLength(5);
+    expect(toolCalls).toHaveLength(4);
+    expect(deliveries).toHaveLength(0);
+    expect(executed).toEqual({
+      outcome: 'discarded',
+      reason: 'max_iterations_reached',
+    });
+    expect(finished[0]).toMatchObject({
+      status: 'discarded',
+      discardReason: 'max_iterations_reached',
+    });
   });
 
   it('fails the run when the agent has no credential', async () => {

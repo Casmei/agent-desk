@@ -33,6 +33,7 @@ function createWith() {
   const tools: ToolPort = {
     list: async () => [],
     findById: async () => null,
+    findByIds: async () => [],
     save: async (tool) => {
       saved.push(tool);
     },

@@ -36,6 +36,8 @@ describe('GET /docs-json', () => {
       '/agents/{agentId}',
       '/agents/{agentId}/skills',
       '/agents/{agentId}/skills/{skillId}',
+      '/agents/{agentId}/tools',
+      '/agents/{agentId}/tools/{toolId}',
       '/channel-connections',
       '/channel-connections/evolution',
       '/channel-connections/{channelConnectionId}/sending-guards',

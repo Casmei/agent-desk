@@ -11,6 +11,14 @@ type ContactRow = typeof contacts.$inferSelect;
 export class ContactRepository implements ContactPort {
   constructor(private readonly database: DatabaseClient) {}
 
+  async findById(id: string): Promise<Contact | null> {
+    const [row] = await this.database.db
+      .select()
+      .from(contacts)
+      .where(eq(contacts.id, id));
+    return row ? toEntity(row) : null;
+  }
+
   async findByAddress(
     channelConnectionId: string,
     address: string,

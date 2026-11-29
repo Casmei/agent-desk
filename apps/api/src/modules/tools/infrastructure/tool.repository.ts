@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DrizzleQueryError, eq } from 'drizzle-orm';
+import { DrizzleQueryError, eq, inArray } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { ToolPort } from '../application/tool.port.js';
@@ -29,6 +29,15 @@ export class ToolRepository implements ToolPort {
       .from(tools)
       .where(eq(tools.id, id));
     return row ? toEntity(row) : null;
+  }
+
+  async findByIds(ids: string[]): Promise<Tool[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.database.db
+      .select()
+      .from(tools)
+      .where(inArray(tools.id, ids));
+    return rows.map(toEntity);
   }
 
   async save(tool: Tool): Promise<void> {

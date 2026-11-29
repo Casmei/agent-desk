@@ -18,6 +18,7 @@ function updateWith(found: Tool | null) {
   const tools: ToolPort = {
     list: async () => [],
     findById: async () => found,
+    findByIds: async () => [],
     save: async (changed) => {
       saved.push(changed);
     },

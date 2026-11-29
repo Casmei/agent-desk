@@ -46,6 +46,7 @@ function recordWith({
     ownerChanges: { conversationId: string; owner: ConversationOwner }[];
   } = { contacts: [], conversations: [], messages: [], ownerChanges: [] };
   const contacts: ContactPort = {
+    findById: async () => null,
     findByAddress: async () => contact,
     addIfAbsent: async (newContact) => {
       added.contacts.push(newContact);

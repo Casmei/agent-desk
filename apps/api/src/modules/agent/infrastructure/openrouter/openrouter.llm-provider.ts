@@ -1,8 +1,16 @@
 import OpenAI, { OpenAIError } from 'openai';
+import type {
+  ChatCompletionMessage,
+  ChatCompletionMessageParam,
+  ChatCompletionTool,
+} from 'openai/resources/chat/completions';
 import {
   type LlmCompletion,
   type LlmCompletionInput,
+  type LlmMessage,
   LlmProvider,
+  type LlmToolCall,
+  type LlmToolDefinition,
 } from '../../application/llm-provider.port.js';
 import { LlmProviderUnavailableError } from '../../domain/llm-provider-unavailable.error.js';
 
@@ -22,14 +30,70 @@ export class OpenRouterLlmProvider implements LlmProvider {
     try {
       const completion = await client.chat.completions.create({
         model: input.model,
-        messages: input.messages,
+        messages: input.messages.map(toOpenAiMessage),
+        ...(input.tools.length > 0 && { tools: input.tools.map(toOpenAiTool) }),
       });
-      return { text: completion.choices[0]?.message.content ?? '' };
+      const message = completion.choices[0]?.message;
+      return {
+        text: message?.content ?? '',
+        toolCalls: message ? toolCallsOf(message) : [],
+      };
     } catch (error) {
-      if (error instanceof OpenAIError) {
+      if (error instanceof OpenAIError || error instanceof SyntaxError) {
         throw new LlmProviderUnavailableError({ cause: error });
       }
       throw error;
     }
   }
+}
+
+function toOpenAiTool(tool: LlmToolDefinition): ChatCompletionTool {
+  return {
+    type: 'function',
+    function: {
+      name: tool.name,
+      description: tool.description,
+      parameters: tool.parameters,
+    },
+  };
+}
+
+function toOpenAiMessage(message: LlmMessage): ChatCompletionMessageParam {
+  if (message.role === 'tool') {
+    return {
+      role: 'tool',
+      tool_call_id: message.toolCallId,
+      content: message.content,
+    };
+  }
+  if (message.role === 'assistant' && message.toolCalls) {
+    return {
+      role: 'assistant',
+      content: message.content,
+      tool_calls: message.toolCalls.map((call) => ({
+        id: call.id,
+        type: 'function',
+        function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+      })),
+    };
+  }
+  return { role: message.role, content: message.content };
+}
+
+// A tool call with arguments that are not JSON throws SyntaxError: the provider answered badly.
+function toolCallsOf(message: ChatCompletionMessage): LlmToolCall[] {
+  return (message.tool_calls ?? []).flatMap((call) =>
+    call.type === 'function'
+      ? [
+          {
+            id: call.id,
+            name: call.function.name,
+            arguments: JSON.parse(call.function.arguments || '{}') as Record<
+              string,
+              unknown
+            >,
+          },
+        ]
+      : [],
+  );
 }

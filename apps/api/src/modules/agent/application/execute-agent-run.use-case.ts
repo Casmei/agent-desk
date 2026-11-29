@@ -4,7 +4,10 @@ import {
   type ConversationHistoryMessage,
   ListConversationHistory,
 } from '../../conversations/application/list-conversation-history.use-case.js';
+import { GetConversationContact } from '../../conversations/application/get-conversation-contact.use-case.js';
 import { FindCredential } from '../../credentials/application/find-credential.use-case.js';
+import { CallTool } from '../../tools/application/call-tool.use-case.js';
+import type { ToolOutput } from '../../tools/application/tool.port.js';
 import type { Agent } from '../domain/agent.entity.js';
 import { agentInstructions } from '../domain/agent-instructions.js';
 import { AUDIO_INDICATION } from '../domain/audio-indication.js';
@@ -22,7 +25,13 @@ import {
   type AgentReplyDelivered,
   DeliverAgentReply,
 } from './deliver-agent-reply.use-case.js';
-import { type LlmMessage, LlmProvider } from './llm-provider.port.js';
+import { ListAgentTools } from './list-agent-tools.use-case.js';
+import {
+  type LlmMessage,
+  LlmProvider,
+  type LlmToolCall,
+  type LlmToolDefinition,
+} from './llm-provider.port.js';
 import { OpenDebounceWindow } from './open-debounce-window.use-case.js';
 
 export type AgentRunExecuted =
@@ -37,10 +46,13 @@ export class ExecuteAgentRun {
   constructor(
     private readonly agents: AgentPort,
     private readonly agentSkills: AgentSkillPort,
+    private readonly listAgentTools: ListAgentTools,
     private readonly listConversationHistory: ListConversationHistory,
     private readonly listContactMessages: ListContactMessages,
+    private readonly getConversationContact: GetConversationContact,
     private readonly findCredential: FindCredential,
     private readonly llm: LlmProvider,
+    private readonly callTool: CallTool,
     private readonly agentRuns: AgentRunPort,
     private readonly deliverAgentReply: DeliverAgentReply,
     private readonly openDebounceWindow: OpenDebounceWindow,
@@ -77,6 +89,8 @@ export class ExecuteAgentRun {
     if (!agent) throw new AgentNotFoundError(run.agentId);
 
     const text = await this.reply(run, agent);
+    if (text === null) return this.discard(run, 'max_iterations_reached');
+
     const interruptions = await this.agentRuns.consecutiveSupersededOf(
       run.conversationId,
     );
@@ -103,7 +117,8 @@ export class ExecuteAgentRun {
     return { outcome: 'replied', text };
   }
 
-  private async reply(run: AgentRun, agent: Agent): Promise<string> {
+  /** The final text of the model, or null when it still asks for a tool at the last iteration. */
+  private async reply(run: AgentRun, agent: Agent): Promise<string | null> {
     const credential = agent.credentialId
       ? await this.findCredential.execute({
           credentialId: agent.credentialId,
@@ -118,15 +133,57 @@ export class ExecuteAgentRun {
       until: run.batchUntil,
       limit: agent.historyMessageCount,
     });
-    const completion = await this.llm.complete({
-      credential,
-      model: agent.model,
-      messages: [
-        { role: 'system', content: agentInstructions(agent, skills) },
-        ...history.map(toLlmMessage),
-      ],
+    const tools = await this.listAgentTools.execute({ agentId: agent.id });
+    const messages: LlmMessage[] = [
+      { role: 'system', content: agentInstructions(agent, skills) },
+      ...history.map(toLlmMessage),
+    ];
+
+    for (let iteration = 1; iteration <= agent.maxIterations; iteration++) {
+      const completion = await this.llm.complete({
+        credential,
+        model: agent.model,
+        messages: [...messages],
+        tools: tools.map(toLlmTool),
+      });
+      if (completion.toolCalls.length === 0) return completion.text;
+      if (iteration === agent.maxIterations) break;
+
+      messages.push({
+        role: 'assistant',
+        content: completion.text,
+        toolCalls: completion.toolCalls,
+      });
+      for (const call of completion.toolCalls) {
+        messages.push({
+          role: 'tool',
+          toolCallId: call.id,
+          content: await this.resultOf(call, tools, run),
+        });
+      }
+    }
+    return null;
+  }
+
+  private async resultOf(
+    call: LlmToolCall,
+    tools: ToolOutput[],
+    run: AgentRun,
+  ): Promise<string> {
+    const tool = tools.find((candidate) => candidate.name === call.name);
+    if (!tool) return JSON.stringify({ error: `unknown tool ${call.name}` });
+
+    const contact = await this.getConversationContact.execute({
+      conversationId: run.conversationId,
     });
-    return completion.text;
+    const { content } = await this.callTool.execute({
+      toolId: tool.id,
+      arguments: call.arguments,
+      agentRunId: run.id,
+      conversation: { id: run.conversationId },
+      contact,
+    });
+    return content;
   }
 
   private async discard(
@@ -160,6 +217,14 @@ const DISCARD_REASON: Record<
   sending_paused: 'sending_paused',
   daily_limit_reached: 'daily_limit_reached',
 };
+
+function toLlmTool(tool: ToolOutput): LlmToolDefinition {
+  return {
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.parameters,
+  };
+}
 
 function toLlmMessage(message: ConversationHistoryMessage): LlmMessage {
   // The human answers from the business number, so for the model both humans and the agent are the assistant side.

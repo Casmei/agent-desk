@@ -103,4 +103,10 @@ describe('ContactRepository', () => {
       await repository.findByAddress(otherConnectionId, contact.address),
     ).toBeNull();
   });
+
+  it('finds a contact by its id', async () => {
+    const contact = await repository.addIfAbsent(aContact(await aConnection()));
+
+    expect(await repository.findById(contact.id)).toEqual(contact);
+  });
 });
