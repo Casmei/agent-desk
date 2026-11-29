@@ -154,3 +154,16 @@ A skill (`Skill`): bloco de instrução nomeado e reutilizável. Não pertence a
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
 Índices: `skills_name_key` (único). Um nome repetido é recusado com 409.
+
+### `agent_skills` (módulo `agent`, M3.3)
+
+A associação entre agente e skill (n:n). Uma linha por skill associada a um agente.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no repositório: a associação não tem entidade de domínio. |
+| `agent_id` | `uuid` | FK para `agents`, `on delete cascade`. |
+| `skill_id` | `uuid` | FK para `skills`, `on delete cascade`: remover a skill remove as associações. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. `created_at` dá a ordem das skills nas instruções do agente. |
+
+Índices: `agent_skills_agent_id_skill_id_key` (único), que torna a associação idempotente e cobre a FK do agente, e `agent_skills_skill_id_idx`, para a FK da skill.

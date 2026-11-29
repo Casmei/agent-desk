@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { agentInstructions } from './agent-instructions.js';
+import { Agent } from './agent.entity.js';
+import { Skill } from './skill.entity.js';
+
+const agent = Agent.create({
+  name: 'Atendente da loja',
+  model: 'openai/gpt-4o-mini',
+  instructions: 'Você atende os clientes da loja.',
+});
+
+describe('agentInstructions', () => {
+  it('puts each skill after the agent instructions, as a titled section', () => {
+    const exchanges = Skill.create({
+      name: 'Política de trocas',
+      instructions: 'Trocas em até 7 dias com nota fiscal.',
+    });
+    const hours = Skill.create({
+      name: 'Horário',
+      instructions: 'Abrimos de segunda a sábado, das 9h às 18h.',
+    });
+
+    expect(agentInstructions(agent, [exchanges, hours])).toBe(
+      [
+        'Você atende os clientes da loja.',
+        '## Política de trocas',
+        'Trocas em até 7 dias com nota fiscal.',
+        '## Horário',
+        'Abrimos de segunda a sábado, das 9h às 18h.',
+      ].join('\n\n'),
+    );
+  });
+
+  it('is only the agent instructions when no skill is associated', () => {
+    expect(agentInstructions(agent, [])).toBe(
+      'Você atende os clientes da loja.',
+    );
+  });
+});
