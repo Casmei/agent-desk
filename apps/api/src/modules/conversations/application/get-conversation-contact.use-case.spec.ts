@@ -18,6 +18,8 @@ function getWith(found: Conversation | null) {
     findByContact: async () => null,
     destinationOf: async () => null,
     addIfAbsent: async (conversation) => conversation,
+    lastAgentOf: async () => null,
+    changeOwner: async () => {},
   };
   const contacts: ContactPort = {
     findById: async () => maria,
