@@ -57,8 +57,14 @@ export class ConversationRepository implements ConversationPort {
     });
     if (added) return conversation;
 
-    // The insert only skips when the row exists, so the lookup always finds it.
-    return (await this.findByContact(conversation.contactId)) as Conversation;
+    // The insert only skips when the row exists, so the lookup finds it unless it lost its open ownership.
+    const existing = await this.findByContact(conversation.contactId);
+    if (!existing) {
+      throw new Error(
+        `Conversation of contact ${conversation.contactId} has no current owner`,
+      );
+    }
+    return existing;
   }
 
   private async findOne(where: SQL): Promise<Conversation | null> {

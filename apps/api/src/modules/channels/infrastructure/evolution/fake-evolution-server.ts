@@ -10,12 +10,16 @@ export interface FakeEvolutionServer {
     headers: IncomingHttpHeaders;
     body: unknown;
   }[];
-  respond(path: string, status: number, body: unknown): void;
+  /** `delayMs` holds the answer, like Evolution does while it shows typing. */
+  respond(path: string, status: number, body: unknown, delayMs?: number): void;
   close(): Promise<void>;
 }
 
 export async function startFakeEvolution(): Promise<FakeEvolutionServer> {
-  const responses = new Map<string, { status: number; body: unknown }>();
+  const responses = new Map<
+    string,
+    { status: number; body: unknown; delayMs: number }
+  >();
   const requests: FakeEvolutionServer['requests'] = [];
   const server: Server = createServer(async (req, res) => {
     const path = req.url ?? '';
@@ -27,7 +31,12 @@ export async function startFakeEvolution(): Promise<FakeEvolutionServer> {
       headers: req.headers,
       body: raw ? JSON.parse(raw) : undefined,
     });
-    const response = responses.get(path) ?? { status: 404, body: {} };
+    const response = responses.get(path) ?? {
+      status: 404,
+      body: {},
+      delayMs: 0,
+    };
+    await new Promise((resolve) => setTimeout(resolve, response.delayMs));
     res.writeHead(response.status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(response.body));
   });
@@ -37,7 +46,8 @@ export async function startFakeEvolution(): Promise<FakeEvolutionServer> {
   return {
     baseUrl: `http://127.0.0.1:${port}`,
     requests,
-    respond: (path, status, body) => responses.set(path, { status, body }),
+    respond: (path, status, body, delayMs = 0) =>
+      responses.set(path, { status, body, delayMs }),
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }
