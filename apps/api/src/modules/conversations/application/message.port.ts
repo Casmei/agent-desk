@@ -1,4 +1,8 @@
-import type { Message, MessageStatus } from '../domain/message.entity.js';
+import type {
+  Message,
+  MessageAuthor,
+  MessageStatus,
+} from '../domain/message.entity.js';
 
 export interface MessageDelivery {
   messageId: string;
@@ -10,6 +14,12 @@ export interface MessageDelivery {
 
 export interface ContactMessage {
   id: string;
+  content: string;
+  sentAt: Date;
+}
+
+export interface ConversationHistoryMessage {
+  author: MessageAuthor;
   content: string;
   sentAt: Date;
 }
@@ -26,6 +36,12 @@ export abstract class MessagePort {
     conversationId: string,
     sentAfter: Date | null,
   ): Promise<ContactMessage[]>;
+  /** The last `limit` messages sent up to `until`, oldest first. */
+  abstract historyOf(
+    conversationId: string,
+    until: Date,
+    limit: number,
+  ): Promise<ConversationHistoryMessage[]>;
   abstract recordDelivery(
     messageId: string,
     outcome: DeliveryOutcome,

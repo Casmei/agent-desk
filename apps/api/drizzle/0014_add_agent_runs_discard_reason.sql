@@ -1,0 +1,2 @@
+ALTER TABLE "agent_runs" ADD COLUMN "discard_reason" text;--> statement-breakpoint
+ALTER TABLE "agent_runs" ADD CONSTRAINT "agent_runs_status_discard_reason_check" CHECK (("agent_runs"."status" = 'discarded') = ("agent_runs"."discard_reason" is not null));

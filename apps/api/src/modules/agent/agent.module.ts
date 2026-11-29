@@ -27,6 +27,8 @@ import { SkillPort } from './application/skill.port.js';
 import { UpdateSkill } from './application/update-skill.use-case.js';
 import { SkillRepository } from './infrastructure/skill.repository.js';
 import { SkillsController } from './interface/skills.controller.js';
+import { DeliverAgentReply } from './application/deliver-agent-reply.use-case.js';
+import { ExecuteAgentRun } from './application/execute-agent-run.use-case.js';
 import { FindAgentForNewConversations } from './application/find-agent-for-new-conversations.use-case.js';
 import { ListAgents } from './application/list-agents.use-case.js';
 import { UpdateAgent } from './application/update-agent.use-case.js';
@@ -58,6 +60,8 @@ import { LlmProviderKeysController } from './interface/llm-provider-keys.control
     FindAgentForNewConversations,
     OpenDebounceWindow,
     CloseDebounceWindow,
+    ExecuteAgentRun,
+    DeliverAgentReply,
     DebounceWindowConsumer,
     { provide: DebounceWindowPort, useClass: DebounceWindowQueue },
     { provide: AgentRunPort, useClass: AgentRunRepository },

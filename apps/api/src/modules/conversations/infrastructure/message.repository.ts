@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lte } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import {
   type ContactMessage,
+  type ConversationHistoryMessage,
   type DeliveryOutcome,
   type MessageDelivery,
   MessagePort,
@@ -62,6 +63,29 @@ export class MessageRepository implements MessagePort {
         ),
       )
       .orderBy(asc(messages.sentAt), asc(messages.id));
+  }
+
+  async historyOf(
+    conversationId: string,
+    until: Date,
+    limit: number,
+  ): Promise<ConversationHistoryMessage[]> {
+    const latestFirst = await this.database.db
+      .select({
+        author: messages.author,
+        content: messages.content,
+        sentAt: messages.sentAt,
+      })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          lte(messages.sentAt, until),
+        ),
+      )
+      .orderBy(desc(messages.sentAt), desc(messages.id))
+      .limit(limit);
+    return latestFirst.reverse();
   }
 
   async recordDelivery(

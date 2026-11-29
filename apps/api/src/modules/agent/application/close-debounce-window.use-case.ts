@@ -1,11 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { GetConversationOwner } from '../../conversations/application/get-conversation-owner.use-case.js';
 import { ListContactMessages } from '../../conversations/application/list-contact-messages.use-case.js';
-import { AgentRun } from '../domain/agent-run.entity.js';
+import { AGENT_RUN_TIMEOUT_MS, AgentRun } from '../domain/agent-run.entity.js';
 import { AgentRunPort } from './agent-run.port.js';
+import {
+  type AgentRunExecuted,
+  ExecuteAgentRun,
+} from './execute-agent-run.use-case.js';
 
 export type DebounceWindowClosed =
-  | { outcome: 'agent_run_started'; agentRunId: string; messageIds: string[] }
+  | {
+      outcome: 'agent_run_started';
+      agentRunId: string;
+      messageIds: string[];
+      executed: AgentRunExecuted;
+    }
   | { outcome: 'owner_is_human' }
   | { outcome: 'no_new_message' }
   | { outcome: 'agent_run_in_progress' };
@@ -18,6 +27,7 @@ export class CloseDebounceWindow {
     private readonly getConversationOwner: GetConversationOwner,
     private readonly listContactMessages: ListContactMessages,
     private readonly agentRuns: AgentRunPort,
+    private readonly executeAgentRun: ExecuteAgentRun,
   ) {}
 
   async execute({
@@ -50,6 +60,10 @@ export class CloseDebounceWindow {
     const last = batch.at(-1);
     if (!last) return { outcome: 'no_new_message' };
 
+    await this.agentRuns.failStale(
+      conversationId,
+      new Date(Date.now() - AGENT_RUN_TIMEOUT_MS),
+    );
     const run = AgentRun.start({
       conversationId,
       agentId: owner.agentId,
@@ -58,10 +72,12 @@ export class CloseDebounceWindow {
     if (!(await this.agentRuns.startIfIdle(run))) {
       return { outcome: 'agent_run_in_progress' };
     }
+    const executed = await this.executeAgentRun.execute(run);
     return {
       outcome: 'agent_run_started',
       agentRunId: run.id,
       messageIds: batch.map((message) => message.id),
+      executed,
     };
   }
 }

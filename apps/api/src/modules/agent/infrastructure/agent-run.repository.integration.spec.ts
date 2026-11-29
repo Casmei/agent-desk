@@ -110,4 +110,36 @@ describe('AgentRunRepository', () => {
       batchUntil: new Date(1000),
     });
   });
+
+  it('frees the conversation once the run is finished', async () => {
+    const run = aRun(new Date(1000));
+    await repository.startIfIdle(run);
+
+    await repository.finish(run.complete());
+
+    expect(await repository.startIfIdle(aRun(new Date(2000)))).toBe(true);
+    expect(await repository.lastOf(conversationId)).toMatchObject({
+      batchUntil: new Date(2000),
+    });
+  });
+
+  it('fails a run that has been running since before a moment', async () => {
+    const stuck = aRun(new Date(1000));
+    await repository.startIfIdle(stuck);
+
+    await repository.failStale(conversationId, new Date(Date.now() + 1000));
+
+    const [row] = await database.db.select().from(agentRuns);
+    expect(row).toMatchObject({ id: stuck.id, status: 'failed' });
+    expect(row?.finishedAt).toBeInstanceOf(Date);
+  });
+
+  it('leaves a recent running run alone', async () => {
+    await repository.startIfIdle(aRun(new Date(1000)));
+
+    await repository.failStale(conversationId, new Date(Date.now() - 60_000));
+
+    const [row] = await database.db.select().from(agentRuns);
+    expect(row?.status).toBe('running');
+  });
 });
