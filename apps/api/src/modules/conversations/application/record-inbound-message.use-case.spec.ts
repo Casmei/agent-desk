@@ -70,6 +70,8 @@ function recordWith({
       touched.push({ conversationId, sentAt });
     },
     list: async () => [],
+    findSummary: async () => null,
+    ownershipsOf: async () => [],
   };
   const messages: MessagePort = {
     hasExternalId: async () => false,
@@ -79,6 +81,7 @@ function recordWith({
     countAgentMessagesSince: async () => 0,
     findDelivery: async () => null,
     recordDelivery: async () => {},
+    messagesOf: async () => [],
     addIfAbsent: async (message) => {
       added.messages.push(message);
       return !alreadyRecorded;

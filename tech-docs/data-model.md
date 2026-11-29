@@ -120,7 +120,7 @@ A mensagem (`Message`) de uma conversa. Única por conexão e id externo.
 | `sent_at` | `timestamptz` | Hora do envio no canal (na Evolution, o `messageTimestamp`); numa mensagem de saída, a hora em que ela foi criada para envio. Dá a ordem da conversa. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_idx`, para a FK da conversa e a leitura das mensagens de uma conversa.
+Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_sent_at_id_idx` (`conversation_id, sent_at desc, id desc`), para a FK da conversa, a leitura das mensagens de uma conversa e o cursor da thread do inbox.
 
 ### `sending_guard_settings` (módulo `sending-guards`, M2.1)
 

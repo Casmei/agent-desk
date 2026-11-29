@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  ConversationListItem,
+  ConversationSummary,
   ConversationPort,
 } from './conversation.port.js';
 import { ListConversations } from './list-conversations.use-case.js';
 
-function anItem(id: string, lastMessageAt: string): ConversationListItem {
+function anItem(id: string, lastMessageAt: string): ConversationSummary {
   return {
     id,
+    channelConnectionId: '00000000-0000-7000-8000-000000000001',
     lastMessageAt: new Date(lastMessageAt),
     contact: {
       id: `contact-${id}`,
@@ -25,7 +26,7 @@ function anItem(id: string, lastMessageAt: string): ConversationListItem {
   };
 }
 
-function listWith(stored: ConversationListItem[]) {
+function listWith(stored: ConversationSummary[]) {
   const conversations: ConversationPort = {
     findById: async () => null,
     findByContact: async () => null,
@@ -35,6 +36,8 @@ function listWith(stored: ConversationListItem[]) {
     changeOwner: async () => {},
     touch: async () => {},
     list: async (query) => stored.slice(0, query.limit),
+    findSummary: async () => null,
+    ownershipsOf: async () => [],
   };
   return { list: new ListConversations(conversations) };
 }

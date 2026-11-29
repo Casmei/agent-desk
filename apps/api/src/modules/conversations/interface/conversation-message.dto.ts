@@ -1,0 +1,46 @@
+import { ApiProperty } from '@nestjs/swagger';
+import type { ConversationMessage } from '../application/message.port.js';
+import type {
+  MessageAuthor,
+  MessageDirection,
+  MessageStatus,
+} from '../domain/message.entity.js';
+
+export class ConversationMessageResponseDto implements ConversationMessage {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: ['inbound', 'outbound'] })
+  direction!: MessageDirection;
+
+  @ApiProperty({ enum: ['contact', 'agent', 'human'] })
+  author!: MessageAuthor;
+
+  @ApiProperty({ example: 'Tem o tênis 38 na cor preta?' })
+  content!: string;
+
+  @ApiProperty({ description: 'Áudio que o MVP não guarda nem transcreve.' })
+  isAudio!: boolean;
+
+  @ApiProperty({ enum: ['received', 'pending', 'sent', 'failed'] })
+  status!: MessageStatus;
+
+  @ApiProperty()
+  sentAt!: Date;
+}
+
+export class ConversationMessagePageResponseDto {
+  @ApiProperty({
+    type: [ConversationMessageResponseDto],
+    description: 'Da mais nova para a mais antiga.',
+  })
+  items!: ConversationMessageResponseDto[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Cursor da página com as mensagens anteriores; nulo na página com a mais antiga.',
+  })
+  nextCursor!: string | null;
+}

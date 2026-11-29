@@ -22,6 +22,8 @@ function getWith(found: Conversation | null) {
     changeOwner: async () => {},
     touch: async () => {},
     list: async () => [],
+    findSummary: async () => null,
+    ownershipsOf: async () => [],
   };
   const contacts: ContactPort = {
     findById: async () => maria,

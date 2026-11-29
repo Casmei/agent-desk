@@ -32,6 +32,8 @@ function sendWith(found: Conversation | null) {
       touched.push({ conversationId, sentAt });
     },
     list: async () => [],
+    findSummary: async () => null,
+    ownershipsOf: async () => [],
   };
   const messages: MessagePort = {
     hasExternalId: async () => false,
@@ -41,6 +43,7 @@ function sendWith(found: Conversation | null) {
     countAgentMessagesSince: async () => 0,
     findDelivery: async () => null,
     recordDelivery: async () => {},
+    messagesOf: async () => [],
     addIfAbsent: async (message) => {
       added.push(message);
       return true;

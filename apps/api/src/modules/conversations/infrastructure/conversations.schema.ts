@@ -120,6 +120,11 @@ export const messages = pgTable(
       table.channelConnectionId,
       table.externalId,
     ),
-    index('messages_conversation_id_idx').on(table.conversationId),
+    // Covers the conversation FK and pages the thread by (sent_at, id).
+    index('messages_conversation_id_sent_at_id_idx').on(
+      table.conversationId,
+      table.sentAt.desc(),
+      table.id.desc(),
+    ),
   ],
 );
