@@ -43,6 +43,13 @@
       "when": 1795910425332,
       "tag": "0005_create_sending_guard_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795914860754,
+      "tag": "0006_create_llm_provider_keys",
+      "breakpoints": true
     }
   ]
 }

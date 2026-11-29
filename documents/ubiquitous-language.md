@@ -42,6 +42,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Gasto | `Usage` | Custo e tokens de chamadas ao modelo. |
 | Limite de gasto | `SpendingLimit` | Teto por conversa e por agente/dia. |
 | Provedor de modelo | `LlmProvider` | Interface para chamar o modelo. OpenRouter é a primeira implementação. |
+| Chave do provedor de modelo | `LlmProviderKey` | A chave de API que o usuário cadastra para o sistema chamar o modelo (no MVP, a do OpenRouter). Uma por provedor, guardada cifrada e nunca devolvida. |
 
 ## Valores enumerados
 
