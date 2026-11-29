@@ -12,6 +12,8 @@ export abstract class ConversationPort {
   ): Promise<{ channelConnectionId: string; contactAddress: string } | null>;
   /** Returns the conversation already stored for the same contact, if there is one. */
   abstract addIfAbsent(conversation: Conversation): Promise<Conversation>;
+  /** The agent of the most recent agent ownership, open or closed. */
+  abstract lastAgentOf(conversationId: string): Promise<string | null>;
   /** Closes the open ownership and opens one for the new owner, in one transaction. */
   abstract changeOwner(
     conversationId: string,

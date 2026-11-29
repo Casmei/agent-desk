@@ -165,4 +165,31 @@ describe('ConversationRepository', () => {
     ]);
     expect(ownerships[1]?.startedAt).toEqual(ownerships[0]?.endedAt);
   });
+
+  it('finds the last agent that owned the conversation', async () => {
+    const contact = await aContact();
+    const agent = Agent.create({
+      name: 'Atendente da loja',
+      model: 'openai/gpt-4o-mini',
+      instructions: 'Você atende os clientes da loja.',
+    });
+    await app.get(AgentRepository).save(agent);
+    const started = await repository.addIfAbsent(
+      Conversation.start({
+        channelConnectionId: contact.channelConnectionId,
+        contactId: contact.id,
+        owner: { type: 'human' },
+      }),
+    );
+
+    expect(await repository.lastAgentOf(started.id)).toBeNull();
+
+    await repository.changeOwner(started.id, {
+      type: 'agent',
+      agentId: agent.id,
+    });
+    await repository.changeOwner(started.id, { type: 'human' });
+
+    expect(await repository.lastAgentOf(started.id)).toBe(agent.id);
+  });
 });

@@ -42,7 +42,7 @@ flowchart TD
 2. **Eco ou humano.** Toda mensagem que o sistema envia é registrada com o id externo (ver [`reply-delivery.md`](reply-delivery.md)). Se a mensagem que chegou tem o id externo de uma mensagem enviada pelo sistema, é o **eco**: é reconhecida e ignorada, sem `HumanTakeover`.
 3. **`HumanTakeover`.** Se a mensagem não foi enviada pelo sistema, o humano falou. A mensagem é gravada com autor `human`, o dono da conversa passa a ser humano e o `ConversationHandedOff` é emitido. Uma `AgentRun` em andamento nessa conversa é descartada com o motivo `human_takeover`, e a execução também confere o dono antes de começar e antes de enviar.
 4. **Agente inerte.** Enquanto o dono da conversa é humano, as mensagens do contato são gravadas normalmente, e o agente não abre `DebounceWindow`, não inicia `AgentRun` e não envia nada.
-5. **`Release`.** O humano devolve a conversa ao agente por um endpoint da API (no futuro, um botão). O dono da conversa passa a ser o agente, e uma mensagem nova do contato volta a abrir a `DebounceWindow`.
+5. **`Release`.** O humano devolve a conversa ao agente por um endpoint da API (no futuro, um botão). O dono da conversa passa a ser o último agente que foi dono dela, e uma mensagem nova do contato volta a abrir a `DebounceWindow`.
 
 ## Casos de borda
 
