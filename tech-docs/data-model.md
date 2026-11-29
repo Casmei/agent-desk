@@ -141,3 +141,29 @@ O agente (`Agent`). No MVP, no máximo uma linha; a regra fica no caso de uso `C
 | `max_interruptions` | `integer` | Máximo de interrupções seguidas por conversa. Padrão 3. |
 | `takes_new_conversations` | `boolean` | Se o agente assume as conversas novas. Padrão `true`. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+### `skills` (módulo `agent`, M3.3)
+
+A skill (`Skill`): bloco de instrução nomeado e reutilizável. Não pertence a um agente: a associação fica numa tabela à parte, para a mesma skill servir a vários agentes.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `name` | `text` | Nome da skill, até 100 caracteres. Vira o título da seção nas instruções do agente. |
+| `instructions` | `text` | O bloco de instrução, até 20 mil caracteres. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `skills_name_key` (único). Um nome repetido é recusado com 409.
+
+### `agent_skills` (módulo `agent`, M3.3)
+
+A associação entre agente e skill (n:n). Uma linha por skill associada a um agente.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no repositório: a associação não tem entidade de domínio. |
+| `agent_id` | `uuid` | FK para `agents`, `on delete cascade`. |
+| `skill_id` | `uuid` | FK para `skills`, `on delete cascade`: remover a skill remove as associações. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. `created_at` dá a ordem das skills nas instruções do agente. |
+
+Índices: `agent_skills_agent_id_skill_id_key` (único), que torna a associação idempotente e cobre a FK do agente, e `agent_skills_skill_id_idx`, para a FK da skill.

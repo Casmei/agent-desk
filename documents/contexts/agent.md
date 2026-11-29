@@ -43,7 +43,7 @@ Entidades tracejadas pertencem a outro contexto.
 ## Entidades e regras
 
 - **`Agent`**: nome, modelo, instruções, skills, ferramentas, limites e parâmetros.
-- **`Skill`**: bloco de instrução nomeado e reutilizável, associado ao agente.
+- **`Skill`**: bloco de instrução nomeado e reutilizável, associado ao agente. Tem nome (único) e instruções. A API de gestão cria em `POST /skills`, lista em `GET /skills`, atualiza em `PATCH /skills/:skillId` e remove em `DELETE /skills/:skillId`.
 - **`DebounceWindow`**: tempo de espera para juntar mensagens seguidas do contato.
 - **`AgentRun`**: um ciclo do agente sobre um lote de mensagens (chamadas ao modelo, ferramentas, resposta, custo).
 - **`AgentRunDiscarded`**: execução que não enviou, com motivo (`superseded_by_new_message` ou `human_takeover`).
@@ -61,6 +61,7 @@ Regras:
 - Antes de enviar a resposta, e depois da espera da digitação, o dono da conversa é verificado **mais uma vez**. Se mudou, a resposta não sai.
 - Toda execução que não chega a enviar é registrada como **descartada**, com o motivo e os tokens e o custo gastos.
 - **Contexto** da execução: instruções do agente, skills, as últimas N mensagens da conversa e a descrição das ferramentas.
+- **Skills do agente:** a skill é associada em `PUT /agents/:agentId/skills/:skillId` e desassociada em `DELETE` na mesma rota, sem ser apagada; `GET /agents/:agentId/skills` lista as associadas. Nas instruções do agente, cada skill associada vira uma seção `## <nome>` depois do texto-base, na ordem em que foi associada. Uma skill desassociada não aparece. Remover a skill remove as associações dela.
 - O modelo pode chamar ferramentas em sequência até o máximo de iterações por execução. Passou disso, a execução termina e é feito handoff para humano.
 - A resposta final é enviada pelo conector como texto.
 - Sem frameworks de agente: a chamada é direta à API compatível com OpenAI do OpenRouter, atrás da interface `LlmProvider`.
