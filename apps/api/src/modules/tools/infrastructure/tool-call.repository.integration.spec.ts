@@ -138,4 +138,40 @@ describe('ToolCallRepository', () => {
       durationMs: 42,
     });
   });
+
+  it('lists the tool calls of the given agent runs in call order', async () => {
+    const otherRunId = '00000000-0000-7000-8000-0000000000f7';
+    const now = new Date();
+    await database.db.insert(agentRuns).values({
+      id: otherRunId,
+      conversationId,
+      agentId,
+      status: 'completed',
+      batchUntil: now,
+      startedAt: now,
+      finishedAt: now,
+      discardReason: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const callAt = (runId: string, toolName: string, at: number) =>
+      new ToolCall({
+        ...ToolCall.record({
+          agentRunId: runId,
+          toolId: null,
+          toolName,
+          arguments: {},
+          outcome: { status: 'succeeded', response: '{}' },
+          durationMs: 1,
+        }),
+        createdAt: new Date(at),
+      });
+    await repository.save(callAt(agentRunId, 'second', 2000));
+    await repository.save(callAt(agentRunId, 'first', 1000));
+    await repository.save(callAt(otherRunId, 'from_another_run', 1500));
+
+    const listed = await repository.findByAgentRunIds([agentRunId]);
+
+    expect(listed.map((call) => call.toolName)).toEqual(['first', 'second']);
+  });
 });

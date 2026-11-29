@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { asc, inArray } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { ToolCallPort } from '../application/tool-call.port.js';
-import type { ToolCall } from '../domain/tool-call.entity.js';
+import { ToolCall } from '../domain/tool-call.entity.js';
 import { toolCalls } from './tool-calls.schema.js';
 
 @Injectable()
@@ -22,5 +23,14 @@ export class ToolCallRepository implements ToolCallPort {
       createdAt: toolCall.createdAt,
       updatedAt: toolCall.updatedAt,
     });
+  }
+
+  async findByAgentRunIds(agentRunIds: string[]): Promise<ToolCall[]> {
+    const rows = await this.database.db
+      .select()
+      .from(toolCalls)
+      .where(inArray(toolCalls.agentRunId, agentRunIds))
+      .orderBy(asc(toolCalls.createdAt), asc(toolCalls.id));
+    return rows.map((row) => new ToolCall(row));
   }
 }
