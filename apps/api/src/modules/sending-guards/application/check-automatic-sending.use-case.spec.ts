@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import type { CountAgentMessagesSince } from '../../conversations/application/count-agent-messages-since.use-case.js';
+import type { GetConversationDestination } from '../../conversations/application/get-conversation-destination.use-case.js';
+import { SendingGuardSettings } from '../domain/sending-guard-settings.entity.js';
+import { CheckAutomaticSending } from './check-automatic-sending.use-case.js';
+import type { SendingGuardSettingsPort } from './sending-guard-settings.port.js';
+
+const channelConnectionId = '00000000-0000-7000-8000-000000000001';
+
+function checkWith({
+  settings,
+  sentToday = 0,
+}: {
+  settings: SendingGuardSettings | null;
+  sentToday?: number;
+}) {
+  const counted: { channelConnectionId: string; since: Date }[] = [];
+  const stored: SendingGuardSettingsPort = {
+    findByChannelConnection: async () => settings,
+    save: async () => {},
+  };
+  const getConversationDestination = {
+    execute: async () => ({
+      channelConnectionId,
+      contactAddress: '100000000000001@lid',
+    }),
+  } as unknown as GetConversationDestination;
+  const countAgentMessagesSince = {
+    execute: async (input: { channelConnectionId: string; since: Date }) => {
+      counted.push(input);
+      return sentToday;
+    },
+  } as unknown as CountAgentMessagesSince;
+  return {
+    check: new CheckAutomaticSending(
+      stored,
+      getConversationDestination,
+      countAgentMessagesSince,
+    ),
+    counted,
+  };
+}
+
+describe('CheckAutomaticSending', () => {
+  it('allows the send under the default guards', async () => {
+    const { check } = checkWith({ settings: null });
+
+    expect(await check.execute({ conversationId: 'c1' })).toBe('allowed');
+  });
+
+  it('blocks every automatic send while the pause is on', async () => {
+    const { check } = checkWith({
+      settings: SendingGuardSettings.defaults(channelConnectionId).update({
+        automaticSendingPaused: true,
+      }),
+    });
+
+    expect(await check.execute({ conversationId: 'c1' })).toBe('paused');
+  });
+
+  it('blocks the send once the daily limit of the connection is reached', async () => {
+    const { check, counted } = checkWith({
+      settings: SendingGuardSettings.defaults(channelConnectionId).update({
+        dailyLimit: 2,
+        timeZone: 'America/Manaus',
+      }),
+      sentToday: 2,
+    });
+
+    expect(await check.execute({ conversationId: 'c1' })).toBe(
+      'daily_limit_reached',
+    );
+    expect(counted[0]?.channelConnectionId).toBe(channelConnectionId);
+    expect(Date.now() - (counted[0]?.since.getTime() ?? 0)).toBeLessThan(
+      24 * 60 * 60 * 1000,
+    );
+  });
+
+  it('allows the send below the daily limit', async () => {
+    const { check } = checkWith({
+      settings: SendingGuardSettings.defaults(channelConnectionId).update({
+        dailyLimit: 2,
+      }),
+      sentToday: 1,
+    });
+
+    expect(await check.execute({ conversationId: 'c1' })).toBe('allowed');
+  });
+});

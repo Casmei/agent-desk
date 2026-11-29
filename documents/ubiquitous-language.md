@@ -104,6 +104,8 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 
 - `superseded_by_new_message`: chegou mensagem nova do contato antes de a execução enviar.
 - `human_takeover`: o humano assumiu a conversa.
+- `sending_paused`: a pausa dos envios automáticos da conexão estava ligada.
+- `daily_limit_reached`: a conexão já tinha atingido o limite de envios automáticos do dia.
 
 ### Escopo de gasto (`scope` de `SpendingLimitReached`)
 

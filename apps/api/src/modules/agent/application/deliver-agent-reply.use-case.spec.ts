@@ -3,6 +3,7 @@ import type { GetConversationOwner } from '../../conversations/application/get-c
 import type { ListContactMessages } from '../../conversations/application/list-contact-messages.use-case.js';
 import type { SendConversationMessage } from '../../conversations/application/send-conversation-message.use-case.js';
 import type { ShowTyping } from '../../conversations/application/show-typing.use-case.js';
+import type { CheckAutomaticSending } from '../../sending-guards/application/check-automatic-sending.use-case.js';
 import { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
 
 const conversationId = '00000000-0000-7000-8000-0000000000c1';
@@ -13,8 +14,15 @@ const batchUntil = new Date(1795800000_000);
 function deliverWith(
   owner: Awaited<ReturnType<GetConversationOwner['execute']>>,
   newMessageArrives = false,
+  sending: 'allowed' | 'paused' | 'daily_limit_reached' = 'allowed',
 ) {
   const steps: string[] = [];
+  const checkAutomaticSending = {
+    execute: async () => {
+      steps.push(`guards ${sending}`);
+      return sending;
+    },
+  } as unknown as CheckAutomaticSending;
   const listContactMessages = {
     execute: async () => {
       steps.push('new messages checked');
@@ -47,6 +55,7 @@ function deliverWith(
   } as unknown as SendConversationMessage;
   return {
     deliver: new DeliverAgentReply(
+      checkAutomaticSending,
       showTyping,
       listContactMessages,
       getConversationOwner,
@@ -77,11 +86,12 @@ describe('DeliverAgentReply', () => {
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(999);
-    expect(steps).toEqual(['typing 1000']);
+    expect(steps).toEqual(['guards allowed', 'typing 1000']);
     await vi.advanceTimersByTimeAsync(1);
 
     expect(await delivering).toBe('sent');
     expect(steps).toEqual([
+      'guards allowed',
       'typing 1000',
       'new messages checked',
       'owner checked',
@@ -101,6 +111,7 @@ describe('DeliverAgentReply', () => {
 
     expect(await delivering).toBe('owner_is_human');
     expect(steps).toEqual([
+      'guards allowed',
       'typing 1000',
       'new messages checked',
       'owner checked',
@@ -121,7 +132,11 @@ describe('DeliverAgentReply', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await delivering).toBe('superseded');
-    expect(steps).toEqual(['typing 1000', 'new messages checked']);
+    expect(steps).toEqual([
+      'guards allowed',
+      'typing 1000',
+      'new messages checked',
+    ]);
   });
 
   it('sends anyway when the run can no longer be interrupted', async () => {
@@ -139,5 +154,39 @@ describe('DeliverAgentReply', () => {
 
     expect(await delivering).toBe('sent');
     expect(steps).not.toContain('new messages checked');
+  });
+
+  it('neither types nor sends while the automatic sending is paused', async () => {
+    const { deliver, steps } = deliverWith(
+      { type: 'agent', agentId: 'agent-id' },
+      false,
+      'paused',
+    );
+
+    expect(
+      await deliver.execute({
+        conversationId,
+        text: reply,
+        interruptibleAfter: batchUntil,
+      }),
+    ).toBe('sending_paused');
+    expect(steps).toEqual(['guards paused']);
+  });
+
+  it('neither types nor sends once the daily limit is reached', async () => {
+    const { deliver, steps } = deliverWith(
+      { type: 'agent', agentId: 'agent-id' },
+      false,
+      'daily_limit_reached',
+    );
+
+    expect(
+      await deliver.execute({
+        conversationId,
+        text: reply,
+        interruptibleAfter: batchUntil,
+      }),
+    ).toBe('daily_limit_reached');
+    expect(steps).toEqual(['guards daily_limit_reached']);
   });
 });

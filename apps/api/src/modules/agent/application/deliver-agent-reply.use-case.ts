@@ -3,13 +3,20 @@ import { GetConversationOwner } from '../../conversations/application/get-conver
 import { ListContactMessages } from '../../conversations/application/list-contact-messages.use-case.js';
 import { SendConversationMessage } from '../../conversations/application/send-conversation-message.use-case.js';
 import { ShowTyping } from '../../conversations/application/show-typing.use-case.js';
+import { CheckAutomaticSending } from '../../sending-guards/application/check-automatic-sending.use-case.js';
 import { typingDelayMs } from '../domain/typing-simulation.js';
 
-export type AgentReplyDelivered = 'sent' | 'owner_is_human' | 'superseded';
+export type AgentReplyDelivered =
+  | 'sent'
+  | 'owner_is_human'
+  | 'superseded'
+  | 'sending_paused'
+  | 'daily_limit_reached';
 
 @Injectable()
 export class DeliverAgentReply {
   constructor(
+    private readonly checkAutomaticSending: CheckAutomaticSending,
     private readonly showTyping: ShowTyping,
     private readonly listContactMessages: ListContactMessages,
     private readonly getConversationOwner: GetConversationOwner,
@@ -26,6 +33,13 @@ export class DeliverAgentReply {
     /** Contact messages sent after this moment stop the reply; null once the run can no longer be interrupted. */
     interruptibleAfter: Date | null;
   }): Promise<AgentReplyDelivered> {
+    // Order of an automatic send (REQ-AG-11): sending guards, typing, then the owner right before sending.
+    const sending = await this.checkAutomaticSending.execute({
+      conversationId,
+    });
+    if (sending === 'paused') return 'sending_paused';
+    if (sending === 'daily_limit_reached') return 'daily_limit_reached';
+
     const delay = typingDelayMs(text);
     await this.showTyping.execute({ conversationId, durationMs: delay });
     await new Promise((resolve) => setTimeout(resolve, delay));

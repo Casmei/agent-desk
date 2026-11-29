@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gt, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, gt, inArray, lte } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import {
   type ContactMessage,
@@ -89,6 +89,24 @@ export class MessageRepository implements MessagePort {
       ...message,
       isAudio: message.content === AUDIO_CONTENT,
     }));
+  }
+
+  async countAgentMessagesSince(
+    channelConnectionId: string,
+    since: Date,
+  ): Promise<number> {
+    const [row] = await this.database.db
+      .select({ count: count() })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.channelConnectionId, channelConnectionId),
+          eq(messages.author, 'agent'),
+          inArray(messages.status, ['pending', 'sent']),
+          gte(messages.sentAt, since),
+        ),
+      );
+    return row?.count ?? 0;
   }
 
   async recordDelivery(

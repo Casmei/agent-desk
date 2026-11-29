@@ -28,6 +28,7 @@ function sendWith(found: Conversation | null) {
   const messages: MessagePort = {
     contactMessagesOf: async () => [],
     historyOf: async () => [],
+    countAgentMessagesSince: async () => 0,
     findDelivery: async () => null,
     recordDelivery: async () => {},
     addIfAbsent: async (message) => {
