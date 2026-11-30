@@ -38,7 +38,7 @@ Entidades tracejadas pertencem a outro contexto.
 
 Regras:
 
-- **Cadastro:** `POST /tools`, `GET /tools`, `PATCH /tools/:toolId` e `DELETE /tools/:toolId`. O nome segue o padrão das funções do modelo (`^[a-zA-Z0-9_-]{1,64}$`), é único e não pode ser `handoff_to_human`, reservado à `BuiltInTool` (`409`). A credencial informada precisa ser do tipo `http_header` (`404`).
+- **Cadastro:** `POST /tools`, `GET /tools`, `PATCH /tools/:toolId` e `DELETE /tools/:toolId`. O nome segue o padrão das funções do modelo (`^[a-zA-Z0-9_-]{1,64}$`), é único no negócio e não pode ser `handoff_to_human`, reservado à `BuiltInTool` (`409`). A credencial informada precisa ser do tipo `http_header` (`404`).
 - **Associação ao agente:** `PUT /agents/:agentId/tools/:toolId` associa (idempotente), `DELETE` na mesma rota desassocia sem apagar a ferramenta, e `GET /agents/:agentId/tools` lista na ordem de associação. Remover a ferramenta remove as associações.
 - O agente decide quando chamar as ferramentas associadas. O nome, a descrição e os parâmetros delas são expostos ao modelo. No M4, o pedido ao modelo lista exatamente as ferramentas associadas; a `BuiltInTool` `handoff_to_human` entra junto a partir do M6.5.
 - **URL como URI Template (RFC 6570):** os argumentos do modelo preenchem a URL, como no n8n: `https://erp.loja.com/estoque/{sku}{?cor}`. Uma URL sem marcador é chamada como está. Argumento que é objeto entra como texto JSON.

@@ -1,6 +1,6 @@
 # 0006. Token de administração em vez de login
 
-- **Status:** Aceita
+- **Status:** Substituída por [0029](0029-login-with-jwt-cookie.md)
 - **Data:** 2026-11-26
 - **Quem decidiu:** Claude.
 

@@ -27,6 +27,6 @@ O painel web (`apps/web`) começa por fora do MVP, a partir do design em `agent-
 ## Consequências
 
 - Rota ou DTO novo na API pede regenerar o SDK: com a API rodando, `pnpm --filter @agent-desk/web api:fetch-spec` (use `API_URL` se ela não estiver na porta 3000) e depois `pnpm --filter @agent-desk/web api:generate`.
-- O painel sempre chama `/api` no próprio domínio, então a API não precisa de CORS. Em desenvolvimento, o Vite encaminha `/api` para a API (`API_URL`, padrão `http://localhost:3000`). Em produção, quem faz isso é o nginx da imagem do painel (`API_UPSTREAM`); veja o [deploy](../workflow/deploy.md#5-painel-web).
+- O painel sempre chama `/api` no próprio domínio, então a API não precisa de CORS. Em desenvolvimento, o Vite encaminha `/api` para a API (`API_URL`, padrão `http://localhost:3000`). Em produção, quem faz isso é o nginx da imagem do painel (`API_UPSTREAM`); veja o [deploy](../workflow/deploy.md#8-painel-web).
 - Tela nova entra no cabeçalho (`src/components/app-header.tsx`). Os itens do design que ainda não têm tela ficam de fora.
 - Ação do design sem rota na API aparece desabilitada, com a dica "Em breve". Hoje: editar a conexão, gerar novo token do webhook e desconectar o número.

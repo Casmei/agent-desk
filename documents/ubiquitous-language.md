@@ -12,7 +12,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 |---|---|---|
 | Canal | `Channel` | Tipo de meio de comunicação (WhatsApp; no futuro, Instagram). |
 | Conector | `ChannelConnector` | Implementação de um provedor de canal (Evolution; no futuro, OpenWA, GOWA, Z-API, Meta, Baileys). Interface + adaptadores. |
-| Conexão | `ChannelConnection` | O número (ou a conta) do negócio conectado por um conector. Guarda o canal, o conector, a configuração própria da conexão (na Evolution, a instância) e aponta para a credencial que dá acesso ao provedor. |
+| Conexão | `ChannelConnection` | O número (ou o perfil) do negócio conectado por um conector. Guarda o canal, o conector, a configuração própria da conexão (na Evolution, a instância) e aponta para a credencial que dá acesso ao provedor. |
 | Status da conexão | `ChannelConnectionStatus` | O estado da conexão informado pelo provedor: `connected`, `connecting` ou `disconnected`. |
 | Entrada do canal | `ChannelInbound` | O que chega do provedor do canal (webhook) traduzido para o formato único do canal: mensagem do contato, mensagem do próprio número, grupo, ligação, status ou algo não suportado. |
 | Contato | `Contact` | A pessoa do outro lado, identificada pelo endereço no canal: um identificador opaco, escolhido pelo conector (no WhatsApp, o LID ou o JID do telefone). |
@@ -46,7 +46,11 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Gasto | `Usage` | Custo e tokens de chamadas ao modelo. |
 | Limite de gasto | `SpendingLimit` | Teto por conversa e por agente/dia. |
 | Provedor de modelo | `LlmProvider` | Interface para chamar o modelo. OpenRouter é a primeira implementação. |
-| Token de administração | `AdminToken` | O segredo único que dá acesso à API de gestão e ao painel, definido na instalação (variável `ADMIN_TOKEN`). Não há usuários nem login (veja a ADR 0006). |
+| Negócio | `Business` | O comerciante que usa o agent-desk: dono de todos os dados (conexões, credenciais, agente, conversas). Cada negócio vê só os próprios dados (veja a ADR 0028). |
+| Usuário | `User` | Uma pessoa que entra no painel com e-mail e senha. Pertence a um negócio só (veja a ADR 0029). |
+| Token de acesso | `access_token` | O JWT que o login grava num cookie e que identifica o usuário e o negócio em cada chamada à API de gestão. |
+| Operador | — | Quem administra a instalação: cria os negócios e os usuários pelas rotas de operação, com o token de administração. |
+| Token de administração | `AdminToken` | O segredo do operador, definido na instalação (variável `ADMIN_TOKEN`). Abre só as rotas de operação, não a gestão de um negócio. |
 | Credencial | `Credential` | O que dá acesso a um serviço externo (Evolution, OpenRouter): tipo, nome, configuração sem segredo e segredos guardados cifrados e nunca devolvidos. A conexão e o agente apontam para uma credencial (veja a ADR 0026). |
 | Tipo de credencial | `CredentialType` | O serviço a que a credencial dá acesso. Define o formato da configuração e dos segredos. |
 

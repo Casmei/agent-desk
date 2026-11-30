@@ -85,11 +85,14 @@ A resposta de erro é a padrão do Nest, produzida pelas [exceções HTTP nativa
 
 ## Proteção da gestão
 
-As rotas de gestão exigem o header `x-admin-token`, comparado com o token de administração da instalação. Sem o header ou com valor errado, a resposta é `401`. Regras do token em [`security.md`](security.md).
+As rotas de gestão exigem um usuário logado: o cookie `access_token`, com o JWT emitido pelo `POST /auth/login` ([ADR 0029](../decisions/0029-login-with-jwt-cookie.md)). Sem o cookie ou com cookie inválido, a resposta é `401`. Regras em [`security.md`](security.md).
 
-- **Token de administração por padrão:** o `AdminTokenGuard` (`shared/admin-token/`) é global, e toda rota exige o token.
-- **`@Public()`** só em rota realmente pública, como o `GET /health`.
-- **Rota com autenticação própria** usa um decorator composto com `applyDecorators`, como o `@WebhookTokenAuth()` do webhook do conector (veja [`security.md`](security.md)). Ele marca a rota com `OWN_AUTH_KEY` e aplica o guard próprio, e o `AdminTokenGuard` não a exige.
+- **Usuário logado por padrão:** o `AuthGuard` (`shared/auth/`) é global, e toda rota exige o cookie.
+- **O negócio vem da sessão:** o controller recebe o negócio do usuário logado pelo `@CurrentBusiness()` e o repassa ao caso de uso. Nenhuma rota de gestão recebe o negócio pelo corpo ou pela URL ([ADR 0028](../decisions/0028-multi-tenant-by-business.md)). Um recurso de outro negócio responde `404`, como um que não existe.
+- **`@Public()`** só em rota realmente pública, como o `GET /health` e o `POST /auth/login`.
+- **Rota com autenticação própria** usa um decorator composto com `applyDecorators`, que marca a rota com `OWN_AUTH_KEY` e aplica o guard próprio, e o `AuthGuard` não a exige:
+  - `@WebhookTokenAuth()` no webhook do conector (veja [`security.md`](security.md));
+  - `@AdminTokenAuth()` nas rotas de operação (`/businesses`), com o header `x-admin-token`.
 
 ## Débito técnico
 

@@ -62,6 +62,17 @@ Trilha de marcos em formato de checklist. Cada marco é testável sozinho e vira
 - [x] **M5.3** Agente inerte com dono humano. (REQ-CV-06)
 - [x] **M5.4** `Release` por API. (REQ-CV-05)
 
+## M9 Contas e acesso
+
+Feito antes do M6, para abrir o beta com cerca de 30 comerciantes na mesma instalação. O id é M9 para não renumerar as referências que já existem ("ligado no M6").
+
+**Pronto quando:** o operador cria negócios e usuários, cada usuário entra no painel com e-mail e senha, e cada negócio vê só os próprios dados.
+
+- [x] **M9.1** Negócios e usuários criados pelo operador, com o token de administração. (REQ-ST-03, REQ-ST-01)
+- [x] **M9.2** Login com e-mail e senha, cookie de acesso e limite de tentativas. (REQ-ST-04)
+- [x] **M9.3** `business_id` em todas as tabelas e em todas as consultas. (REQ-ST-05, REQ-NF-07)
+- [x] **M9.4** Login no painel. (REQ-ST-04)
+
 ## M6 Handoff e eventos
 
 **Pronto quando:** `handoff_to_human` funciona e os ouvintes `webhook` e `send_channel_message` são executados.

@@ -14,6 +14,7 @@ Convenções do banco (PostgreSQL, acessado por Drizzle). Nomes seguem o [gloss�
 | Segredos | Colunas com sufixo `*_encrypted`. Nunca em texto puro e nunca em log. |
 | Tokens emitidos pelo sistema | Colunas com sufixo `*_hash` (SHA-256). O token só aparece na resposta de criação. |
 | Índices | Índice único: `<tabela>_<colunas>_key`. Índice comum: `<tabela>_<colunas>_idx`. Toda FK tem um índice que começa por ela (o Postgres não cria sozinho); um índice único que já começa pela coluna da FK serve. |
+| Negócio | Toda tabela dos negócios tem `business_id` (FK para `businesses`), e todo repositório filtra por ele ([ADR 0028](decisions/0028-multi-tenant-by-business.md)). Uma referência para outra tabela de negócio é uma FK composta `(<pai>_id, business_id)` para a unicidade `(id, business_id)` do pai (`<tabela>_id_business_id_unique`), com o nome `<tabela>_<pai>_business_fk`. |
 | Unicidade concorrente | Quando dois pedidos podem criar a mesma linha ao mesmo tempo (por exemplo, dois webhooks seguidos do mesmo contato), o repositório grava com `insert ... on conflict do nothing` sobre o índice único e, se a linha já existia, lê a existente. |
 
 Tipos do Drizzle não saem da infraestrutura: o domínio vê entidades, não linhas.
@@ -26,6 +27,31 @@ Tipos do Drizzle não saem da infraestrutura: o domínio vê entidades, não lin
 
 ## Tabelas
 
+As tabelas dos negócios têm todas a coluna `business_id`, as FKs compostas e o índice `<tabela>_business_id_idx` descritos nas convenções. As FKs de uma linha para outra (por exemplo, `credential_id`) são compostas com o `business_id`, exceto `tool_calls.tool_id`.
+
+### `businesses` (módulo `businesses`, M9.1)
+
+O negócio (`Business`): o dono dos dados ([ADR 0028](decisions/0028-multi-tenant-by-business.md)). Criado pelo operador.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `name` | `text` | Nome do negócio, até 100 caracteres. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+### `users` (módulo `users`, M9.1)
+
+O usuário (`User`), que entra no painel com e-mail e senha ([ADR 0029](decisions/0029-login-with-jwt-cookie.md)).
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). O negócio do usuário; um usuário pertence a um negócio só. |
+| `name` | `text` | Nome do usuário, até 100 caracteres. |
+| `email` | `text` | E-mail do login, sem espaços e em minúsculas. Único na instalação (`users_email_unique`). |
+| `password_hash` | `text` | Hash `argon2` da senha. Nunca volta em resposta nem em log. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
 ### `channel_connections` (módulo `channels`, M1.1)
 
 A conexão (`ChannelConnection`): o número ou a conta do negócio conectado por um conector. O formato dos dados do conector está na [ADR 0018](decisions/0018-connector-data-in-connection.md); o acesso ao provedor fica na credencial ([ADR 0026](decisions/0026-centralized-credentials.md)).
@@ -33,6 +59,7 @@ A conexão (`ChannelConnection`): o número ou a conta do negócio conectado por
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `channel` | `text` | Canal: `whatsapp`. |
 | `connector` | `text` | Conector: `evolution`. Só a `infrastructure` e a `interface` conhecem os valores. |
 | `connector_settings` | `jsonb` | Configuração própria da conexão, sem segredos. Na Evolution: `{ instanceName }`. |
@@ -49,6 +76,7 @@ A credencial (`Credential`): o que dá acesso a um serviço externo. O formato d
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `type` | `text` | Tipo da credencial (`CredentialType`): `evolution` ou `openrouter`. |
 | `name` | `text` | Nome dado pelo usuário, até 100 caracteres. |
 | `settings` | `jsonb` | Configuração sem segredos. Na Evolution: `{ baseUrl }`. No OpenRouter: `{}`. |
@@ -64,6 +92,7 @@ O contato (`Contact`): a pessoa do outro lado, num canal, dentro de uma conexão
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `channel_connection_id` | `uuid` | FK para `channel_connections` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
 | `address` | `text` | Endereço do contato no canal, opaco para o domínio. No WhatsApp, o LID (`...@lid`) ou o JID do telefone (`...@s.whatsapp.net`). |
 | `channel_details` | `jsonb` | Dados do canal do contato (`ContactDetails`), discriminados por `channel`. No WhatsApp: `{ channel: 'whatsapp', profileName?, phone? }`. |
@@ -78,12 +107,13 @@ A conversa (`Conversation`): a thread entre uma conexão e um contato. Única po
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `channel_connection_id` | `uuid` | FK para `channel_connections` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
 | `contact_id` | `uuid` | FK para `contacts`. |
 | `last_message_at` | `timestamptz` | Hora da mensagem mais nova da conversa, que ordena o inbox. Nasce com a hora da mensagem que abriu a conversa, e cada caso de uso que grava uma mensagem a avança, sem voltar no tempo quando um webhook chega atrasado. Desnormalizada de `messages` para paginar o inbox por índice. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `conversations_channel_connection_id_contact_id_key` (único), que também cobre a FK da conexão; `conversations_contact_id_idx`, para a FK do contato e a busca da conversa de um contato; e `conversations_last_message_at_id_idx` (`last_message_at desc, id desc`), para a ordem e o cursor da lista de conversas.
+Índices: `conversations_channel_connection_id_contact_id_key` (único), que também cobre a FK da conexão; `conversations_contact_id_idx`, para a FK do contato e a busca da conversa de um contato; e `conversations_business_id_last_message_at_id_idx` (`business_id, last_message_at desc, id desc`), para a ordem e o cursor da lista de conversas de um negócio.
 
 O dono da conversa não fica aqui: fica na posse aberta em `conversation_owners` ([ADR 0023](decisions/0023-conversation-ownership-history.md)).
 
@@ -94,6 +124,7 @@ A posse da conversa (`ConversationOwnership`): uma linha por período em que um 
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `conversation_id` | `uuid` | FK para `conversations`. |
 | `owner_type` | `text` | Tipo do dono (`ConversationOwner`): `agent` ou `human`. |
 | `agent_id` | `uuid`, anulável | FK para `agents` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). Preenchida se, e só se, `owner_type = 'agent'`. |
@@ -110,6 +141,7 @@ A mensagem (`Message`) de uma conversa. Única por conexão e id externo.
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `channel_connection_id` | `uuid` | FK para `channel_connections` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). Faz parte da unicidade do id externo. |
 | `conversation_id` | `uuid` | FK para `conversations`. |
 | `external_id` | `text`, anulável | Id da mensagem no provedor (na Evolution, o `key.id`). Numa mensagem de saída, fica nulo até o envio. |
@@ -129,6 +161,7 @@ A configuração das travas de envio (`SendingGuardSettings`) de uma conexão. �
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `channel_connection_id` | `uuid` | FK para `channel_connections` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
 | `automatic_sending_paused` | `boolean` | Pausa dos envios automáticos ligada ou desligada. |
 | `daily_limit` | `integer` | Máximo de envios automáticos por dia, a partir de 1. |
@@ -144,6 +177,7 @@ O agente (`Agent`). No MVP, no máximo uma linha; a regra fica no caso de uso `C
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `name` | `text` | Nome do agente. |
 | `model` | `text` | Id do modelo no OpenRouter (ex.: `openai/gpt-4o-mini`). |
 | `instructions` | `text` | Instruções-base do agente. As skills ficam em tabela própria (M3.3). |
@@ -163,11 +197,12 @@ A skill (`Skill`): bloco de instrução nomeado e reutilizável. Não pertence a
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `name` | `text` | Nome da skill, até 100 caracteres. Vira o título da seção nas instruções do agente. |
 | `instructions` | `text` | O bloco de instrução, até 20 mil caracteres. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `skills_name_key` (único). Um nome repetido é recusado com 409.
+Índices: `skills_business_id_name_key` (único). Um nome repetido no mesmo negócio é recusado com 409.
 
 ### `agent_skills` (módulo `agent`, M3.3)
 
@@ -176,6 +211,7 @@ A associação entre agente e skill (n:n). Uma linha por skill associada a um ag
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no repositório: a associação não tem entidade de domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `agent_id` | `uuid` | FK para `agents`, `on delete cascade`. |
 | `skill_id` | `uuid` | FK para `skills`, `on delete cascade`: remover a skill remove as associações. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. `created_at` dá a ordem das skills nas instruções do agente. |
@@ -189,6 +225,7 @@ A execução do agente (`AgentRun`): um ciclo do agente sobre um lote de mensage
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `conversation_id` | `uuid` | FK para `conversations` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). |
 | `agent_id` | `uuid` | FK para `agents`. |
 | `status` | `text` | Estado da execução (`AgentRunStatus`): `running`, `completed`, `failed` ou `discarded`. |
@@ -207,6 +244,7 @@ A ferramenta (`Tool`) por webhook.
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `name` | `text` | Nome da função que o modelo vê (`^[a-zA-Z0-9_-]{1,64}$`). `handoff_to_human` é reservado. |
 | `description` | `text` | O que a ferramenta faz, para o modelo, até 1024 caracteres. |
 | `parameters` | `jsonb` | JSON Schema dos argumentos. |
@@ -215,7 +253,7 @@ A ferramenta (`Tool`) por webhook.
 | `credential_id` | `uuid`, anulável | FK para `credentials`, `on delete restrict` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). A credencial `http_header` enviada nas chamadas. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `tools_name_key` (único; um nome repetido é recusado com 409) e `tools_credential_id_idx`, para a FK da credencial.
+Índices: `tools_business_id_name_key` (único; um nome repetido no mesmo negócio é recusado com 409) e `tools_credential_id_idx`, para a FK da credencial.
 
 ### `agent_tools` (módulo `agent`, M4.2)
 
@@ -224,6 +262,7 @@ A associação entre agente e ferramenta (n:n), no mesmo formato de `agent_skill
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no repositório: a associação não tem entidade de domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `agent_id` | `uuid` | FK para `agents`, `on delete cascade`. |
 | `tool_id` | `uuid` | FK para `tools`, `on delete cascade` (exceção entre módulos): remover a ferramenta remove as associações. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. `created_at` dá a ordem das ferramentas no pedido ao modelo. |
@@ -237,6 +276,7 @@ A chamada de ferramenta (`ToolCall`): uma linha por chamada feita durante uma ex
 | Coluna | Tipo | Conteúdo |
 |---|---|---|
 | `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `agent_run_id` | `uuid` | FK para `agent_runs`, `on delete cascade` (exceção entre módulos). |
 | `tool_id` | `uuid`, anulável | FK para `tools`, `on delete set null`: o histórico sobrevive à remoção da ferramenta. |
 | `tool_name` | `text` | Nome da ferramenta no momento da chamada. |

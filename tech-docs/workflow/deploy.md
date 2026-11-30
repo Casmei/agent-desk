@@ -54,7 +54,8 @@ Em **Environment Variables** da aplicação:
 | `LOG_LEVEL` | `log` |
 | `DATABASE_URL` | a URL interna do Postgres |
 | `REDIS_URL` | a URL interna do Redis |
-| `ADMIN_TOKEN` | `openssl rand -hex 32` |
+| `ADMIN_TOKEN` | `openssl rand -hex 32`. Abre só as rotas de operação (criar negócio e usuário). |
+| `JWT_SECRET` | `openssl rand -hex 32`. Assina o login; trocar derruba todas as sessões ([ADR 0029](../decisions/0029-login-with-jwt-cookie.md)). |
 | `SECRET_ENCRYPTION_KEY` | `openssl rand -hex 32`. **Guarde num cofre:** perder ou trocar invalida os segredos gravados ([ADR 0016](../decisions/0016-secret-encryption.md)). |
 
 Para enviar traces, métricas e logs ao OpenObserve ([ADR 0019](../decisions/0019-observability-opentelemetry-openobserve.md)), acrescente:
@@ -81,21 +82,53 @@ curl -s https://<api>/health
 
 Esperado: `{"status":"ok", …}` com `database` e `redis` em `up`.
 
-## 5. Ligar a Evolution
+## 5. Criar o negócio e o usuário
+
+O operador cria cada negócio e o usuário dele com o `ADMIN_TOKEN` ([ADR 0029](../decisions/0029-login-with-jwt-cookie.md)) e entrega o e-mail e a senha à pessoa.
+
+1. **Crie o negócio** e guarde o `id` da resposta.
+
+   ```bash
+   curl -s -X POST https://<api>/businesses \
+     -H 'content-type: application/json' -H "x-admin-token: $ADMIN_TOKEN" \
+     -d '{"name":"Loja da Ana"}'
+   ```
+
+2. **Crie o usuário** do negócio, com uma senha de 8 a 128 caracteres.
+
+   ```bash
+   curl -s -X POST https://<api>/businesses/<id do negócio>/users \
+     -H 'content-type: application/json' -H "x-admin-token: $ADMIN_TOKEN" \
+     -d '{"name":"Ana","email":"ana@loja.com","password":"<senha>"}'
+   ```
+
+3. **Entre como o usuário** para os passos seguintes. O cookie fica em `cookies.txt`.
+
+   ```bash
+   curl -s -X POST https://<api>/auth/login -c cookies.txt \
+     -H 'content-type: application/json' \
+     -d '{"email":"ana@loja.com","password":"<senha>","remember":true}'
+   ```
+
+   No painel, o mesmo e-mail e a mesma senha entram pela tela de login.
+
+## 6. Ligar a Evolution
+
+Os passos usam o cookie do login: tudo o que for cadastrado fica no negócio do usuário.
 
 1. **Cadastre a credencial da Evolution** e guarde o `id` da resposta.
 
    ```bash
-   curl -s -X POST https://<api>/credentials/evolution \
-     -H 'content-type: application/json' -H "x-admin-token: $ADMIN_TOKEN" \
+   curl -s -X POST https://<api>/credentials/evolution -b cookies.txt \
+     -H 'content-type: application/json' \
      -d '{"name":"Evolution","baseUrl":"https://<evolution>","apiKey":"<token da instância>"}'
    ```
 
 2. **Registre a conexão** com a credencial e guarde o `id` e o `webhookToken` da resposta. O token aparece só nessa resposta.
 
    ```bash
-   curl -s -X POST https://<api>/channel-connections/evolution \
-     -H 'content-type: application/json' -H "x-admin-token: $ADMIN_TOKEN" \
+   curl -s -X POST https://<api>/channel-connections/evolution -b cookies.txt \
+     -H 'content-type: application/json' \
      -d '{"credentialId":"<id da credencial>","instanceName":"<instância>"}'
    ```
 
@@ -111,14 +144,14 @@ Esperado: `{"status":"ok", …}` com `database` e `redis` em `up`.
 
 Se a Evolution e a API estiverem no mesmo servidor do Coolify, a `baseUrl` pode ser a URL interna da Evolution. A URL do webhook precisa ser uma que a Evolution alcance: a pública da API ou a interna.
 
-## 6. Observabilidade
+## 7. Observabilidade
 
 Abra o OpenObserve (`https://<openobserve>`), entre com o e-mail e a senha do `OTEL_EXPORTER_OTLP_HEADERS` e use a organização `default`:
 
 - **Traces:** lista as requisições, com os spans de HTTP, Nest e Redis. Consultas ao Postgres não aparecem como spans.
 - **Logs:** o stream `default` traz as mesmas linhas do stdout, com `trace_id` e `span_id` para ir do log ao trace.
 
-## 5. Painel web
+## 8. Painel web
 
 O painel (`apps/web`) é outra aplicação do Coolify, no mesmo projeto. O `apps/web/Dockerfile` faz o build do Vite e serve os arquivos com nginx. O nginx encaminha `/api/*` para a API, como o proxy do Vite faz em desenvolvimento, então a API não precisa de CORS ([ADR 0025](../decisions/0025-web-panel-stack.md)).
 
@@ -146,4 +179,17 @@ Para conferir:
 ```bash
 curl -s https://agent-desk.byal.com.br/api/health
 ```
+
+## Deploy do M9: recadastro
+
+O deploy do M9 apaga os dados que existiam antes dos negócios (migration `0022`, [ADR 0028](../decisions/0028-multi-tenant-by-business.md)). Antes do deploy:
+
+1. **Guarde o que vai ser recadastrado**, com o `ADMIN_TOKEN` da versão anterior: as instruções e as configurações do agente (`GET /agents`), as skills (`GET /skills`) e as ferramentas (`GET /tools`). As credenciais não voltam com os segredos: tenha à mão a chave da Evolution, a chave do OpenRouter e os cabeçalhos das ferramentas.
+2. **Acrescente o `JWT_SECRET`** nas variáveis da API.
+
+Depois do deploy:
+
+1. Crie o seu negócio e o seu usuário (passo 5) e entre no painel.
+2. Recadastre as credenciais, a conexão (com o webhook novo na Evolution, passo 6), o agente com a credencial do OpenRouter, as skills e as ferramentas, e associe as skills e as ferramentas ao agente.
+3. Crie os negócios e os usuários dos testadores do beta. Cada testador cadastra a credencial do OpenRouter dele (ou a que o operador criou para ele, com limite de crédito).
 

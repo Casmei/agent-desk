@@ -20,6 +20,10 @@ O ponto de partida é o que o `nest new` (template ESM) e o `nest g` geram. Na d
 | Documentação da API (Swagger) | [OpenAPI](https://docs.nestjs.com/openapi/introduction) |
 | Filas (BullMQ) | [Queues](https://docs.nestjs.com/techniques/queues) |
 | Testes | [Testing](https://docs.nestjs.com/fundamentals/testing) |
+| Guards e decorators próprios | [Guards](https://docs.nestjs.com/guards) e [Custom decorators](https://docs.nestjs.com/custom-decorators) |
+| Cookies | [Cookies](https://docs.nestjs.com/techniques/cookies) |
+| Limite de tentativas | [Rate limiting](https://docs.nestjs.com/security/rate-limiting) |
+| Autenticação | [Authentication](https://docs.nestjs.com/security/authentication) (divergência na [ADR 0029](../decisions/0029-login-with-jwt-cookie.md)) |
 | CLI, build e watch | [CLI overview](https://docs.nestjs.com/cli/overview) e [SWC](https://docs.nestjs.com/recipes/swc) |
 
 ## Bibliotecas
@@ -35,6 +39,8 @@ O ponto de partida é o que o `nest new` (template ESM) e o `nest g` geram. Na d
 | Vitest | [Guia do Vitest](https://vitest.dev/guide/) |
 | url-template | [README do url-template](https://github.com/bramstein/url-template) e [RFC 6570](https://www.rfc-editor.org/rfc/rfc6570.html) |
 | OpenTelemetry JS | [Documentação do OpenTelemetry JS](https://opentelemetry.io/docs/languages/js/) e [suporte a ESM](https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/esm-support.md) |
+| @nestjs/jwt | [README do @nestjs/jwt](https://github.com/nestjs/jwt) |
+| argon2 | [README do node-argon2](https://github.com/ranisalt/node-argon2) |
 | oxlint | [Linter do oxlint](https://oxc.rs/docs/guide/usage/linter) |
 
 ## Onde divergimos da documentação do Nest
@@ -43,3 +49,4 @@ Cada divergência tem uma razão registrada:
 
 - **Variáveis de ambiente com envalid, não com `@nestjs/config`.** Veja a [ADR 0007](../decisions/0007-envalid-config-and-class-validator-input.md).
 - **OpenAPI com decoradores explícitos, sem o plugin da CLI.** Veja a [ADR 0021](../decisions/0021-openapi-with-explicit-decorators.md).
+- **Login com `@nestjs/jwt` e `argon2`, não com o `@nestjs/authentication`.** Veja a [ADR 0029](../decisions/0029-login-with-jwt-cookie.md).

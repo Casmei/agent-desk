@@ -46,6 +46,8 @@ Cada módulo corresponde a um contexto de [`documents/contexts/`](../documents/c
 
 | Módulo | Contexto |
 |---|---|
+| `businesses` | [Negócios](../documents/contexts/businesses.md) |
+| `users` | [Usuários](../documents/contexts/users.md) |
 | `channels` | [Canais](../documents/contexts/channels.md) |
 | `credentials` | [Credenciais](../documents/contexts/credentials.md) |
 | `conversations` | [Conversas](../documents/contexts/conversations.md) |
@@ -118,7 +120,7 @@ sequenceDiagram
 
 ## Instalação e deploy
 
-- **Instalação única:** cada instalação atende um único negócio. Não há multi-tenant.
+- **Vários negócios por instalação:** cada negócio vê só os próprios dados, e todo repositório filtra pelo negócio ([ADR 0028](decisions/0028-multi-tenant-by-business.md)).
 - **Desenvolvimento local por docker-compose:** `postgres`, `redis` e `api`. A Evolution entra em um perfil opcional (`evolution`).
 - **Deploy no Coolify:** a API construída pelo `apps/api/Dockerfile`, com `HEALTHCHECK` em `/health`, e Postgres e Redis como recursos do Coolify. Passo a passo em [`workflow/deploy.md`](workflow/deploy.md).
 - Um Dockerfile por app. A configuração vem de variáveis de ambiente, validadas na subida: a aplicação não sobe com configuração inválida.

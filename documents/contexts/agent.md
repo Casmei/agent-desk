@@ -2,7 +2,7 @@
 
 ## Propósito do contexto
 
-Configura o único `Agent` do MVP e executa o seu ciclo: juntar as mensagens do contato (debounce), montar o contexto, chamar o modelo, chamar ferramentas e enviar a resposta com naturalidade. Também decide quando uma execução é interrompida ou descartada.
+Configura o único `Agent` de cada negócio no MVP e executa o seu ciclo: juntar as mensagens do contato (debounce), montar o contexto, chamar o modelo, chamar ferramentas e enviar a resposta com naturalidade. Também decide quando uma execução é interrompida ou descartada.
 
 Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
@@ -43,7 +43,7 @@ Entidades tracejadas pertencem a outro contexto.
 ## Entidades e regras
 
 - **`Agent`**: nome, modelo, instruções, skills, ferramentas, limites e parâmetros.
-- **`Skill`**: bloco de instrução nomeado e reutilizável, associado ao agente. Tem nome (único) e instruções. A API de gestão cria em `POST /skills`, lista em `GET /skills`, atualiza em `PATCH /skills/:skillId` e remove em `DELETE /skills/:skillId`.
+- **`Skill`**: bloco de instrução nomeado e reutilizável, associado ao agente. Tem nome (único no negócio) e instruções. A API de gestão cria em `POST /skills`, lista em `GET /skills`, atualiza em `PATCH /skills/:skillId` e remove em `DELETE /skills/:skillId`.
 - **`DebounceWindow`**: tempo de espera para juntar mensagens seguidas do contato.
 - **`AgentRun`**: um ciclo do agente sobre um lote de mensagens (chamadas ao modelo, ferramentas, resposta, custo).
 - **`AgentRunDiscarded`**: execução que não enviou, com motivo (`superseded_by_new_message` ou `human_takeover`).
@@ -95,7 +95,7 @@ Todos por agente, exceto o tempo do debounce e os parâmetros da simulação de 
 | Máximo de interrupções seguidas por conversa | 3 | 1 a 10 |
 | Assume as conversas novas (`takesNewConversations`) | sim | sim ou não |
 
-A API de gestão cria o agente em `POST /agents`, lista em `GET /agents` e atualiza só os campos informados em `PATCH /agents/:agentId`. No MVP existe **no máximo um agente**: criar um segundo responde 409. As instruções são o texto-base do agente; os blocos reutilizáveis são as skills (`Skill`).
+A API de gestão cria o agente em `POST /agents`, lista em `GET /agents` e atualiza só os campos informados em `PATCH /agents/:agentId`. No MVP existe **no máximo um agente por negócio**: criar um segundo responde 409. As instruções são o texto-base do agente; os blocos reutilizáveis são as skills (`Skill`).
 
 ## Requisitos
 

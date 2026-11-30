@@ -11,6 +11,7 @@ PostgreSQL acessado por Drizzle, com o driver `pg` (node-postgres) via `drizzle-
 - **O repositório mapeia linha para entidade e entidade para linha.** O domínio nunca vê a linha.
 - Um repositório por agregado, com os métodos que os casos de uso precisam. Nada de repositório genérico.
 - O repositório implementa uma porta definida na `application`.
+- **Toda consulta filtra pelo negócio** (`business_id`), recebido como primeiro parâmetro do método da porta ([ADR 0028](../decisions/0028-multi-tenant-by-business.md)). A única exceção é o `ChannelConnectionPort.findForWebhook`: o webhook descobre o negócio pela conexão.
 
 ## Migrations
 
