@@ -20,8 +20,10 @@ import type {
   AgentRunDiscardReason,
 } from '../domain/agent-run.entity.js';
 import { AgentNotFoundError } from '../domain/agent-not-found.error.js';
+import { InvalidAgentReplyError } from '../domain/invalid-agent-reply.error.js';
 import { LlmCredentialMissingError } from '../domain/llm-credential-missing.error.js';
 import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.error.js';
+import { REPLY_FORMAT, replyParts } from '../domain/reply-parts.js';
 import { AgentRunPort } from './agent-run.port.js';
 import { AgentSkillPort } from './agent-skill.port.js';
 import { AgentPort } from './agent.port.js';
@@ -39,7 +41,7 @@ import {
 import { OpenDebounceWindow } from './open-debounce-window.use-case.js';
 
 export type AgentRunExecuted =
-  | { outcome: 'replied'; text: string }
+  | { outcome: 'replied'; parts: string[] }
   | { outcome: 'discarded'; reason: AgentRunDiscardReason }
   | { outcome: 'failed'; reason: string };
 
@@ -97,6 +99,7 @@ export class ExecuteAgentRun {
 
     const text = await this.reply(run, agent);
     if (text === null) return this.discard(run, 'max_iterations_reached');
+    const parts = replyParts(text);
 
     const interruptible = await this.canBeInterrupted(run, agent);
     if (interruptible && (await this.hasNewContactMessage(run))) {
@@ -106,7 +109,7 @@ export class ExecuteAgentRun {
     const delivered = await this.deliverAgentReply.execute({
       businessId: run.businessId,
       conversationId: run.conversationId,
-      text,
+      parts,
       interruptibleAfter: interruptible ? run.batchUntil : null,
     });
     if (delivered !== 'sent') {
@@ -118,9 +121,9 @@ export class ExecuteAgentRun {
       businessId: run.businessId,
       agentRunId: run.id,
       conversationId: run.conversationId,
-      replyLength: text.length,
+      replyParts: parts.length,
     });
-    return { outcome: 'replied', text };
+    return { outcome: 'replied', parts };
   }
 
   /** Whether a newer contact message may still replace this reply (REQ-AG-06 interruption limit). */
@@ -174,6 +177,7 @@ export class ExecuteAgentRun {
         model: agent.model,
         messages: [...messages],
         tools: tools.map(toLlmTool),
+        replyFormat: REPLY_FORMAT,
       });
       if (completion.toolCalls.length === 0) return completion.text;
       if (iteration === agent.maxIterations) break;
@@ -314,9 +318,13 @@ function toLlmMessages(entry: AgentContextEntry): LlmMessage[] {
 function isExpectedFailure(
   error: unknown,
 ): error is
-  LlmProviderUnavailableError | LlmCredentialMissingError | AgentNotFoundError {
+  | LlmProviderUnavailableError
+  | LlmCredentialMissingError
+  | AgentNotFoundError
+  | InvalidAgentReplyError {
   return (
     error instanceof LlmProviderUnavailableError ||
+    error instanceof InvalidAgentReplyError ||
     error instanceof LlmCredentialMissingError ||
     error instanceof AgentNotFoundError
   );

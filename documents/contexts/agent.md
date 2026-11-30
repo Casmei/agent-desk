@@ -70,13 +70,13 @@ Regras:
 - **Montagem do contexto:** as instruções do agente com as skills associadas vão como mensagem de sistema. Depois vêm as últimas N mensagens da conversa até o fim do lote, da mais antiga para a mais nova: as do contato como `user`; as do agente e do humano como `assistant`, porque os dois falam pelo número do negócio.
 - **Chamadas anteriores no contexto:** entre as mensagens, na ordem do tempo, entram as chamadas de ferramenta das execuções `completed` da conversa que começaram a partir da mensagem mais antiga do histórico. Cada uma vai como a chamada (`assistant`, com nome e argumentos) seguida do resultado (`tool`): a resposta, ou `{"error": ...}` se falhou, como o modelo recebeu na hora. Assim o agente não repete uma consulta só porque mudou de mensagem. Execuções descartadas ou que falharam ficam de fora. A decisão está na [ADR 0027](../../tech-docs/decisions/0027-tool-calls-in-agent-context.md).
 - **Entrega da resposta:** com a resposta do modelo, o agente confere primeiro as travas de envio ([sending-guards](sending-guards.md)): com a pausa ligada ou o limite do dia atingido, nada é enviado e a execução termina descartada (`sending_paused` ou `daily_limit_reached`). Depois, mostra "digitando…" (se o conector tiver a capacidade) e espera o tempo da simulação: 25 caracteres por segundo, no mínimo 1 s e no máximo 8 s. Depois da espera, confere o dono de novo. Se o agente ainda é o dono, a resposta vai pelo mesmo caminho do envio do humano, com autor `agent`. Se virou humano, nada é enviado, e a execução termina `discarded` com `human_takeover`.
-- **Fim da execução:** com a resposta entregue, a execução termina `completed`. Com erro ou recusa do provedor, ou com o agente sem credencial, termina `failed`, e nada é enviado. Uma execução que segue `running` há mais de 5 minutos (o processo caiu no meio) é marcada `failed` quando a próxima janela da conversa fecha, para não travar a conversa.
+- **Fim da execução:** com a resposta entregue, a execução termina `completed`. Com erro ou recusa do provedor, com a resposta fora do formato estruturado, ou com o agente sem credencial, termina `failed`, e nada é enviado. Uma execução que segue `running` há mais de 5 minutos (o processo caiu no meio) é marcada `failed` quando a próxima janela da conversa fecha, para não travar a conversa.
 - O modelo pode chamar ferramentas em sequência até o máximo de iterações por execução. Passou disso, a execução termina e é feito handoff para humano.
 - A resposta final é enviada pelo conector como texto, **em partes** (`ReplyPart`):
-  - O agente recebe, sempre no fim das instruções (depois das skills), a seção fixa "Formato da resposta": escrever como uma pessoa no WhatsApp, em mensagens curtas, separadas por uma linha em branco, com no máximo 4 mensagens.
-  - A resposta é quebrada em cada linha em branco. Uma quebra de linha simples (uma lista, por exemplo) fica na mesma parte. Partes vazias são ignoradas.
-  - Com mais de 4 partes, o excedente vai junto na 4ª, separado por linha em branco: nada da resposta se perde.
-  - Sem nenhuma linha em branco, a resposta sai numa mensagem só.
+  - O modelo responde num formato estruturado (JSON Schema): a lista de partes, na ordem de envio. O próprio formato orienta o modelo a escrever como uma pessoa no WhatsApp, de 1 a 4 mensagens curtas. A decisão está na [ADR 0030](../../tech-docs/decisions/0030-structured-agent-reply.md).
+  - Partes vazias são ignoradas. Com mais de 4 partes, o excedente vai junto na 4ª, separado por linha em branco: nada da resposta se perde.
+  - Uma resposta fora do formato, ou sem nenhum texto, faz a execução terminar `failed`, sem enviar nada.
+  - O agente precisa de um modelo do OpenRouter com suporte a structured outputs.
   - Cada parte é gravada como uma mensagem do agente na conversa e tem a própria simulação de digitação.
   - As travas de envio são conferidas uma vez, antes da primeira parte. O dono da conversa é conferido antes de **cada** parte.
   - A interrupção por mensagem nova do contato só vale até a primeira parte sair. Depois dela, a sequência termina de ser enviada.
@@ -97,13 +97,13 @@ Regras:
 
 Todos por agente, exceto o tempo do debounce e os parâmetros da simulação de digitação, que no MVP são padrões fixos (8 s de debounce; velocidade humana de digitação, com teto). Configurá-los por conexão está no [roadmap](../roadmap.md).
 
-| Item | Padrão | Faixa aceita |
-|---|---|---|
-| Nome, modelo (entre os do OpenRouter) e instruções | sem padrão, obrigatórios | nome até 100 caracteres; instruções até 20 mil |
-| Mensagens de histórico (N) | 20 | 1 a 100 |
-| Máximo de iterações por execução | 5 | 1 a 20 |
-| Máximo de interrupções seguidas por conversa | 3 | 1 a 10 |
-| Assume as conversas novas (`takesNewConversations`) | sim | sim ou não |
+| Item                                                | Padrão                   | Faixa aceita                                   |
+| --------------------------------------------------- | ------------------------ | ---------------------------------------------- |
+| Nome, modelo (entre os do OpenRouter) e instruções  | sem padrão, obrigatórios | nome até 100 caracteres; instruções até 20 mil |
+| Mensagens de histórico (N)                          | 20                       | 1 a 100                                        |
+| Máximo de iterações por execução                    | 5                        | 1 a 20                                         |
+| Máximo de interrupções seguidas por conversa        | 3                        | 1 a 10                                         |
+| Assume as conversas novas (`takesNewConversations`) | sim                      | sim ou não                                     |
 
 A API de gestão cria o agente em `POST /agents`, lista em `GET /agents` e atualiza só os campos informados em `PATCH /agents/:agentId`. No MVP existe **no máximo um agente por negócio**: criar um segundo responde 409. As instruções são o texto-base do agente; os blocos reutilizáveis são as skills (`Skill`).
 
