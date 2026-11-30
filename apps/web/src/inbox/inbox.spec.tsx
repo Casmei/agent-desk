@@ -49,6 +49,7 @@ function aMessage(
     author,
     content,
     isAudio: false,
+    attachment: null,
     status: author === 'contact' ? 'received' : 'sent',
     sentAt,
   };
@@ -137,6 +138,17 @@ function stubInbox(state: {
             'Consegue sim, Mariana!',
             '2026-11-29T14:29:00-03:00',
           ),
+          {
+            ...aMessage(
+              'contact',
+              'Olha ele aqui',
+              '2026-11-29T14:22:00-03:00',
+            ),
+            attachment: {
+              fileType: 'image',
+              url: 'https://loja.example/c71.jpg',
+            },
+          },
           aMessage(
             'agent',
             'Tenho sim: 3 unidades.',
@@ -319,6 +331,16 @@ describe('inbox', () => {
     expect(await screen.findByText('Agente de vendas')).toBeTruthy();
     expect(screen.getByText('Você')).toBeTruthy();
     expect(screen.getByText('Você assumiu a conversa · 14:28')).toBeTruthy();
+  });
+
+  it('shows the image of a message with its caption', async () => {
+    stubInbox({ owner: { type: 'human' } });
+
+    renderAt(`/conversations/${conversationId}`);
+
+    const image = await screen.findByRole('img', { name: 'Foto' });
+    expect(image.getAttribute('src')).toBe('https://loja.example/c71.jpg');
+    expect(image.parentElement?.textContent).toContain('Olha ele aqui');
   });
 
   it('takes the conversation over from the agent and opens the composer', async () => {

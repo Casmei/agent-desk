@@ -18,6 +18,7 @@ function aMessage(
     author,
     content: 'Oi',
     isAudio: false,
+    attachment: null,
     status: author === 'contact' ? 'received' : 'sent',
     sentAt,
   };

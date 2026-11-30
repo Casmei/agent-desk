@@ -58,6 +58,8 @@ export * from './lastMessageResponseDto.ts';
 export * from './lastMessageResponseDtoAuthor.ts';
 export * from './lastMessageResponseDtoStatus.ts';
 export * from './logInDto.ts';
+export * from './messageAttachmentResponseDto.ts';
+export * from './messageAttachmentResponseDtoFileType.ts';
 export * from './messageResponseDto.ts';
 export * from './messageResponseDtoAuthor.ts';
 export * from './messageResponseDtoDirection.ts';

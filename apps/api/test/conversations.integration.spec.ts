@@ -13,6 +13,7 @@ import { ConversationPort } from '../src/modules/conversations/application/conve
 import { AUDIO_CONTENT } from '../src/modules/conversations/domain/message.entity.js';
 import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
 import {
+  attachments,
   contacts,
   conversationOwners,
   conversations,
@@ -350,6 +351,7 @@ describe('reading conversations', () => {
       author: 'contact',
       content: 'terceira',
       isAudio: false,
+      attachment: null,
       status: 'received',
       sentAt: '2026-11-29T14:32:00.000Z',
     });
@@ -371,6 +373,30 @@ describe('reading conversations', () => {
     const response = await get(`/conversations/${id}/messages`).expect(200);
 
     expect(response.body.items[0]).toMatchObject({ isAudio: true });
+  });
+
+  it('returns the image attached to a message in the thread', async () => {
+    const id = await aConversation({
+      profileName: 'Dudinha',
+      texts: ['Olha ele aqui'],
+      lastMessageAt: '2026-11-29T14:27:00Z',
+    });
+    const [message] = await database.db.select().from(messages);
+    await database.db.insert(attachments).values({
+      id: randomUUIDv7(),
+      businessId: session.businessId,
+      messageId: message?.id ?? '',
+      fileType: 'image',
+      externalUrl: 'https://loja.example/c71.jpg',
+      createdAt: new Date(),
+    });
+
+    const response = await get(`/conversations/${id}/messages`).expect(200);
+
+    expect(response.body.items[0]).toMatchObject({
+      content: 'Olha ele aqui',
+      attachment: { fileType: 'image', url: 'https://loja.example/c71.jpg' },
+    });
   });
 
   it('rejects an invalid message cursor', async () => {

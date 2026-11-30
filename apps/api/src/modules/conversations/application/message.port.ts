@@ -1,4 +1,5 @@
 import type {
+  AttachmentFileType,
   Message,
   MessageAuthor,
   MessageStatus,
@@ -42,6 +43,8 @@ export type ConversationMessage = Pick<
 > & {
   /** An audio the MVP does not store nor transcribe; its content is only a placeholder. */
   isAudio: boolean;
+  /** A file sent with the message; the content is its caption. */
+  attachment: { fileType: AttachmentFileType; url: string } | null;
 };
 
 export type DeliveryOutcome =
