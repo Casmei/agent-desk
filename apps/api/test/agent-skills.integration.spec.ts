@@ -7,17 +7,20 @@ import { AppModule } from '../src/app.module.js';
 import { agentSkills } from '../src/modules/agent/infrastructure/agent-skills.schema.js';
 import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
 import { skills } from '../src/modules/agent/infrastructure/skills.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 describe('/agents/:agentId/skills', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
   let agentId: string;
   let skillId: string;
 
-  const asAdmin = (test: request.Test) =>
-    test.set('x-admin-token', env.ADMIN_TOKEN);
+  const asAdmin = (test: request.Test) => test.set('cookie', session.cookie);
 
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
@@ -33,6 +36,7 @@ describe('/agents/:agentId/skills', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
   });
 
   beforeEach(async () => {

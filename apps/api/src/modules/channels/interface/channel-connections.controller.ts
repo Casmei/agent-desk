@@ -38,9 +38,9 @@ import {
 import { RegisterEvolutionConnectionDto } from './register-evolution-connection.dto.js';
 
 @ApiTags('channel-connections')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('channel-connections')
 export class ChannelConnectionsController {

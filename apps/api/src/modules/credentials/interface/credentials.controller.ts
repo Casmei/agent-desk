@@ -38,9 +38,9 @@ import {
 } from './credential.dto.js';
 
 @ApiTags('credentials')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('credentials')
 export class CredentialsController {

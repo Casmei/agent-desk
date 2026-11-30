@@ -5,8 +5,11 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { skills } from '../src/modules/agent/infrastructure/skills.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 const exchanges = {
   name: 'Política de trocas',
@@ -16,9 +19,9 @@ const exchanges = {
 describe('/skills', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
 
-  const asAdmin = (test: request.Test) =>
-    test.set('x-admin-token', env.ADMIN_TOKEN);
+  const asAdmin = (test: request.Test) => test.set('cookie', session.cookie);
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -27,6 +30,7 @@ describe('/skills', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
   });
 
   beforeEach(async () => {

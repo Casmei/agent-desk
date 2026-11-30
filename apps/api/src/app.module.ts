@@ -1,10 +1,12 @@
 import { Module, ValidationPipe } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
 import { AgentModule } from './modules/agent/agent.module.js';
+import { BusinessesModule } from './modules/businesses/businesses.module.js';
 import { ChannelsModule } from './modules/channels/channels.module.js';
 import { SendingGuardsModule } from './modules/sending-guards/sending-guards.module.js';
 import { ToolsModule } from './modules/tools/tools.module.js';
-import { AdminTokenModule } from './shared/admin-token/admin-token.module.js';
+import { UsersModule } from './modules/users/users.module.js';
+import { AuthModule } from './shared/auth/auth.module.js';
 import { DatabaseModule } from './shared/database/database.module.js';
 import { HealthModule } from './shared/health/health.module.js';
 import { QueueModule } from './shared/queue/queue.module.js';
@@ -13,12 +15,14 @@ import { SecretEncryptionModule } from './shared/secret-encryption/secret-encryp
 
 @Module({
   imports: [
-    AdminTokenModule,
+    AuthModule,
     DatabaseModule,
     RedisModule,
     QueueModule,
     SecretEncryptionModule,
     HealthModule,
+    BusinessesModule,
+    UsersModule,
     ChannelsModule,
     SendingGuardsModule,
     AgentModule,

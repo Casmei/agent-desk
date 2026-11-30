@@ -7,12 +7,16 @@ import { AppModule } from '../src/app.module.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
 import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
 import { sendingGuardSettings } from '../src/modules/sending-guards/infrastructure/sending-guard-settings.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 describe('/channel-connections/:channelConnectionId/sending-guards', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
 
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
@@ -24,7 +28,7 @@ describe('/channel-connections/:channelConnectionId/sending-guards', () => {
   async function aChannelConnectionId(): Promise<string> {
     const credential = await request(server)
       .post('/credentials/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Evolution da loja',
         baseUrl: 'http://localhost:8080',
@@ -33,7 +37,7 @@ describe('/channel-connections/:channelConnectionId/sending-guards', () => {
       .expect(201);
     const created = await request(server)
       .post('/channel-connections/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ credentialId: credential.body.id, instanceName: 'store' })
       .expect(201);
     return created.body.id;
@@ -46,6 +50,7 @@ describe('/channel-connections/:channelConnectionId/sending-guards', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
   });
 
   beforeEach(clearTables);
@@ -60,12 +65,12 @@ describe('/channel-connections/:channelConnectionId/sending-guards', () => {
 
     await request(server)
       .patch(`/channel-connections/${id}/sending-guards`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ automaticSendingPaused: true, timeZone: 'America/Manaus' })
       .expect(200);
     const response = await request(server)
       .get(`/channel-connections/${id}/sending-guards`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .expect(200);
 
     expect(response.body).toEqual({
@@ -81,7 +86,7 @@ describe('/channel-connections/:channelConnectionId/sending-guards', () => {
 
     await request(server)
       .patch(`/channel-connections/${id}/sending-guards`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ timeZone: 'Mars/Olympus' })
       .expect(400);
   });
@@ -91,7 +96,7 @@ describe('/channel-connections/:channelConnectionId/sending-guards', () => {
       .patch(
         '/channel-connections/0197c4e0-0000-7000-8000-000000000000/sending-guards',
       )
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ dailyLimit: 50 })
       .expect(404);
   });

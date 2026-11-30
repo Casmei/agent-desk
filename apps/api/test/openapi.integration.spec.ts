@@ -38,6 +38,11 @@ describe('GET /docs-json', () => {
       '/agents/{agentId}/skills/{skillId}',
       '/agents/{agentId}/tools',
       '/agents/{agentId}/tools/{toolId}',
+      '/auth/login',
+      '/auth/logout',
+      '/auth/profile',
+      '/businesses',
+      '/businesses/{businessId}/users',
       '/channel-connections',
       '/channel-connections/evolution',
       '/channel-connections/{channelConnectionId}/sending-guards',
@@ -65,20 +70,30 @@ describe('GET /docs-json', () => {
     ]);
   });
 
-  it('asks for the token each route requires', () => {
+  it('asks for the credential each route requires', () => {
     expect(document.paths['/health']?.get?.security).toBeUndefined();
+    expect(document.paths['/auth/login']?.post?.security).toBeUndefined();
+    expect(document.paths['/auth/profile']?.get?.security).toEqual([
+      { 'access-token': [] },
+    ]);
     expect(document.paths['/channel-connections']?.get?.security).toEqual([
-      { 'admin-token': [] },
+      { 'access-token': [] },
     ]);
     expect(
       document.paths['/channel-connections/evolution']?.post?.security,
-    ).toEqual([{ 'admin-token': [] }]);
+    ).toEqual([{ 'access-token': [] }]);
     expect(
       document.paths['/channel-connections/{id}/status']?.get?.security,
-    ).toEqual([{ 'admin-token': [] }]);
+    ).toEqual([{ 'access-token': [] }]);
     expect(
       document.paths['/conversations/{conversationId}/messages']?.post
         ?.security,
+    ).toEqual([{ 'access-token': [] }]);
+    expect(document.paths['/businesses']?.post?.security).toEqual([
+      { 'admin-token': [] },
+    ]);
+    expect(
+      document.paths['/businesses/{businessId}/users']?.post?.security,
     ).toEqual([{ 'admin-token': [] }]);
     expect(
       document.paths['/webhooks/evolution/{connectionId}']?.post?.security,

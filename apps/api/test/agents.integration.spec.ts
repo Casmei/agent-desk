@@ -5,8 +5,11 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 const store = {
   name: 'Atendente da loja',
@@ -17,9 +20,9 @@ const store = {
 describe('/agents', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
 
-  const asAdmin = (test: request.Test) =>
-    test.set('x-admin-token', env.ADMIN_TOKEN);
+  const asAdmin = (test: request.Test) => test.set('cookie', session.cookie);
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -28,6 +31,7 @@ describe('/agents', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
   });
 
   beforeEach(async () => {

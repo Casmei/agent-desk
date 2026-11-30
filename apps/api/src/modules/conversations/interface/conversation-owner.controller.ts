@@ -32,9 +32,9 @@ import {
 } from './conversation-owner.dto.js';
 
 @ApiTags('conversations')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('conversations')
 export class ConversationOwnerController {

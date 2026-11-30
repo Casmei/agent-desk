@@ -17,12 +17,16 @@ import {
   conversations,
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 describe('POST /conversations/:conversationId/takeover', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
   let debounceQueue: Queue;
   let webhookUrl: string;
   let webhookToken: string;
@@ -49,13 +53,13 @@ describe('POST /conversations/:conversationId/takeover', () => {
   function takeOver(conversationId: string) {
     return request(server)
       .post(`/conversations/${conversationId}/takeover`)
-      .set('x-admin-token', env.ADMIN_TOKEN);
+      .set('cookie', session.cookie);
   }
 
   async function anAgentId(): Promise<string> {
     const agent = await request(server)
       .post('/agents')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Atendente da loja',
         model: 'openai/gpt-4o-mini',
@@ -80,6 +84,7 @@ describe('POST /conversations/:conversationId/takeover', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
     debounceQueue = app.get(getQueueToken(DEBOUNCE_WINDOW_QUEUE));
   });
 
@@ -88,7 +93,7 @@ describe('POST /conversations/:conversationId/takeover', () => {
     await debounceQueue.obliterate({ force: true });
     const credential = await request(server)
       .post('/credentials/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Evolution da loja',
         baseUrl: 'http://localhost:8080',
@@ -97,7 +102,7 @@ describe('POST /conversations/:conversationId/takeover', () => {
       .expect(201);
     const connection = await request(server)
       .post('/channel-connections/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ credentialId: credential.body.id, instanceName: 'store' })
       .expect(201);
     webhookUrl = `/webhooks/evolution/${connection.body.id}`;

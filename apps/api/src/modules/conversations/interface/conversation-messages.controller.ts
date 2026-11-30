@@ -30,9 +30,9 @@ import { encodeCursor, PageQueryDto, positionOf } from './page.dto.js';
 import { MessageResponseDto, SendMessageDto } from './send-message.dto.js';
 
 @ApiTags('conversations')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('conversations')
 export class ConversationMessagesController {

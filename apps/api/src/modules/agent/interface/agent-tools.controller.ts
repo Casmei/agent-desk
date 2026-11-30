@@ -26,9 +26,9 @@ import { AgentToolNotFoundError } from '../domain/agent-tool-not-found.error.js'
 import { AgentToolResponseDto } from './agent-tool.dto.js';
 
 @ApiTags('agents')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('agents/:agentId/tools')
 export class AgentToolsController {

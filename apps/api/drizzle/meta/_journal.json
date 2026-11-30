@@ -148,6 +148,13 @@
       "when": 1795988072130,
       "tag": "0020_index_messages_by_conversation_sent_at",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796008266438,
+      "tag": "0021_create_businesses_and_users",
+      "breakpoints": true
     }
   ]
 }

@@ -16,12 +16,16 @@ import {
   conversations,
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 describe('POST /conversations/:conversationId/messages', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
   let queue: Queue;
 
   async function clearTables() {
@@ -37,7 +41,7 @@ describe('POST /conversations/:conversationId/messages', () => {
   async function aConversationId(): Promise<string> {
     const credential = await request(server)
       .post('/credentials/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Evolution da loja',
         baseUrl: 'http://localhost:8080',
@@ -46,7 +50,7 @@ describe('POST /conversations/:conversationId/messages', () => {
       .expect(201);
     const created = await request(server)
       .post('/channel-connections/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ credentialId: credential.body.id, instanceName: 'store' })
       .expect(201);
     await request(server)
@@ -68,6 +72,7 @@ describe('POST /conversations/:conversationId/messages', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
     queue = app.get(getQueueToken(MESSAGE_DELIVERY_QUEUE));
   });
 
@@ -87,7 +92,7 @@ describe('POST /conversations/:conversationId/messages', () => {
 
     const response = await request(server)
       .post(`/conversations/${conversationId}/messages`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ text: 'Temos sim!' })
       .expect(202);
 
@@ -114,7 +119,7 @@ describe('POST /conversations/:conversationId/messages', () => {
   it('answers 404 for an unknown conversation', async () => {
     await request(server)
       .post('/conversations/0197c4e0-0000-7000-8000-000000000000/messages')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ text: 'Oi' })
       .expect(404);
   });
@@ -124,7 +129,7 @@ describe('POST /conversations/:conversationId/messages', () => {
 
     await request(server)
       .post(`/conversations/${conversationId}/messages`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ text: '' })
       .expect(400);
   });

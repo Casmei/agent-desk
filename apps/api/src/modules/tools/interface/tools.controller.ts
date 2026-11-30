@@ -34,9 +34,9 @@ import { ToolNotFoundError } from '../domain/tool-not-found.error.js';
 import { CreateToolDto, ToolResponseDto, UpdateToolDto } from './tool.dto.js';
 
 @ApiTags('tools')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('tools')
 export class ToolsController {

@@ -28,9 +28,9 @@ import {
 } from './sending-guard-settings.dto.js';
 
 @ApiTags('sending-guards')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('channel-connections/:channelConnectionId/sending-guards')
 export class SendingGuardSettingsController {

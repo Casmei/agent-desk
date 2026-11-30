@@ -34,9 +34,9 @@ import {
 } from './agent.dto.js';
 
 @ApiTags('agents')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('agents')
 export class AgentsController {

@@ -1,5 +1,5 @@
 import { applyDecorators, SetMetadata, UseGuards } from '@nestjs/common';
-import { OWN_AUTH_KEY } from '../../../shared/admin-token/own-auth.js';
+import { OWN_AUTH_KEY } from '../../../shared/auth/own-auth.js';
 import { WebhookTokenGuard } from './webhook-token.guard.js';
 
 export const WebhookTokenAuth = () =>

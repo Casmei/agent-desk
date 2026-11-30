@@ -18,12 +18,16 @@ import {
   conversations,
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 describe('reading conversations', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
   let database: DatabaseClient;
   let channelConnectionId: string;
 
@@ -122,10 +126,7 @@ describe('reading conversations', () => {
   }
 
   function get(path: string, query: Record<string, string> = {}) {
-    return request(server)
-      .get(path)
-      .query(query)
-      .set('x-admin-token', env.ADMIN_TOKEN);
+    return request(server).get(path).query(query).set('cookie', session.cookie);
   }
 
   function list(query: Record<string, string> = {}) {
@@ -139,6 +140,7 @@ describe('reading conversations', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
     database = app.get(DatabaseClient);
   });
 

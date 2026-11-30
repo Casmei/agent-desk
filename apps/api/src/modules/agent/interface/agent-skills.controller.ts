@@ -26,9 +26,9 @@ import { SkillNotFoundError } from '../domain/skill-not-found.error.js';
 import { SkillResponseDto } from './skill.dto.js';
 
 @ApiTags('agents')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('agents/:agentId/skills')
 export class AgentSkillsController {
