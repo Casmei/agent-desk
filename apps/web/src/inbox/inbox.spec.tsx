@@ -248,6 +248,15 @@ describe('inbox', () => {
     expect(within(read).queryByText('Não lida')).toBeNull();
   });
 
+  it('keeps the background of the open conversation off an unread one', async () => {
+    stubInbox({ owner: { type: 'human' } });
+
+    renderAt('/conversations');
+
+    const unread = await screen.findByRole('link', { name: /Mariana Souza/ });
+    expect(unread.className).not.toContain('bg-[#F3F6FB]');
+  });
+
   it('marks the conversation as read when it opens', async () => {
     const fetchMock = stubInbox({ owner: { type: 'human' } });
 
