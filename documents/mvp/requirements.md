@@ -195,9 +195,9 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ### REQ-AG-12 Resposta em partes
 
-**Enunciado.** A resposta do agente é entregue em mensagens curtas (`ReplyPart`), como uma pessoa escreve no WhatsApp, e não num textão. O modelo devolve as partes num formato estruturado (JSON Schema), no máximo 4 por resposta; o excedente vai junto na última. Uma resposta fora do formato não é enviada. Cada parte tem a própria simulação de digitação e a conferência do dono. Depois que a primeira parte sai, uma mensagem nova do contato não interrompe mais a sequência; o humano que assume, sim.
+**Enunciado.** A resposta do agente é entregue em mensagens curtas (`ReplyPart`), como uma pessoa escreve no WhatsApp, e não num textão. O modelo devolve as partes num formato estruturado (JSON Schema): textos (no máximo 4; o excedente vai junto no último) e fotos com legenda (no máximo 3, só com URL que veio de uma ferramenta). Uma resposta fora do formato não é enviada. Cada parte tem a própria simulação de digitação e a conferência do dono. Depois que a primeira parte sai, uma mensagem nova do contato não interrompe mais a sequência; o humano que assume, sim.
 
-**Critério de aceite.** Uma resposta com duas partes vira duas mensagens do agente, na ordem, cada uma precedida de "digitando…". Uma resposta com seis partes vira quatro mensagens. Com o humano assumindo depois da primeira parte, as seguintes não saem, e a execução termina `completed`.
+**Critério de aceite.** Uma resposta com duas partes vira duas mensagens do agente, na ordem, cada uma precedida de "digitando…". Uma resposta com seis textos vira quatro mensagens. Uma foto cuja URL veio do resultado de uma ferramenta sai como imagem com legenda, na posição em que o modelo a colocou; uma foto com URL que nenhuma ferramenta devolveu não sai. Com o humano assumindo depois da primeira parte, as seguintes não saem, e a execução termina `completed`.
 
 ### Ferramentas (`TL`)
 

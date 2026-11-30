@@ -49,10 +49,10 @@ flowchart TD
 
 1. **Lista negra.** O texto é conferido, sem diferenciar maiúsculas e acentos. Com termo proibido, a mensagem não sai. O agente recebe os termos violados e tem **uma** chance de reescrever (a reescrita conta como iteração). Se a reescrita ainda violar, a mensagem não sai, é feito handoff para humano e `MessageBlocked` é emitido.
 2. **Travas de envio.** Com a pausa ligada, nada sai e o bloqueio é registrado. Com o limite diário de envios atingido (contado no fuso configurado), a mensagem não sai, o bloqueio é registrado, `SendingLimitReached` é emitido e a conversa vai para humano.
-3. **Quebra em partes.** A resposta já vem do modelo em mensagens curtas, num formato estruturado (`ReplyPart`, no máximo 4; o excedente vai junto na última). Os passos 4 a 7 se repetem para cada parte, na ordem. As etapas 1 e 2 valem uma vez para a resposta toda.
+3. **Quebra em partes.** A resposta já vem do modelo em partes, num formato estruturado (`ReplyPart`): textos curtos (no máximo 4; o excedente vai junto no último) e fotos com legenda (no máximo 3, só com URL que veio de uma ferramenta). Os passos 4 a 7 se repetem para cada parte, na ordem. As etapas 1 e 2 valem uma vez para a resposta toda.
 4. **Simulação de digitação.** O sistema mostra "digitando…" ao contato, quando o conector tem essa capacidade, e espera um tempo proporcional ao tamanho da mensagem, dentro do atraso mínimo e do máximo. Um conector sem a capacidade só aplica o atraso.
 5. **Rechecagem do dono.** Depois da espera, logo antes de enviar, o dono da conversa é verificado mais uma vez. Se virou humano antes da primeira parte, a resposta não sai e a execução é descartada com `human_takeover`. Se virou humano no meio da sequência, as partes que faltam não saem, e a execução termina `completed`.
-6. **Envio** da parte pelo conector, como texto.
+6. **Envio** da parte pelo conector: como texto, ou como imagem com legenda.
 7. **Registro do id externo.** A mensagem enviada é registrada com o id externo, para que o eco que volta pelo webhook seja reconhecido (ver [`human-takeover-and-release.md`](human-takeover-and-release.md)).
 
 ## Casos de borda

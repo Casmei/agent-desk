@@ -24,7 +24,7 @@ import type { ToolOutput } from '../../tools/application/tool.port.js';
 import { Agent } from '../domain/agent.entity.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
 import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.error.js';
-import { REPLY_FORMAT } from '../domain/reply-parts.js';
+import { REPLY_FORMAT, type ReplyPart } from '../domain/reply-parts.js';
 import { Skill } from '../domain/skill.entity.js';
 import type { AgentRunPort } from './agent-run.port.js';
 import type { AgentSkillPort } from './agent-skill.port.js';
@@ -76,9 +76,12 @@ const contact = {
   address: '100000000000001@lid',
   name: 'Maria',
 };
+const text = (value: string): ReplyPart => ({ type: 'text', text: value });
 /** The final text of the model, in the structured format of the reply. */
-const structured = (...texts: string[]) =>
-  JSON.stringify({ parts: texts.map((text) => ({ type: 'text', text })) });
+const structured = (...parts: (string | ReplyPart)[]) =>
+  JSON.stringify({
+    parts: parts.map((part) => (typeof part === 'string' ? text(part) : part)),
+  });
 
 const askForStock: LlmCompletion = {
   text: '',
@@ -125,6 +128,7 @@ function executeWith({
   agentTools = [],
   completedRuns = [],
   pastToolCalls = [],
+  toolResult = '{"qty":3}',
 }: {
   complete?: LlmProvider['complete'];
   delivered?:
@@ -139,8 +143,12 @@ function executeWith({
   agentTools?: ToolOutput[];
   completedRuns?: AgentRun[];
   pastToolCalls?: ToolCallOutput[];
+  toolResult?: string;
 } = {}) {
-  const deliveries: { parts: string[]; interruptibleAfter: Date | null }[] = [];
+  const deliveries: {
+    parts: ReplyPart[];
+    interruptibleAfter: Date | null;
+  }[] = [];
   const reopenedWindows: string[] = [];
   const calls: LlmCompletionInput[] = [];
   const finished: AgentRun[] = [];
@@ -176,7 +184,7 @@ function executeWith({
   const callTool = {
     execute: async (input: CallToolInput) => {
       toolCalls.push(input);
-      return { content: '{"qty":3}' };
+      return { content: toolResult };
     },
   } as unknown as CallTool;
   const listToolCallsByAgentRuns = {
@@ -211,7 +219,7 @@ function executeWith({
   };
   const deliverAgentReply = {
     execute: async (delivery: {
-      parts: string[];
+      parts: ReplyPart[];
       interruptibleAfter: Date | null;
     }) => {
       deliveries.push({
@@ -298,13 +306,13 @@ describe('ExecuteAgentRun', () => {
 
     expect(deliveries).toEqual([
       {
-        parts: ['Temos sim!', 'Qual tamanho?'],
+        parts: [text('Temos sim!'), text('Qual tamanho?')],
         interruptibleAfter: run.batchUntil,
       },
     ]);
     expect(executed).toEqual({
       outcome: 'replied',
-      parts: ['Temos sim!', 'Qual tamanho?'],
+      parts: [text('Temos sim!'), text('Qual tamanho?')],
     });
     expect(finished[0]).toMatchObject({ id: run.id, status: 'completed' });
     expect(finished[0]?.finishedAt).toBeInstanceOf(Date);
@@ -351,7 +359,34 @@ describe('ExecuteAgentRun', () => {
       { role: 'tool', toolCallId: 'call-1', content: '{"qty":3}' },
     ]);
     expect(deliveries).toEqual([
-      { parts: ['Temos 3!'], interruptibleAfter: run.batchUntil },
+      { parts: [text('Temos 3!')], interruptibleAfter: run.batchUntil },
+    ]);
+  });
+
+  it('sends a photo the model took from a tool result, and drops one it did not', async () => {
+    const photo = 'https://fotos.loja.com/realme-c71.jpeg?token=abc';
+    const answers = [
+      askForStock,
+      {
+        text: structured(
+          text('Olha o que tenho'),
+          { type: 'image', url: photo, caption: 'Realme C71' },
+          { type: 'image', url: 'https://inventada.com/x.jpeg', caption: 'X' },
+        ),
+        toolCalls: [],
+      },
+    ];
+    const { execute, deliveries } = executeWith({
+      agentTools: [stockTool],
+      toolResult: JSON.stringify({ fotos: [photo] }),
+      complete: async () => answers.shift() ?? { text: '', toolCalls: [] },
+    });
+
+    await execute.execute(run);
+
+    expect(deliveries[0]?.parts).toEqual([
+      text('Olha o que tenho'),
+      { type: 'image', url: photo, caption: 'Realme C71' },
     ]);
   });
 
@@ -544,7 +579,7 @@ describe('ExecuteAgentRun', () => {
 
     expect(await execute.execute(run)).toMatchObject({ outcome: 'replied' });
     expect(deliveries).toEqual([
-      { parts: ['Temos sim!'], interruptibleAfter: null },
+      { parts: [text('Temos sim!')], interruptibleAfter: null },
     ]);
   });
 

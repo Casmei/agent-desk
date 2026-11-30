@@ -23,7 +23,11 @@ import { AgentNotFoundError } from '../domain/agent-not-found.error.js';
 import { InvalidAgentReplyError } from '../domain/invalid-agent-reply.error.js';
 import { LlmCredentialMissingError } from '../domain/llm-credential-missing.error.js';
 import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.error.js';
-import { REPLY_FORMAT, replyParts } from '../domain/reply-parts.js';
+import {
+  REPLY_FORMAT,
+  type ReplyPart,
+  replyParts,
+} from '../domain/reply-parts.js';
 import { AgentRunPort } from './agent-run.port.js';
 import { AgentSkillPort } from './agent-skill.port.js';
 import { AgentPort } from './agent.port.js';
@@ -41,7 +45,7 @@ import {
 import { OpenDebounceWindow } from './open-debounce-window.use-case.js';
 
 export type AgentRunExecuted =
-  | { outcome: 'replied'; parts: string[] }
+  | { outcome: 'replied'; parts: ReplyPart[] }
   | { outcome: 'discarded'; reason: AgentRunDiscardReason }
   | { outcome: 'failed'; reason: string };
 
@@ -97,9 +101,17 @@ export class ExecuteAgentRun {
     const agent = await this.agents.findById(run.businessId, run.agentId);
     if (!agent) throw new AgentNotFoundError(run.agentId);
 
-    const text = await this.reply(run, agent);
-    if (text === null) return this.discard(run, 'max_iterations_reached');
-    const parts = replyParts(text);
+    const reply = await this.reply(run, agent);
+    if (reply === null) return this.discard(run, 'max_iterations_reached');
+    const { parts, droppedImages } = replyParts(reply.text, reply.toolResults);
+    if (droppedImages > 0) {
+      this.logger.warn('agent reply images dropped', {
+        businessId: run.businessId,
+        agentRunId: run.id,
+        conversationId: run.conversationId,
+        droppedImages,
+      });
+    }
 
     const interruptible = await this.canBeInterrupted(run, agent);
     if (interruptible && (await this.hasNewContactMessage(run))) {
@@ -149,8 +161,14 @@ export class ExecuteAgentRun {
     return credential;
   }
 
-  /** The final text of the model, or null when it still asks for a tool at the last iteration. */
-  private async reply(run: AgentRun, agent: Agent): Promise<string | null> {
+  /**
+   * The final text of the model with every tool result it saw (the images it may send come from them),
+   * or null when it still asks for a tool at the last iteration.
+   */
+  private async reply(
+    run: AgentRun,
+    agent: Agent,
+  ): Promise<{ text: string; toolResults: string[] } | null> {
     const credential = await this.llmCredentialOf(agent);
     const skills = await this.agentSkills.skillsOf(agent.businessId, agent.id);
     const history = await this.listConversationHistory.execute({
@@ -179,7 +197,9 @@ export class ExecuteAgentRun {
         tools: tools.map(toLlmTool),
         replyFormat: REPLY_FORMAT,
       });
-      if (completion.toolCalls.length === 0) return completion.text;
+      if (completion.toolCalls.length === 0) {
+        return { text: completion.text, toolResults: toolResultsOf(messages) };
+      }
       if (iteration === agent.maxIterations) break;
 
       messages.push({
@@ -272,6 +292,12 @@ const DISCARD_REASON: Record<
   sending_paused: 'sending_paused',
   daily_limit_reached: 'daily_limit_reached',
 };
+
+function toolResultsOf(messages: LlmMessage[]): string[] {
+  return messages.flatMap((message) =>
+    message.role === 'tool' ? [message.content] : [],
+  );
+}
 
 function toLlmTool(tool: ToolOutput): LlmToolDefinition {
   return {

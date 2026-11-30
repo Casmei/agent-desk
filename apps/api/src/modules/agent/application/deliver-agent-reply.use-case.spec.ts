@@ -4,12 +4,14 @@ import type { ListContactMessages } from '../../conversations/application/list-c
 import type { SendConversationMessage } from '../../conversations/application/send-conversation-message.use-case.js';
 import type { ShowTyping } from '../../conversations/application/show-typing.use-case.js';
 import type { CheckAutomaticSending } from '../../sending-guards/application/check-automatic-sending.use-case.js';
+import type { ReplyPart } from '../domain/reply-parts.js';
 import { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
 
 const businessId = '00000000-0000-7000-8000-00000000b001';
 
 const conversationId = '00000000-0000-7000-8000-0000000000c1';
 const reply = 'Temos sim! Qual tamanho?';
+const text = (value: string): ReplyPart => ({ type: 'text', text: value });
 
 const batchUntil = new Date(1795800000_000);
 
@@ -60,9 +62,21 @@ function deliverWith(
     },
   } as unknown as GetConversationOwner;
   const sendConversationMessage = {
-    execute: async ({ text, author }: { text: string; author: string }) => {
+    execute: async ({
+      text,
+      author,
+      image,
+    }: {
+      text: string;
+      author: string;
+      image?: { url: string };
+    }) => {
       sentParts++;
-      steps.push(`sent by ${author}: ${text}`);
+      steps.push(
+        image
+          ? `sent image ${image.url} by ${author}: ${text}`
+          : `sent by ${author}: ${text}`,
+      );
     },
   } as unknown as SendConversationMessage;
   return {
@@ -95,7 +109,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      parts: [reply],
+      parts: [text(reply)],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(999);
@@ -121,7 +135,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      parts: ['Temos sim!', 'Qual tamanho?'],
+      parts: [text('Temos sim!'), text('Qual tamanho?')],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(2000);
@@ -139,6 +153,36 @@ describe('DeliverAgentReply', () => {
     ]);
   });
 
+  it('sends an image part as an image with its caption, typing before it', async () => {
+    const { deliver, steps } = deliverWith({
+      type: 'agent',
+      agentId: 'agent-id',
+    });
+
+    const delivering = deliver.execute({
+      businessId,
+      conversationId,
+      parts: [
+        {
+          type: 'image',
+          url: 'https://fotos.loja.com/realme-c71.jpeg',
+          caption: 'Realme C71',
+        },
+      ],
+      interruptibleAfter: batchUntil,
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(await delivering).toBe('sent');
+    expect(steps).toEqual([
+      'guards allowed',
+      'typing 1000',
+      'new messages checked',
+      'owner checked',
+      'sent image https://fotos.loja.com/realme-c71.jpeg by agent: Realme C71',
+    ]);
+  });
+
   it('finishes the sequence when the contact writes after the first part was sent', async () => {
     const { deliver, steps } = deliverWith(
       { type: 'agent', agentId: 'agent-id' },
@@ -148,7 +192,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      parts: ['Temos sim!', 'Qual tamanho?'],
+      parts: [text('Temos sim!'), text('Qual tamanho?')],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(2000);
@@ -166,7 +210,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      parts: ['Temos sim!', 'Qual tamanho?', 'E a cor?'],
+      parts: [text('Temos sim!'), text('Qual tamanho?'), text('E a cor?')],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(3000);
@@ -183,7 +227,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      parts: [reply],
+      parts: [text(reply)],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(1000);
@@ -206,7 +250,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      parts: [reply],
+      parts: [text(reply)],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(1000);
@@ -228,7 +272,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      parts: [reply],
+      parts: [text(reply)],
       interruptibleAfter: null,
     });
     await vi.advanceTimersByTimeAsync(1000);
@@ -248,7 +292,7 @@ describe('DeliverAgentReply', () => {
       await deliver.execute({
         businessId,
         conversationId,
-        parts: [reply],
+        parts: [text(reply)],
         interruptibleAfter: batchUntil,
       }),
     ).toBe('sending_paused');
@@ -266,7 +310,7 @@ describe('DeliverAgentReply', () => {
       await deliver.execute({
         businessId,
         conversationId,
-        parts: [reply],
+        parts: [text(reply)],
         interruptibleAfter: batchUntil,
       }),
     ).toBe('daily_limit_reached');
