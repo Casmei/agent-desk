@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type ChannelConnectionResponseDtoChannel = typeof ChannelConnectionResponseDtoChannel[keyof typeof ChannelConnectionResponseDtoChannel];
-
+export type ChannelConnectionResponseDtoChannel =
+  (typeof ChannelConnectionResponseDtoChannel)[keyof typeof ChannelConnectionResponseDtoChannel];
 
 export const ChannelConnectionResponseDtoChannel = {
   whatsapp: 'whatsapp',

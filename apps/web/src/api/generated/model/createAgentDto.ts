@@ -14,19 +14,19 @@ export interface CreateAgentDto {
   /** @maxLength 20000 */
   instructions: string;
   /**
-     * @minimum 1
-     * @maximum 100
-     */
+   * @minimum 1
+   * @maximum 100
+   */
   historyMessageCount?: number;
   /**
-     * @minimum 1
-     * @maximum 20
-     */
+   * @minimum 1
+   * @maximum 20
+   */
   maxIterations?: number;
   /**
-     * @minimum 1
-     * @maximum 10
-     */
+   * @minimum 1
+   * @maximum 10
+   */
   maxInterruptions?: number;
   /** Se o agente assume as conversas novas. Desligado, elas nascem com humano. */
   takesNewConversations?: boolean;

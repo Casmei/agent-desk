@@ -10,4 +10,6 @@ import type { TerminusHealthIndicatorResult } from './terminusHealthIndicatorRes
 /**
  * @nullable
  */
-export type TerminusHealthCheckResultInfo = {[key: string]: TerminusHealthIndicatorResult & { [key: string]: unknown }} | null;
+export type TerminusHealthCheckResultInfo = {
+  [key: string]: TerminusHealthIndicatorResult & { [key: string]: unknown };
+} | null;

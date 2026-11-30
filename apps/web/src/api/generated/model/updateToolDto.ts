@@ -12,9 +12,9 @@ export interface UpdateToolDto {
   /** Nome da ferramenta, como o modelo a vê: letras, números, _ e -, até 64 caracteres. */
   name?: string;
   /**
-     * O que a ferramenta faz e quando usá-la, para o modelo.
-     * @maxLength 1024
-     */
+   * O que a ferramenta faz e quando usá-la, para o modelo.
+   * @maxLength 1024
+   */
   description?: string;
   /** JSON Schema dos argumentos que o modelo preenche. */
   parameters?: UpdateToolDtoParameters;

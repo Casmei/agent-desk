@@ -9,8 +9,8 @@
 /**
  * The status of this health indicator
  */
-export type TerminusHealthIndicatorResultStatus = typeof TerminusHealthIndicatorResultStatus[keyof typeof TerminusHealthIndicatorResultStatus];
-
+export type TerminusHealthIndicatorResultStatus =
+  (typeof TerminusHealthIndicatorResultStatus)[keyof typeof TerminusHealthIndicatorResultStatus];
 
 export const TerminusHealthIndicatorResultStatus = {
   up: 'up',

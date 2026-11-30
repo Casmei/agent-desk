@@ -1,7 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 import { ApiError } from '@/api/http-client';
-import { adminToken } from '@/auth/admin-token';
 import { routeTree } from './routeTree.gen';
 
 export function createAppRouter(
@@ -16,16 +15,16 @@ export function createAppRouter(
     ...(history && { history }),
   });
 
-  // A token changed on the server makes every call fail with 401: drop the
-  // stored one and ask for it again.
+  // An expired session makes every call fail with 401: forget what was
+  // loaded for the user and ask for the login again.
   queryClient.getQueryCache().subscribe(({ query }) => {
     const { error } = query.state;
     if (
       error instanceof ApiError &&
       error.status === 401 &&
-      adminToken.read()
+      router.state.location.pathname !== '/login'
     ) {
-      adminToken.clear();
+      queryClient.clear();
       void router.navigate({ to: '/login' });
     }
   });

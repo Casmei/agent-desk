@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type ConversationMessageResponseDtoAuthor = typeof ConversationMessageResponseDtoAuthor[keyof typeof ConversationMessageResponseDtoAuthor];
-
+export type ConversationMessageResponseDtoAuthor =
+  (typeof ConversationMessageResponseDtoAuthor)[keyof typeof ConversationMessageResponseDtoAuthor];
 
 export const ConversationMessageResponseDtoAuthor = {
   contact: 'contact',

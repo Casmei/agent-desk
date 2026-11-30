@@ -7,4 +7,6 @@
  */
 import type { TerminusHealthIndicatorResult } from './terminusHealthIndicatorResult.ts';
 
-export type TerminusHealthCheckResultDetails = {[key: string]: TerminusHealthIndicatorResult & { [key: string]: unknown }};
+export type TerminusHealthCheckResultDetails = {
+  [key: string]: TerminusHealthIndicatorResult & { [key: string]: unknown };
+};

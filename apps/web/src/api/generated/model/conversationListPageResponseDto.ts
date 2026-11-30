@@ -10,8 +10,8 @@ import type { ConversationSummaryResponseDto } from './conversationSummaryRespon
 export interface ConversationListPageResponseDto {
   items: ConversationSummaryResponseDto[];
   /**
-     * Cursor da próxima página; nulo na última.
-     * @nullable
-     */
+   * Cursor da próxima página; nulo na última.
+   * @nullable
+   */
   nextCursor: string | null;
 }

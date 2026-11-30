@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type CreateToolDtoMethod = typeof CreateToolDtoMethod[keyof typeof CreateToolDtoMethod];
-
+export type CreateToolDtoMethod =
+  (typeof CreateToolDtoMethod)[keyof typeof CreateToolDtoMethod];
 
 export const CreateToolDtoMethod = {
   GET: 'GET',

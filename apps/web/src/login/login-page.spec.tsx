@@ -1,40 +1,55 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { adminToken } from '@/auth/admin-token';
 import { renderWithProviders } from '@/test/render-with-providers';
 import { stubFetch } from '@/test/stub-fetch';
 import { LoginPage } from './login-page';
 
-function signIn(token: string) {
-  fireEvent.change(screen.getByLabelText('Token de administração'), {
-    target: { value: token },
+function logIn({ email, password }: { email: string; password: string }) {
+  fireEvent.change(screen.getByLabelText('E-mail'), {
+    target: { value: email },
+  });
+  fireEvent.change(screen.getByLabelText('Senha'), {
+    target: { value: password },
   });
   fireEvent.click(screen.getByRole('button', { name: /entrar/i }));
 }
 
 describe('LoginPage', () => {
-  it('saves the token and enters when the API accepts it', async () => {
-    stubFetch([
-      { method: 'GET', path: '/channel-connections', status: 200, body: [] },
+  it('logs in with the email and the password and enters', async () => {
+    const fetchMock = stubFetch([
+      { method: 'POST', path: '/auth/login', status: 204 },
     ]);
     const onSignedIn = vi.fn();
     renderWithProviders(<LoginPage onSignedIn={onSignedIn} />);
 
-    signIn('valid-token');
+    logIn({ email: 'ana@loja.com', password: 'a-long-password' });
 
     await vi.waitFor(() => expect(onSignedIn).toHaveBeenCalled());
-    expect(adminToken.read()).toBe('valid-token');
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init?.body as string)).toEqual({
+      email: 'ana@loja.com',
+      password: 'a-long-password',
+      remember: true,
+    });
   });
 
-  it('tells the owner when the token is wrong', async () => {
-    stubFetch([{ method: 'GET', path: '/channel-connections', status: 401 }]);
+  it('tells the user when the email or the password is wrong', async () => {
+    stubFetch([{ method: 'POST', path: '/auth/login', status: 401 }]);
     const onSignedIn = vi.fn();
     renderWithProviders(<LoginPage onSignedIn={onSignedIn} />);
 
-    signIn('wrong-token');
+    logIn({ email: 'ana@loja.com', password: 'wrong-password' });
 
-    expect(await screen.findByText(/token inválido/i)).toBeTruthy();
+    expect(await screen.findByText(/e-mail ou senha incorretos/i)).toBeTruthy();
     expect(onSignedIn).not.toHaveBeenCalled();
-    expect(adminToken.read()).toBeNull();
+  });
+
+  it('asks the user to wait after too many attempts', async () => {
+    stubFetch([{ method: 'POST', path: '/auth/login', status: 429 }]);
+    renderWithProviders(<LoginPage onSignedIn={vi.fn()} />);
+
+    logIn({ email: 'ana@loja.com', password: 'wrong-password' });
+
+    expect(await screen.findByText(/muitas tentativas/i)).toBeTruthy();
   });
 });

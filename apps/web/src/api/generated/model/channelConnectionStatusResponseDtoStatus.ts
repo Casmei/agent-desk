@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type ChannelConnectionStatusResponseDtoStatus = typeof ChannelConnectionStatusResponseDtoStatus[keyof typeof ChannelConnectionStatusResponseDtoStatus];
-
+export type ChannelConnectionStatusResponseDtoStatus =
+  (typeof ChannelConnectionStatusResponseDtoStatus)[keyof typeof ChannelConnectionStatusResponseDtoStatus];
 
 export const ChannelConnectionStatusResponseDtoStatus = {
   connected: 'connected',

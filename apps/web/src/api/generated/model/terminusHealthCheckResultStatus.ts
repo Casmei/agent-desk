@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type TerminusHealthCheckResultStatus = typeof TerminusHealthCheckResultStatus[keyof typeof TerminusHealthCheckResultStatus];
-
+export type TerminusHealthCheckResultStatus =
+  (typeof TerminusHealthCheckResultStatus)[keyof typeof TerminusHealthCheckResultStatus];
 
 export const TerminusHealthCheckResultStatus = {
   error: 'error',

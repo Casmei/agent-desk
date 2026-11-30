@@ -11,8 +11,8 @@ export interface ConversationOwnershipResponseDto {
   owner: ConversationOwnerResponseDto;
   startedAt: string;
   /**
-     * Nulo na posse aberta, a do dono atual.
-     * @nullable
-     */
+   * Nulo na posse aberta, a do dono atual.
+   * @nullable
+   */
   endedAt: string | null;
 }

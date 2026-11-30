@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type CredentialResponseDtoType = typeof CredentialResponseDtoType[keyof typeof CredentialResponseDtoType];
-
+export type CredentialResponseDtoType =
+  (typeof CredentialResponseDtoType)[keyof typeof CredentialResponseDtoType];
 
 export const CredentialResponseDtoType = {
   evolution: 'evolution',

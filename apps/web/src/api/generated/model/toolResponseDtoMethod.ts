@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type ToolResponseDtoMethod = typeof ToolResponseDtoMethod[keyof typeof ToolResponseDtoMethod];
-
+export type ToolResponseDtoMethod =
+  (typeof ToolResponseDtoMethod)[keyof typeof ToolResponseDtoMethod];
 
 export const ToolResponseDtoMethod = {
   GET: 'GET',

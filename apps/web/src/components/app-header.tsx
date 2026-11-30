@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { LogOutIcon, MessagesSquareIcon } from 'lucide-react';
-import { adminToken } from '@/auth/admin-token';
+import { authLogout } from '@/api/generated/auth/auth';
 import { BrandMark } from '@/components/brand-mark';
 import { ConnectionStatus } from '@/components/connection-status';
 import { Button } from '@/components/ui/button';
@@ -12,9 +13,11 @@ import {
 
 export function AppHeader() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  function signOut() {
-    adminToken.clear();
+  async function signOut() {
+    await authLogout();
+    queryClient.clear();
     void navigate({ to: '/login' });
   }
 
@@ -45,7 +48,7 @@ export function AppHeader() {
             variant="ghost"
             size="icon"
             className="ml-1 text-muted-foreground"
-            onClick={signOut}
+            onClick={() => void signOut()}
             aria-label="Sair"
           >
             <LogOutIcon />

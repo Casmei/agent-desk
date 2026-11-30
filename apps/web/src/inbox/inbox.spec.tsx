@@ -5,7 +5,6 @@ import type {
   ConversationOwnerResponseDto,
   ConversationSummaryResponseDto,
 } from '@/api/generated/model';
-import { adminToken } from '@/auth/admin-token';
 import { renderAt } from '@/test/render-app';
 import { stubFetch } from '@/test/stub-fetch';
 
@@ -54,6 +53,17 @@ function aMessage(
 /** The API of an open conversation; `owner` is read on every request, so a test can change it. */
 function stubInbox(state: { owner: ConversationOwnerResponseDto }) {
   return stubFetch([
+    {
+      method: 'GET',
+      path: '/auth/profile',
+      status: 200,
+      body: {
+        id: 'user-1',
+        businessId: 'business-1',
+        name: 'Ana',
+        email: 'ana@loja.com',
+      },
+    },
     {
       method: 'GET',
       path: '/channel-connections',
@@ -170,7 +180,6 @@ beforeEach(() => {
     toFake: ['Date'],
     now: new Date('2026-11-29T15:00:00-03:00'),
   });
-  adminToken.save('valid-token', { remember: true });
 });
 
 describe('inbox', () => {
