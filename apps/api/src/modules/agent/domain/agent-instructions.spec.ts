@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { agentInstructions } from './agent-instructions.js';
 import { Agent } from './agent.entity.js';
+import { REPLY_FORMAT_INSTRUCTION } from './reply-parts.js';
 import { Skill } from './skill.entity.js';
 
 const businessId = '00000000-0000-7000-8000-00000000b001';
@@ -32,13 +33,16 @@ describe('agentInstructions', () => {
         'Trocas em até 7 dias com nota fiscal.',
         '## Horário',
         'Abrimos de segunda a sábado, das 9h às 18h.',
+        REPLY_FORMAT_INSTRUCTION,
       ].join('\n\n'),
     );
   });
 
-  it('is only the agent instructions when no skill is associated', () => {
+  it('is the agent instructions and the reply format instruction when no skill is associated', () => {
     expect(agentInstructions(agent, [])).toBe(
-      'Você atende os clientes da loja.',
+      ['Você atende os clientes da loja.', REPLY_FORMAT_INSTRUCTION].join(
+        '\n\n',
+      ),
     );
   });
 });

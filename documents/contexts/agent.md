@@ -47,7 +47,8 @@ Entidades tracejadas pertencem a outro contexto.
 - **`DebounceWindow`**: tempo de espera para juntar mensagens seguidas do contato.
 - **`AgentRun`**: um ciclo do agente sobre um lote de mensagens (chamadas ao modelo, ferramentas, resposta, custo).
 - **`AgentRunDiscarded`**: execução que não enviou, com motivo (`superseded_by_new_message` ou `human_takeover`).
-- **`TypingSimulation`**: "digitando…" mais um atraso proporcional ao tamanho da resposta.
+- **`TypingSimulation`**: "digitando…" mais um atraso proporcional ao tamanho da mensagem.
+- **`ReplyPart`**: uma das mensagens curtas em que a resposta é entregue, para o contato não receber um textão.
 - **`LlmProvider`**: interface para chamar o modelo. O OpenRouter é a primeira implementação.
 - **Credencial do agente:** o agente aponta para uma [credencial](credentials.md) do tipo `openrouter` (`credentialId`, informado ao criar ou atualizar o agente). Uma credencial que não existe ou é de outro tipo responde `404`. Sem credencial, o agente não responde.
 
@@ -71,7 +72,16 @@ Regras:
 - **Entrega da resposta:** com a resposta do modelo, o agente confere primeiro as travas de envio ([sending-guards](sending-guards.md)): com a pausa ligada ou o limite do dia atingido, nada é enviado e a execução termina descartada (`sending_paused` ou `daily_limit_reached`). Depois, mostra "digitando…" (se o conector tiver a capacidade) e espera o tempo da simulação: 25 caracteres por segundo, no mínimo 1 s e no máximo 8 s. Depois da espera, confere o dono de novo. Se o agente ainda é o dono, a resposta vai pelo mesmo caminho do envio do humano, com autor `agent`. Se virou humano, nada é enviado, e a execução termina `discarded` com `human_takeover`.
 - **Fim da execução:** com a resposta entregue, a execução termina `completed`. Com erro ou recusa do provedor, ou com o agente sem credencial, termina `failed`, e nada é enviado. Uma execução que segue `running` há mais de 5 minutos (o processo caiu no meio) é marcada `failed` quando a próxima janela da conversa fecha, para não travar a conversa.
 - O modelo pode chamar ferramentas em sequência até o máximo de iterações por execução. Passou disso, a execução termina e é feito handoff para humano.
-- A resposta final é enviada pelo conector como texto.
+- A resposta final é enviada pelo conector como texto, **em partes** (`ReplyPart`):
+  - O agente recebe, sempre no fim das instruções (depois das skills), a seção fixa "Formato da resposta": escrever como uma pessoa no WhatsApp, em mensagens curtas, separadas por uma linha em branco, com no máximo 4 mensagens.
+  - A resposta é quebrada em cada linha em branco. Uma quebra de linha simples (uma lista, por exemplo) fica na mesma parte. Partes vazias são ignoradas.
+  - Com mais de 4 partes, o excedente vai junto na 4ª, separado por linha em branco: nada da resposta se perde.
+  - Sem nenhuma linha em branco, a resposta sai numa mensagem só.
+  - Cada parte é gravada como uma mensagem do agente na conversa e tem a própria simulação de digitação.
+  - As travas de envio são conferidas uma vez, antes da primeira parte. O dono da conversa é conferido antes de **cada** parte.
+  - A interrupção por mensagem nova do contato só vale até a primeira parte sair. Depois dela, a sequência termina de ser enviada.
+  - Se o humano assume no meio da sequência, as partes que faltam não saem, e a execução termina `completed`, porque já enviou alguma coisa.
+  - No MVP, o formato e o limite de 4 são fixos. Configurá-los por agente está no [roadmap](../roadmap.md).
 - Sem frameworks de agente: a chamada é direta à API compatível com OpenAI do OpenRouter, atrás da interface `LlmProvider`.
 - **Áudio:** o agente recebe a indicação de que há um áudio que ele não consegue ouvir. No contexto, a mensagem de áudio vira o texto "[O contato mandou um áudio, e você não consegue ouvir áudios. Peça, com gentileza, que ele escreva a mensagem.]", no lugar do conteúdo fixo gravado na conversa.
 - **Simulação de digitação:** antes de enviar cada mensagem, mostra "digitando…" (se o conector suporta) e espera um tempo proporcional ao tamanho da mensagem.
@@ -110,6 +120,7 @@ A API de gestão cria o agente em `POST /agents`, lista em `GET /agents` e atual
 - REQ-AG-09 Simulação de digitação
 - REQ-AG-10 Áudio vira indicação para o agente
 - REQ-AG-11 Ordem do envio automático
+- REQ-AG-12 Resposta em partes
 
 ## Fora do MVP
 

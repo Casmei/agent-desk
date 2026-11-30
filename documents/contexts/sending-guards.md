@@ -34,7 +34,7 @@ Entidades tracejadas pertencem a outro contexto.
 
 - **`SendingGuard`**: regra que limita os envios automáticos para proteger o número. No MVP há duas:
   - **Pausar envios automáticos:** interruptor geral. Ligado, o agente não envia nada.
-  - **Limite por dia:** máximo de envios automáticos por dia, contado no fuso configurável.
+  - **Limite por dia:** máximo de envios automáticos por dia, contado no fuso configurável. Cada parte da resposta do agente (`ReplyPart`) conta como um envio. As travas são conferidas uma vez antes da primeira parte, então uma resposta já começada termina mesmo se passar do limite.
 
 Regras:
 
