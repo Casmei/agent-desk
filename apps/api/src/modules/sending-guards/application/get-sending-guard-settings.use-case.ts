@@ -23,13 +23,15 @@ export class GetSendingGuardSettings {
   constructor(private readonly settings: SendingGuardSettingsPort) {}
 
   async execute(input: {
+    businessId: string;
     channelConnectionId: string;
   }): Promise<SendingGuardSettingsOutput> {
     const stored = await this.settings.findByChannelConnection(
+      input.businessId,
       input.channelConnectionId,
     );
     return toSendingGuardSettingsOutput(
-      stored ?? SendingGuardSettings.defaults(input.channelConnectionId),
+      stored ?? SendingGuardSettings.defaults(input),
     );
   }
 }

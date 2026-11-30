@@ -5,10 +5,7 @@
  * API de gestão e webhooks do agent-desk.
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation,
-  useQuery
-} from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -21,43 +18,61 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult
+  UseQueryResult,
 } from '@tanstack/react-query';
 
 import type {
   CreateSkillDto,
   SkillResponseDto,
-  UpdateSkillDto
+  UpdateSkillDto,
 } from '../model';
 
 import { httpClient } from '../../http-client.ts';
 
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
-
-const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+const getHeaders = (
+  ...sources: (
+    | RequestInit['headers']
+    | Record<
+        string,
+        string | number | boolean | bigint | readonly string[] | undefined
+      >
+  )[]
+) => {
   const seen = new Set<string>();
   const layers: [string, string | readonly string[]][][] = [];
   for (const source of sources.reverse()) {
     if (!source) continue;
-    const entries = source instanceof Headers
-      ? source.entries()
-      : Symbol.iterator in source
-        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
-        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<
+              string | number | boolean | bigint | readonly string[] | undefined
+            >(source);
     const layer: [string, string | readonly string[]][] = [];
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === 'object' ? value : String(value)]);
     }
     for (const [name] of layer) seen.add(name.toLowerCase());
     layers.push(layer);
   }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit['headers'],
+    Record<string, unknown>
+  >;
 };
 
-
-const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+const withQueryKey = <T extends object, K>(
+  query: T,
+  queryKey: K,
+): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
   for (const key of Object.keys(query)) {
     // The explicit queryKey always wins, matching the previous
@@ -73,316 +88,403 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 export const getSkillsListUrl = () => {
-
-
-
-
-  return `/skills`
-}
+  return `/skills`;
+};
 
 /**
  * @summary Lista as skills, em ordem de nome
  */
-export const skillsList = async ( options?: Parameters<typeof httpClient>[1]): Promise<SkillResponseDto[]> => {
-
-  return httpClient<SkillResponseDto[]>(getSkillsListUrl(),
-  {
+export const skillsList = async (
+  options?: Parameters<typeof httpClient>[1],
+): Promise<SkillResponseDto[]> => {
+  return httpClient<SkillResponseDto[]>(getSkillsListUrl(), {
     ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
+    method: 'GET',
+  });
+};
 
 export const getSkillsListQueryKey = () => {
-    return [
-    `/skills`
-    ] as const;
-    }
+  return [`/skills`] as const;
+};
 
+export const getSkillsListQueryOptions = <
+  TData = Awaited<ReturnType<typeof skillsList>>,
+  TError = void,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-export const getSkillsListQueryOptions = <TData = Awaited<ReturnType<typeof skillsList>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
-) => {
+  const queryKey = queryOptions?.queryKey ?? getSkillsListQueryKey();
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof skillsList>>> = ({
+    signal,
+  }) => skillsList({ signal, ...requestOptions });
 
-  const queryKey =  queryOptions?.queryKey ?? getSkillsListQueryKey();
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof skillsList>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof skillsList>>> = ({ signal }) => skillsList({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type SkillsListQueryResult = NonNullable<Awaited<ReturnType<typeof skillsList>>>
-export type SkillsListQueryError = void
-
+export type SkillsListQueryResult = NonNullable<
+  Awaited<ReturnType<typeof skillsList>>
+>;
+export type SkillsListQueryError = void;
 
 /** @summary Lista as skills, em ordem de nome */
-export function useSkillsList<TData = Awaited<ReturnType<typeof skillsList>>, TError = void>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData>> & Pick<
+export function useSkillsList<
+  TData = Awaited<ReturnType<typeof skillsList>>,
+  TError = void,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof skillsList>>,
           TError,
           Awaited<ReturnType<typeof skillsList>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lista as skills, em ordem de nome */
-export function useSkillsList<TData = Awaited<ReturnType<typeof skillsList>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData>> & Pick<
+export function useSkillsList<
+  TData = Awaited<ReturnType<typeof skillsList>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof skillsList>>,
           TError,
           Awaited<ReturnType<typeof skillsList>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lista as skills, em ordem de nome */
-export function useSkillsList<TData = Awaited<ReturnType<typeof skillsList>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSkillsList<
+  TData = Awaited<ReturnType<typeof skillsList>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lista as skills, em ordem de nome */
-export function useSkillsList<TData = Awaited<ReturnType<typeof skillsList>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useSkillsList<
+  TData = Awaited<ReturnType<typeof skillsList>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof skillsList>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getSkillsListQueryOptions(options);
 
-  const queryOptions = getSkillsListQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-
-
-
-
-
 export const getSkillsCreateUrl = () => {
-
-
-
-
-  return `/skills`
-}
+  return `/skills`;
+};
 
 /**
  * @summary Cria uma skill
  */
-export const skillsCreate = async (createSkillDto: CreateSkillDto, options?: Parameters<typeof httpClient>[1]): Promise<SkillResponseDto> => {
-
-  return httpClient<SkillResponseDto>(getSkillsCreateUrl(),
-  {
+export const skillsCreate = async (
+  createSkillDto: CreateSkillDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<SkillResponseDto> => {
+  return httpClient<SkillResponseDto>(getSkillsCreateUrl(), {
     ...options,
     method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createSkillDto)
-  }
-);}
-
-
-
-
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(createSkillDto),
+  });
+};
 
 export const getSkillsCreateMutationKey = () => ['skillsCreate'] as const;
 
-export const getSkillsCreateMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skillsCreate>>, TError,SkillsCreateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof skillsCreate>>, TError,SkillsCreateMutationVariables, TContext> => {
+export const getSkillsCreateMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof skillsCreate>>,
+    TError,
+    SkillsCreateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof skillsCreate>>,
+  TError,
+  SkillsCreateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSkillsCreateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-const mutationKey = getSkillsCreateMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof skillsCreate>>,
+    SkillsCreateMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
 
+    return skillsCreate(data, requestOptions);
+  };
 
+  return { mutationFn, ...mutationOptions };
+};
 
+export type SkillsCreateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof skillsCreate>>
+>;
+export type SkillsCreateMutationBody = CreateSkillDto;
+export type SkillsCreateMutationError = void;
+export type SkillsCreateMutationVariables = { data: CreateSkillDto };
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof skillsCreate>>, SkillsCreateMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  skillsCreate(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SkillsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof skillsCreate>>>
-    export type SkillsCreateMutationBody = CreateSkillDto
-    export type SkillsCreateMutationError = void
-    export type SkillsCreateMutationVariables = {data: CreateSkillDto}
-
-    /** @summary Cria uma skill */
-export const useSkillsCreate = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skillsCreate>>, TError,SkillsCreateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof skillsCreate>>,
-        TError,
-        SkillsCreateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getSkillsCreateMutationOptions(options), queryClient);
-    }
-    export const getSkillsUpdateUrl = (skillId: string,) => {
-
-
-
-
-  return `/skills/${skillId}`
-}
+/** @summary Cria uma skill */
+export const useSkillsCreate = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof skillsCreate>>,
+      TError,
+      SkillsCreateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof skillsCreate>>,
+  TError,
+  SkillsCreateMutationVariables,
+  TContext
+> => {
+  return useMutation(getSkillsCreateMutationOptions(options), queryClient);
+};
+export const getSkillsUpdateUrl = (skillId: string) => {
+  return `/skills/${skillId}`;
+};
 
 /**
  * @summary Atualiza os campos informados da skill
  */
-export const skillsUpdate = async (skillId: string,
-    updateSkillDto: UpdateSkillDto, options?: Parameters<typeof httpClient>[1]): Promise<SkillResponseDto> => {
-
-  return httpClient<SkillResponseDto>(getSkillsUpdateUrl(skillId),
-  {
+export const skillsUpdate = async (
+  skillId: string,
+  updateSkillDto: UpdateSkillDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<SkillResponseDto> => {
+  return httpClient<SkillResponseDto>(getSkillsUpdateUrl(skillId), {
     ...options,
     method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateSkillDto)
-  }
-);}
-
-
-
-
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(updateSkillDto),
+  });
+};
 
 export const getSkillsUpdateMutationKey = () => ['skillsUpdate'] as const;
 
-export const getSkillsUpdateMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skillsUpdate>>, TError,SkillsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof skillsUpdate>>, TError,SkillsUpdateMutationVariables, TContext> => {
+export const getSkillsUpdateMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof skillsUpdate>>,
+    TError,
+    SkillsUpdateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof skillsUpdate>>,
+  TError,
+  SkillsUpdateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSkillsUpdateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-const mutationKey = getSkillsUpdateMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof skillsUpdate>>,
+    SkillsUpdateMutationVariables
+  > = (props) => {
+    const { skillId, data } = props ?? {};
 
+    return skillsUpdate(skillId, data, requestOptions);
+  };
 
+  return { mutationFn, ...mutationOptions };
+};
 
+export type SkillsUpdateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof skillsUpdate>>
+>;
+export type SkillsUpdateMutationBody = UpdateSkillDto;
+export type SkillsUpdateMutationError = void;
+export type SkillsUpdateMutationVariables = {
+  skillId: string;
+  data: UpdateSkillDto;
+};
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof skillsUpdate>>, SkillsUpdateMutationVariables> = (props) => {
-          const {skillId,data} = props ?? {};
-
-          return  skillsUpdate(skillId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SkillsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof skillsUpdate>>>
-    export type SkillsUpdateMutationBody = UpdateSkillDto
-    export type SkillsUpdateMutationError = void
-    export type SkillsUpdateMutationVariables = {skillId: string;data: UpdateSkillDto}
-
-    /** @summary Atualiza os campos informados da skill */
-export const useSkillsUpdate = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skillsUpdate>>, TError,SkillsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof skillsUpdate>>,
-        TError,
-        SkillsUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getSkillsUpdateMutationOptions(options), queryClient);
-    }
-    export const getSkillsRemoveUrl = (skillId: string,) => {
-
-
-
-
-  return `/skills/${skillId}`
-}
+/** @summary Atualiza os campos informados da skill */
+export const useSkillsUpdate = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof skillsUpdate>>,
+      TError,
+      SkillsUpdateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof skillsUpdate>>,
+  TError,
+  SkillsUpdateMutationVariables,
+  TContext
+> => {
+  return useMutation(getSkillsUpdateMutationOptions(options), queryClient);
+};
+export const getSkillsRemoveUrl = (skillId: string) => {
+  return `/skills/${skillId}`;
+};
 
 /**
  * @summary Remove a skill
  */
-export const skillsRemove = async (skillId: string, options?: Parameters<typeof httpClient>[1]): Promise<void> => {
-
-  return httpClient<void>(getSkillsRemoveUrl(skillId),
-  {
+export const skillsRemove = async (
+  skillId: string,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getSkillsRemoveUrl(skillId), {
     ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
-
+    method: 'DELETE',
+  });
+};
 
 export const getSkillsRemoveMutationKey = () => ['skillsRemove'] as const;
 
-export const getSkillsRemoveMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skillsRemove>>, TError,SkillsRemoveMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof skillsRemove>>, TError,SkillsRemoveMutationVariables, TContext> => {
+export const getSkillsRemoveMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof skillsRemove>>,
+    TError,
+    SkillsRemoveMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof skillsRemove>>,
+  TError,
+  SkillsRemoveMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSkillsRemoveMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-const mutationKey = getSkillsRemoveMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof skillsRemove>>,
+    SkillsRemoveMutationVariables
+  > = (props) => {
+    const { skillId } = props ?? {};
 
+    return skillsRemove(skillId, requestOptions);
+  };
 
+  return { mutationFn, ...mutationOptions };
+};
 
+export type SkillsRemoveMutationResult = NonNullable<
+  Awaited<ReturnType<typeof skillsRemove>>
+>;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof skillsRemove>>, SkillsRemoveMutationVariables> = (props) => {
-          const {skillId} = props ?? {};
+export type SkillsRemoveMutationError = void;
+export type SkillsRemoveMutationVariables = { skillId: string };
 
-          return  skillsRemove(skillId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SkillsRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof skillsRemove>>>
-
-    export type SkillsRemoveMutationError = void
-    export type SkillsRemoveMutationVariables = {skillId: string}
-
-    /** @summary Remove a skill */
-export const useSkillsRemove = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skillsRemove>>, TError,SkillsRemoveMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof skillsRemove>>,
-        TError,
-        SkillsRemoveMutationVariables,
-        TContext
-      > => {
-      return useMutation(getSkillsRemoveMutationOptions(options), queryClient);
-    }
+/** @summary Remove a skill */
+export const useSkillsRemove = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof skillsRemove>>,
+      TError,
+      SkillsRemoveMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof skillsRemove>>,
+  TError,
+  SkillsRemoveMutationVariables,
+  TContext
+> => {
+  return useMutation(getSkillsRemoveMutationOptions(options), queryClient);
+};

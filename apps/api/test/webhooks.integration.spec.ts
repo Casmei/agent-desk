@@ -28,8 +28,11 @@ import {
   conversations,
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 class CapturingLogger implements LoggerService {
   readonly entries: string[] = [];
@@ -41,6 +44,7 @@ class CapturingLogger implements LoggerService {
 describe('POST /webhooks/evolution/:connectionId', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
   let url: string;
   let webhookToken: string;
   let debounceQueue: Queue;
@@ -73,6 +77,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     app.useLogger(logger);
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
     debounceQueue = app.get(getQueueToken(DEBOUNCE_WINDOW_QUEUE));
   });
 
@@ -81,7 +86,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     await debounceQueue.obliterate({ force: true });
     const credential = await request(server)
       .post('/credentials/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Evolution da loja',
         baseUrl: 'http://localhost:8080',
@@ -90,7 +95,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
       .expect(201);
     const created = await request(server)
       .post('/channel-connections/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ credentialId: credential.body.id, instanceName: 'store' })
       .expect(201);
     url = `/webhooks/evolution/${created.body.id}`;
@@ -184,7 +189,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   it('gives a new conversation to the agent once the agent exists', async () => {
     const agent = await request(server)
       .post('/agents')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Atendente da loja',
         model: 'openai/gpt-4o-mini',
@@ -203,7 +208,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   it('opens the debounce window of a conversation the agent owns', async () => {
     await request(server)
       .post('/agents')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Atendente da loja',
         model: 'openai/gpt-4o-mini',
@@ -256,7 +261,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   async function anAgent() {
     await request(server)
       .post('/agents')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Atendente da loja',
         model: 'openai/gpt-4o-mini',
@@ -306,6 +311,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     const now = new Date();
     await db.insert(messages).values({
       id: randomUUIDv7(),
+      businessId: conversation.businessId,
       channelConnectionId: conversation.channelConnectionId,
       conversationId: conversation.id,
       externalId: 'TESTMSG00000003',

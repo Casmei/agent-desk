@@ -11,11 +11,17 @@ export class ListAgentSkills {
     private readonly agentSkills: AgentSkillPort,
   ) {}
 
-  async execute({ agentId }: { agentId: string }): Promise<SkillOutput[]> {
-    if (!(await this.agents.findById(agentId))) {
+  async execute({
+    businessId,
+    agentId,
+  }: {
+    businessId: string;
+    agentId: string;
+  }): Promise<SkillOutput[]> {
+    if (!(await this.agents.findById(businessId, agentId))) {
       throw new AgentNotFoundError(agentId);
     }
-    const skills = await this.agentSkills.skillsOf(agentId);
+    const skills = await this.agentSkills.skillsOf(businessId, agentId);
     return skills.map(toSkillOutput);
   }
 }

@@ -3,6 +3,8 @@ import { ConversationNotFoundError } from '../domain/conversation-not-found.erro
 import type { ConversationPort } from './conversation.port.js';
 import { GetConversation } from './get-conversation.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 describe('GetConversation', () => {
   it('fails when the conversation does not exist', async () => {
     const conversations = {
@@ -10,7 +12,10 @@ describe('GetConversation', () => {
     } as unknown as ConversationPort;
 
     await expect(
-      new GetConversation(conversations).execute({ conversationId: 'unknown' }),
+      new GetConversation(conversations).execute({
+        businessId,
+        conversationId: 'unknown',
+      }),
     ).rejects.toBeInstanceOf(ConversationNotFoundError);
   });
 });

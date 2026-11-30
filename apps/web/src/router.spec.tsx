@@ -1,20 +1,20 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { channelConnectionsList } from '@/api/generated/channel-connections/channel-connections';
-import { adminToken } from '@/auth/admin-token';
 import { renderAt } from '@/test/render-app';
 import { stubFetch } from '@/test/stub-fetch';
 
-it('sends the owner to the login when there is no admin token', async () => {
-  const { router } = renderAt('/');
+const profile = {
+  id: 'user-1',
+  businessId: 'business-1',
+  name: 'Ana',
+  email: 'ana@loja.com',
+};
 
-  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
-  expect(router.state.location.pathname).toBe('/login');
-});
-
-it('opens the inbox at the root once signed in', async () => {
-  adminToken.save('valid-token', { remember: true });
-  stubFetch([
+function stubLoggedIn(extra: Parameters<typeof stubFetch>[0] = []) {
+  return stubFetch([
+    ...extra,
+    { method: 'GET', path: '/auth/profile', status: 200, body: profile },
     { method: 'GET', path: '/channel-connections', status: 200, body: [] },
     {
       method: 'GET',
@@ -23,6 +23,19 @@ it('opens the inbox at the root once signed in', async () => {
       body: { items: [], nextCursor: null },
     },
   ]);
+}
+
+it('sends the user to the login when there is no session', async () => {
+  stubFetch([{ method: 'GET', path: '/auth/profile', status: 401 }]);
+
+  const { router } = renderAt('/');
+
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
+  expect(router.state.location.pathname).toBe('/login');
+});
+
+it('opens the inbox at the root once logged in', async () => {
+  stubLoggedIn();
 
   const { router } = renderAt('/');
 
@@ -30,23 +43,40 @@ it('opens the inbox at the root once signed in', async () => {
   expect(router.state.location.pathname).toBe('/conversations');
 });
 
-it('drops the token and goes back to the login when the API refuses it', async () => {
-  adminToken.save('revoked-token', { remember: true });
-  stubFetch([
-    { method: 'GET', path: '/channel-connections', status: 401 },
-    { method: 'GET', path: '/conversations', status: 401 },
-  ]);
+it('goes back to the login when the API refuses the session', async () => {
+  stubLoggedIn();
   const { router, queryClient } = renderAt('/');
   await screen.findByRole('button', { name: 'Sair' });
+  stubFetch([
+    { method: 'GET', path: '/channel-connections', status: 401 },
+    { method: 'GET', path: '/auth/profile', status: 401 },
+  ]);
 
   await queryClient
     .fetchQuery({
-      queryKey: ['channel-connections'],
+      queryKey: ['channel-connections-refused'],
       queryFn: () => channelConnectionsList(),
     })
     .catch(() => undefined);
 
   expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
   expect(router.state.location.pathname).toBe('/login');
-  expect(adminToken.read()).toBeNull();
+});
+
+it('logs out and goes back to the login', async () => {
+  const fetchMock = stubLoggedIn([
+    { method: 'POST', path: '/auth/logout', status: 204 },
+  ]);
+  const { router } = renderAt('/');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
+  expect(router.state.location.pathname).toBe('/login');
+  expect(
+    fetchMock.mock.calls.some(
+      ([url, init]) =>
+        String(url).endsWith('/auth/logout') && init?.method === 'POST',
+    ),
+  ).toBe(true);
 });

@@ -7,7 +7,10 @@ import type { ChannelConnectionPort } from './channel-connection.port.js';
 import type { ChannelConnector } from './channel-connector.port.js';
 import { ShowTypingInChannel } from './show-typing.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const credential = Credential.register({
+  businessId,
   type: 'evolution',
   name: 'Evolution da loja',
   settings: { baseUrl: 'http://evolution:8080' },
@@ -15,6 +18,7 @@ const credential = Credential.register({
 });
 
 const connection = ChannelConnection.register({
+  businessId,
   channel: 'whatsapp',
   connector: 'evolution',
   connectorSettings: { instanceName: 'store' },
@@ -22,6 +26,7 @@ const connection = ChannelConnection.register({
 }).connection;
 
 const typing = {
+  businessId,
   channelConnectionId: connection.id,
   contactAddress: '100000000000001@lid',
   durationMs: 1500,
@@ -42,6 +47,7 @@ const connections: ChannelConnectionPort = {
   save: async () => {},
   list: async () => [connection],
   findById: async () => connection,
+  findForWebhook: async () => null,
 };
 
 const credentials: CredentialPort = {

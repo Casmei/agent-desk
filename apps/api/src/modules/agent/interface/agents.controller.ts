@@ -32,11 +32,12 @@ import {
   CreateAgentDto,
   UpdateAgentDto,
 } from './agent.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('agents')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('agents')
 export class AgentsController {
@@ -49,8 +50,8 @@ export class AgentsController {
   @Get()
   @ApiOperation({ summary: 'Lista os agentes (no MVP, no máximo um)' })
   @ApiOkResponse({ type: [AgentResponseDto] })
-  list(): Promise<AgentOutput[]> {
-    return this.listAgents.execute();
+  list(@CurrentBusiness() businessId: string): Promise<AgentOutput[]> {
+    return this.listAgents.execute({ businessId });
   }
 
   @Post()
@@ -63,9 +64,13 @@ export class AgentsController {
   @ApiNotFoundResponse({
     description: 'Credencial do provedor de modelo não encontrada.',
   })
-  async create(@Body() dto: CreateAgentDto): Promise<AgentOutput> {
+  async create(
+    @CurrentBusiness() businessId: string,
+    @Body() dto: CreateAgentDto,
+  ): Promise<AgentOutput> {
     try {
       return await this.createAgent.execute({
+        businessId,
         name: dto.name,
         model: dto.model,
         instructions: dto.instructions,
@@ -94,11 +99,13 @@ export class AgentsController {
     description: 'Agente ou credencial do provedor de modelo não encontrados.',
   })
   async update(
+    @CurrentBusiness() businessId: string,
     @Param('agentId', ParseUUIDPipe) agentId: string,
     @Body() dto: UpdateAgentDto,
   ): Promise<AgentOutput> {
     try {
       return await this.updateAgent.execute({
+        businessId,
         agentId,
         name: dto.name,
         model: dto.model,

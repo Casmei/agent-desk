@@ -11,7 +11,7 @@ import { ChannelConnector } from './channel-connector.port.js';
 
 export type ChannelConnectionOutput = Omit<
   ChannelConnectionProps,
-  'webhookTokenHash'
+  'businessId' | 'webhookTokenHash'
 >;
 
 export interface RegisteredChannelConnection extends ChannelConnectionOutput {
@@ -32,6 +32,7 @@ export class RegisterChannelConnection {
     input: NewChannelConnection,
   ): Promise<RegisteredChannelConnection> {
     const credential = await this.findCredential.execute({
+      businessId: input.businessId,
       credentialId: input.credentialId,
       type: this.connector.credentialType,
     });
@@ -42,6 +43,7 @@ export class RegisterChannelConnection {
     const { connection, webhookToken } = ChannelConnection.register(input);
     await this.connections.save(connection);
     this.logger.log('channel connection registered', {
+      businessId: connection.businessId,
       connectionId: connection.id,
     });
 
@@ -49,9 +51,16 @@ export class RegisterChannelConnection {
   }
 }
 
-export function toChannelConnectionOutput({
-  webhookTokenHash,
-  ...output
-}: ChannelConnection): ChannelConnectionOutput {
-  return output;
+export function toChannelConnectionOutput(
+  connection: ChannelConnection,
+): ChannelConnectionOutput {
+  return {
+    id: connection.id,
+    channel: connection.channel,
+    connector: connection.connector,
+    connectorSettings: connection.connectorSettings,
+    credentialId: connection.credentialId,
+    createdAt: connection.createdAt,
+    updatedAt: connection.updatedAt,
+  };
 }

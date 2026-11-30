@@ -1,6 +1,6 @@
 # 0005. Uma instalação por comerciante, sem multi-tenant
 
-- **Status:** Aceita
+- **Status:** Substituída por [0028](0028-multi-tenant-by-business.md)
 - **Data:** 2026-11-26
 - **Quem decidiu:** dono do projeto.
 

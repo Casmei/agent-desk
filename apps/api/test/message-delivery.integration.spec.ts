@@ -21,12 +21,16 @@ import {
   conversations,
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 describe('message delivery', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
   let queue: Queue;
   let evolution: FakeEvolutionServer;
 
@@ -43,7 +47,7 @@ describe('message delivery', () => {
   async function sendMessage(): Promise<string> {
     const credential = await request(server)
       .post('/credentials/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Evolution da loja',
         baseUrl: evolution.baseUrl,
@@ -52,7 +56,7 @@ describe('message delivery', () => {
       .expect(201);
     const created = await request(server)
       .post('/channel-connections/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ credentialId: credential.body.id, instanceName: 'store' })
       .expect(201);
     await request(server)
@@ -66,7 +70,7 @@ describe('message delivery', () => {
       .from(conversations);
     const sent = await request(server)
       .post(`/conversations/${conversation?.id}/messages`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ text: 'Temos sim!' })
       .expect(202);
     return sent.body.id;
@@ -93,6 +97,7 @@ describe('message delivery', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
     queue = app.get(getQueueToken(MESSAGE_DELIVERY_QUEUE));
   });
 

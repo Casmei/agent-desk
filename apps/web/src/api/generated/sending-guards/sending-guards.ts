@@ -5,10 +5,7 @@
  * API de gestão e webhooks do agent-desk.
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation,
-  useQuery
-} from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -21,42 +18,60 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult
+  UseQueryResult,
 } from '@tanstack/react-query';
 
 import type {
   SendingGuardSettingsResponseDto,
-  UpdateSendingGuardSettingsDto
+  UpdateSendingGuardSettingsDto,
 } from '../model';
 
 import { httpClient } from '../../http-client.ts';
 
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
-
-const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+const getHeaders = (
+  ...sources: (
+    | RequestInit['headers']
+    | Record<
+        string,
+        string | number | boolean | bigint | readonly string[] | undefined
+      >
+  )[]
+) => {
   const seen = new Set<string>();
   const layers: [string, string | readonly string[]][][] = [];
   for (const source of sources.reverse()) {
     if (!source) continue;
-    const entries = source instanceof Headers
-      ? source.entries()
-      : Symbol.iterator in source
-        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
-        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<
+              string | number | boolean | bigint | readonly string[] | undefined
+            >(source);
     const layer: [string, string | readonly string[]][] = [];
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === 'object' ? value : String(value)]);
     }
     for (const [name] of layer) seen.add(name.toLowerCase());
     layers.push(layer);
   }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit['headers'],
+    Record<string, unknown>
+  >;
 };
 
-
-const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+const withQueryKey = <T extends object, K>(
+  query: T,
+  queryKey: K,
+): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
   for (const key of Object.keys(query)) {
     // The explicit queryKey always wins, matching the previous
@@ -71,175 +86,294 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getSendingGuardSettingsGetUrl = (channelConnectionId: string,) => {
-
-
-
-
-  return `/channel-connections/${channelConnectionId}/sending-guards`
-}
+export const getSendingGuardSettingsGetUrl = (channelConnectionId: string) => {
+  return `/channel-connections/${channelConnectionId}/sending-guards`;
+};
 
 /**
  * @summary Lê as travas de envio da conexão (padrões, se nunca alteradas)
  */
-export const sendingGuardSettingsGet = async (channelConnectionId: string, options?: Parameters<typeof httpClient>[1]): Promise<SendingGuardSettingsResponseDto> => {
+export const sendingGuardSettingsGet = async (
+  channelConnectionId: string,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<SendingGuardSettingsResponseDto> => {
+  return httpClient<SendingGuardSettingsResponseDto>(
+    getSendingGuardSettingsGetUrl(channelConnectionId),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
 
-  return httpClient<SendingGuardSettingsResponseDto>(getSendingGuardSettingsGetUrl(channelConnectionId),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getSendingGuardSettingsGetQueryKey = (channelConnectionId: string,) => {
-    return [
-    `/channel-connections/${channelConnectionId}/sending-guards`
-    ] as const;
-    }
-
-
-export const getSendingGuardSettingsGetQueryOptions = <TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError = void>(channelConnectionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+export const getSendingGuardSettingsGetQueryKey = (
+  channelConnectionId: string,
 ) => {
+  return [
+    `/channel-connections/${channelConnectionId}/sending-guards`,
+  ] as const;
+};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+export const getSendingGuardSettingsGetQueryOptions = <
+  TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+  TError = void,
+>(
+  channelConnectionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getSendingGuardSettingsGetQueryKey(channelConnectionId);
+  const queryKey =
+    queryOptions?.queryKey ??
+    getSendingGuardSettingsGetQueryKey(channelConnectionId);
 
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof sendingGuardSettingsGet>>
+  > = ({ signal }) =>
+    sendingGuardSettingsGet(channelConnectionId, { signal, ...requestOptions });
 
+  return {
+    queryKey,
+    queryFn,
+    enabled: channelConnectionId !== null && channelConnectionId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof sendingGuardSettingsGet>>> = ({ signal }) => sendingGuardSettingsGet(channelConnectionId, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: channelConnectionId !== null && channelConnectionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type SendingGuardSettingsGetQueryResult = NonNullable<Awaited<ReturnType<typeof sendingGuardSettingsGet>>>
-export type SendingGuardSettingsGetQueryError = void
-
+export type SendingGuardSettingsGetQueryResult = NonNullable<
+  Awaited<ReturnType<typeof sendingGuardSettingsGet>>
+>;
+export type SendingGuardSettingsGetQueryError = void;
 
 /** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) */
-export function useSendingGuardSettingsGet<TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError = void>(
- channelConnectionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError, TData>> & Pick<
+export function useSendingGuardSettingsGet<
+  TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+  TError = void,
+>(
+  channelConnectionId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
           TError,
           Awaited<ReturnType<typeof sendingGuardSettingsGet>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) */
-export function useSendingGuardSettingsGet<TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError = void>(
- channelConnectionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError, TData>> & Pick<
+export function useSendingGuardSettingsGet<
+  TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+  TError = void,
+>(
+  channelConnectionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
           TError,
           Awaited<ReturnType<typeof sendingGuardSettingsGet>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) */
-export function useSendingGuardSettingsGet<TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError = void>(
- channelConnectionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSendingGuardSettingsGet<
+  TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+  TError = void,
+>(
+  channelConnectionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) */
-export function useSendingGuardSettingsGet<TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError = void>(
- channelConnectionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof sendingGuardSettingsGet>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useSendingGuardSettingsGet<
+  TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+  TError = void,
+>(
+  channelConnectionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getSendingGuardSettingsGetQueryOptions(
+    channelConnectionId,
+    options,
+  );
 
-  const queryOptions = getSendingGuardSettingsGetQueryOptions(channelConnectionId,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-
-
-
-
-
-export const getSendingGuardSettingsUpdateUrl = (channelConnectionId: string,) => {
-
-
-
-
-  return `/channel-connections/${channelConnectionId}/sending-guards`
-}
+export const getSendingGuardSettingsUpdateUrl = (
+  channelConnectionId: string,
+) => {
+  return `/channel-connections/${channelConnectionId}/sending-guards`;
+};
 
 /**
  * @summary Atualiza a pausa, o limite diário e o fuso da conexão
  */
-export const sendingGuardSettingsUpdate = async (channelConnectionId: string,
-    updateSendingGuardSettingsDto: UpdateSendingGuardSettingsDto, options?: Parameters<typeof httpClient>[1]): Promise<SendingGuardSettingsResponseDto> => {
+export const sendingGuardSettingsUpdate = async (
+  channelConnectionId: string,
+  updateSendingGuardSettingsDto: UpdateSendingGuardSettingsDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<SendingGuardSettingsResponseDto> => {
+  return httpClient<SendingGuardSettingsResponseDto>(
+    getSendingGuardSettingsUpdateUrl(channelConnectionId),
+    {
+      ...options,
+      method: 'PATCH',
+      headers: getHeaders(
+        { 'Content-Type': 'application/json' },
+        options?.headers,
+      ),
+      body: JSON.stringify(updateSendingGuardSettingsDto),
+    },
+  );
+};
 
-  return httpClient<SendingGuardSettingsResponseDto>(getSendingGuardSettingsUpdateUrl(channelConnectionId),
-  {
-    ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateSendingGuardSettingsDto)
-  }
-);}
+export const getSendingGuardSettingsUpdateMutationKey = () =>
+  ['sendingGuardSettingsUpdate'] as const;
 
+export const getSendingGuardSettingsUpdateMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>,
+    TError,
+    SendingGuardSettingsUpdateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>,
+  TError,
+  SendingGuardSettingsUpdateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSendingGuardSettingsUpdateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>,
+    SendingGuardSettingsUpdateMutationVariables
+  > = (props) => {
+    const { channelConnectionId, data } = props ?? {};
 
+    return sendingGuardSettingsUpdate(
+      channelConnectionId,
+      data,
+      requestOptions,
+    );
+  };
 
+  return { mutationFn, ...mutationOptions };
+};
 
-export const getSendingGuardSettingsUpdateMutationKey = () => ['sendingGuardSettingsUpdate'] as const;
+export type SendingGuardSettingsUpdateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>
+>;
+export type SendingGuardSettingsUpdateMutationBody =
+  UpdateSendingGuardSettingsDto;
+export type SendingGuardSettingsUpdateMutationError = void;
+export type SendingGuardSettingsUpdateMutationVariables = {
+  channelConnectionId: string;
+  data: UpdateSendingGuardSettingsDto;
+};
 
-export const getSendingGuardSettingsUpdateMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>, TError,SendingGuardSettingsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>, TError,SendingGuardSettingsUpdateMutationVariables, TContext> => {
-
-const mutationKey = getSendingGuardSettingsUpdateMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>, SendingGuardSettingsUpdateMutationVariables> = (props) => {
-          const {channelConnectionId,data} = props ?? {};
-
-          return  sendingGuardSettingsUpdate(channelConnectionId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SendingGuardSettingsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>>
-    export type SendingGuardSettingsUpdateMutationBody = UpdateSendingGuardSettingsDto
-    export type SendingGuardSettingsUpdateMutationError = void
-    export type SendingGuardSettingsUpdateMutationVariables = {channelConnectionId: string;data: UpdateSendingGuardSettingsDto}
-
-    /** @summary Atualiza a pausa, o limite diário e o fuso da conexão */
-export const useSendingGuardSettingsUpdate = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>, TError,SendingGuardSettingsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>,
-        TError,
-        SendingGuardSettingsUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getSendingGuardSettingsUpdateMutationOptions(options), queryClient);
-    }
+/** @summary Atualiza a pausa, o limite diário e o fuso da conexão */
+export const useSendingGuardSettingsUpdate = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>,
+      TError,
+      SendingGuardSettingsUpdateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof sendingGuardSettingsUpdate>>,
+  TError,
+  SendingGuardSettingsUpdateMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getSendingGuardSettingsUpdateMutationOptions(options),
+    queryClient,
+  );
+};

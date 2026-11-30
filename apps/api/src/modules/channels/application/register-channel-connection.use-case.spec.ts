@@ -8,8 +8,11 @@ import type { ChannelConnectionPort } from './channel-connection.port.js';
 import type { ChannelConnector } from './channel-connector.port.js';
 import { RegisterChannelConnection } from './register-channel-connection.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 function credentialOf(type: 'evolution' | 'openrouter'): Credential {
   return Credential.register({
+    businessId,
     type,
     name: 'Credencial',
     settings: {},
@@ -19,6 +22,7 @@ function credentialOf(type: 'evolution' | 'openrouter'): Credential {
 
 function inputFor(credential: Credential) {
   return {
+    businessId,
     channel: 'whatsapp' as const,
     connector: 'evolution',
     credentialId: credential.id,
@@ -34,6 +38,7 @@ function registerWith(credential: Credential) {
     },
     list: async () => [],
     findById: async () => null,
+    findForWebhook: async () => null,
   };
   const credentials: CredentialPort = {
     list: async () => [],

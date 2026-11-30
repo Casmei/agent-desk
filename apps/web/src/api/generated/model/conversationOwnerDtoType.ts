@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type ConversationOwnerDtoType = typeof ConversationOwnerDtoType[keyof typeof ConversationOwnerDtoType];
-
+export type ConversationOwnerDtoType =
+  (typeof ConversationOwnerDtoType)[keyof typeof ConversationOwnerDtoType];
 
 export const ConversationOwnerDtoType = {
   agent: 'agent',

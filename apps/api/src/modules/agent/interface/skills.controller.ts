@@ -35,11 +35,12 @@ import {
   SkillResponseDto,
   UpdateSkillDto,
 } from './skill.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('skills')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('skills')
 export class SkillsController {
@@ -53,8 +54,8 @@ export class SkillsController {
   @Get()
   @ApiOperation({ summary: 'Lista as skills, em ordem de nome' })
   @ApiOkResponse({ type: [SkillResponseDto] })
-  list(): Promise<SkillOutput[]> {
-    return this.listSkills.execute();
+  list(@CurrentBusiness() businessId: string): Promise<SkillOutput[]> {
+    return this.listSkills.execute({ businessId });
   }
 
   @Post()
@@ -62,9 +63,13 @@ export class SkillsController {
   @ApiCreatedResponse({ type: SkillResponseDto })
   @ApiBadRequestResponse({ description: 'Corpo inválido.' })
   @ApiConflictResponse({ description: 'Já existe uma skill com esse nome.' })
-  async create(@Body() dto: CreateSkillDto): Promise<SkillOutput> {
+  async create(
+    @CurrentBusiness() businessId: string,
+    @Body() dto: CreateSkillDto,
+  ): Promise<SkillOutput> {
     try {
       return await this.createSkill.execute({
+        businessId,
         name: dto.name,
         instructions: dto.instructions,
       });
@@ -80,11 +85,13 @@ export class SkillsController {
   @ApiNotFoundResponse({ description: 'Skill não encontrada.' })
   @ApiConflictResponse({ description: 'Já existe uma skill com esse nome.' })
   async update(
+    @CurrentBusiness() businessId: string,
     @Param('skillId', ParseUUIDPipe) skillId: string,
     @Body() dto: UpdateSkillDto,
   ): Promise<SkillOutput> {
     try {
       return await this.updateSkill.execute({
+        businessId,
         skillId,
         name: dto.name,
         instructions: dto.instructions,
@@ -100,10 +107,11 @@ export class SkillsController {
   @ApiNoContentResponse({ description: 'Skill removida.' })
   @ApiNotFoundResponse({ description: 'Skill não encontrada.' })
   async remove(
+    @CurrentBusiness() businessId: string,
     @Param('skillId', ParseUUIDPipe) skillId: string,
   ): Promise<void> {
     try {
-      await this.removeSkill.execute({ skillId });
+      await this.removeSkill.execute({ businessId, skillId });
     } catch (error) {
       throw toHttpError(error);
     }

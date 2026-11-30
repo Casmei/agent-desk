@@ -8,11 +8,20 @@ export class RemoveCredential {
 
   constructor(private readonly credentials: CredentialPort) {}
 
-  async execute({ credentialId }: { credentialId: string }): Promise<void> {
-    const credential = await this.credentials.findById(credentialId);
+  async execute({
+    businessId,
+    credentialId,
+  }: {
+    businessId: string;
+    credentialId: string;
+  }): Promise<void> {
+    const credential = await this.credentials.findById(
+      businessId,
+      credentialId,
+    );
     if (!credential) throw new CredentialNotFoundError(credentialId);
 
-    await this.credentials.remove(credentialId);
-    this.logger.log('credential removed', { credentialId });
+    await this.credentials.remove(businessId, credentialId);
+    this.logger.log('credential removed', { businessId, credentialId });
   }
 }

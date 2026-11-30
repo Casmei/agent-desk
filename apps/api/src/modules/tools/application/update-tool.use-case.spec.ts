@@ -5,7 +5,10 @@ import { ToolNotFoundError } from '../domain/tool-not-found.error.js';
 import type { ToolPort } from './tool.port.js';
 import { UpdateTool } from './update-tool.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const tool = Tool.create({
+  businessId,
   name: 'consultar_estoque',
   description: 'Consulta o estoque de um produto pelo SKU.',
   parameters: { type: 'object', properties: { sku: { type: 'string' } } },
@@ -35,6 +38,7 @@ describe('UpdateTool', () => {
     const { update, saved } = updateWith(tool);
 
     const output = await update.execute({
+      businessId,
       toolId: tool.id,
       method: 'POST',
       url: 'https://n8n.loja.com/webhook/estoque',
@@ -53,7 +57,7 @@ describe('UpdateTool', () => {
     const { update, saved } = updateWith(null);
 
     await expect(
-      update.execute({ toolId: tool.id, description: 'Outra' }),
+      update.execute({ businessId, toolId: tool.id, description: 'Outra' }),
     ).rejects.toBeInstanceOf(ToolNotFoundError);
     expect(saved).toHaveLength(0);
   });

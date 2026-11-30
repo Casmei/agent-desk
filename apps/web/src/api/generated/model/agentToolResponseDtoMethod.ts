@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type AgentToolResponseDtoMethod = typeof AgentToolResponseDtoMethod[keyof typeof AgentToolResponseDtoMethod];
-
+export type AgentToolResponseDtoMethod =
+  (typeof AgentToolResponseDtoMethod)[keyof typeof AgentToolResponseDtoMethod];
 
 export const AgentToolResponseDtoMethod = {
   GET: 'GET',

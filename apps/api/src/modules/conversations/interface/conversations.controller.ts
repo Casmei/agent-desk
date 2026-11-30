@@ -30,11 +30,12 @@ import {
   ListConversationsQueryDto,
 } from './conversation.dto.js';
 import { encodeCursor, positionOf } from './page.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('conversations')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('conversations')
 export class ConversationsController {
@@ -52,10 +53,12 @@ export class ConversationsController {
   @ApiOkResponse({ type: ConversationListPageResponseDto })
   @ApiBadRequestResponse({ description: 'Filtro, limite ou cursor inválido.' })
   async list(
+    @CurrentBusiness() businessId: string,
     @Query() query: ListConversationsQueryDto,
   ): Promise<ConversationListPageResponseDto> {
     const before = positionOf(query.cursor);
     const page = await this.listConversations.execute({
+      businessId,
       search: query.q ?? null,
       owner: query.owner ?? null,
       before: before && { lastMessageAt: before.at, id: before.id },
@@ -75,10 +78,11 @@ export class ConversationsController {
   @ApiOkResponse({ type: ConversationSummaryResponseDto })
   @ApiNotFoundResponse({ description: 'Conversa não encontrada.' })
   async get(
+    @CurrentBusiness() businessId: string,
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
   ): Promise<ConversationSummary> {
     try {
-      return await this.getConversation.execute({ conversationId });
+      return await this.getConversation.execute({ businessId, conversationId });
     } catch (error) {
       throw notFoundOr(error);
     }
@@ -91,10 +95,14 @@ export class ConversationsController {
   @ApiOkResponse({ type: [ConversationOwnershipResponseDto] })
   @ApiNotFoundResponse({ description: 'Conversa não encontrada.' })
   async ownerships(
+    @CurrentBusiness() businessId: string,
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
   ): Promise<ConversationOwnershipEntry[]> {
     try {
-      return await this.listConversationOwnerships.execute({ conversationId });
+      return await this.listConversationOwnerships.execute({
+        businessId,
+        conversationId,
+      });
     } catch (error) {
       throw notFoundOr(error);
     }

@@ -36,19 +36,23 @@ describe('MessageDeliveryQueue', () => {
   });
 
   it('schedules the delivery of a message with retries', async () => {
-    await delivery.schedule({ messageId: 'message-id' });
+    await delivery.schedule({
+      businessId: 'business-1',
+      messageId: 'message-id',
+    });
 
     const [job, ...others] = await queue.getJobs(['waiting']);
     expect(others).toHaveLength(0);
     expect(job).toMatchObject({
       name: 'deliver-message',
-      data: { messageId: 'message-id' },
+      data: { businessId: 'business-1', messageId: 'message-id' },
       opts: { attempts: 3, backoff: { type: 'exponential', delay: 1000 } },
     });
   });
 
   it('schedules showing typing to the contact once, without retries', async () => {
     await delivery.showTyping({
+      businessId: 'business-1',
       channelConnectionId: 'connection-id',
       contactAddress: '100000000000001@lid',
       durationMs: 1500,

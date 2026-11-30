@@ -7,6 +7,9 @@ import { Skill } from '../domain/skill.entity.js';
 import { SkillNameTakenError } from '../domain/skill-name-taken.error.js';
 import { SkillRepository } from './skill.repository.js';
 import { skills } from './skills.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 describe('SkillRepository', () => {
   let app: INestApplication;
@@ -15,6 +18,7 @@ describe('SkillRepository', () => {
 
   const exchanges = () =>
     Skill.create({
+      businessId,
       name: 'Política de trocas',
       instructions: 'Trocas em até 7 dias com nota fiscal.',
     });
@@ -28,6 +32,15 @@ describe('SkillRepository', () => {
     await app.init();
     repository = app.get(SkillRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(async () => {
@@ -45,8 +58,8 @@ describe('SkillRepository', () => {
 
     await repository.save(skill.update({ name: 'Trocas e devoluções' }));
 
-    expect(await repository.list()).toHaveLength(1);
-    expect(await repository.findById(skill.id)).toMatchObject({
+    expect(await repository.list(businessId)).toHaveLength(1);
+    expect(await repository.findById(businessId, skill.id)).toMatchObject({
       name: 'Trocas e devoluções',
       instructions: 'Trocas em até 7 dias com nota fiscal.',
     });
@@ -64,8 +77,8 @@ describe('SkillRepository', () => {
     const skill = exchanges();
     await repository.save(skill);
 
-    await repository.remove(skill.id);
+    await repository.remove(businessId, skill.id);
 
-    expect(await repository.findById(skill.id)).toBeNull();
+    expect(await repository.findById(businessId, skill.id)).toBeNull();
   });
 });

@@ -9,6 +9,8 @@ import type { AgentRunPort } from './agent-run.port.js';
 import type { ExecuteAgentRun } from './execute-agent-run.use-case.js';
 import { CloseDebounceWindow } from './close-debounce-window.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const conversationId = '00000000-0000-7000-8000-0000000000c1';
 const agentId = '00000000-0000-7000-8000-0000000000a1';
 
@@ -52,7 +54,7 @@ function closeWith({
     finish: async () => {},
     consecutiveSupersededOf: async () => 0,
     findCompletedSince: async () => [],
-    failStale: async (staleConversationId, startedBefore) => {
+    failStale: async (_businessId, staleConversationId, startedBefore) => {
       staleChecks.push({ conversationId: staleConversationId, startedBefore });
     },
   };
@@ -82,7 +84,7 @@ describe('CloseDebounceWindow', () => {
       messages: [message('m1', 0), message('m2', 3), message('m3', 6)],
     });
 
-    const closed = await close.execute({ conversationId });
+    const closed = await close.execute({ businessId, conversationId });
 
     expect(started).toHaveLength(1);
     expect(started[0]).toMatchObject({
@@ -101,6 +103,7 @@ describe('CloseDebounceWindow', () => {
 
   it('takes only the messages after the batch of the previous run', async () => {
     const lastRun = AgentRun.start({
+      businessId,
       conversationId,
       agentId,
       batchUntil: at(6),
@@ -110,7 +113,7 @@ describe('CloseDebounceWindow', () => {
       messages: [message('m4', 20)],
     });
 
-    await close.execute({ conversationId });
+    await close.execute({ businessId, conversationId });
 
     expect(asked).toEqual([{ sentAfter: at(6) }]);
   });
@@ -121,7 +124,7 @@ describe('CloseDebounceWindow', () => {
       messages: [message('m1', 0)],
     });
 
-    expect(await close.execute({ conversationId })).toEqual({
+    expect(await close.execute({ businessId, conversationId })).toEqual({
       outcome: 'owner_is_human',
     });
     expect(started).toHaveLength(0);
@@ -130,7 +133,7 @@ describe('CloseDebounceWindow', () => {
   it('does nothing when there is no new message', async () => {
     const { close, started } = closeWith({ messages: [] });
 
-    expect(await close.execute({ conversationId })).toEqual({
+    expect(await close.execute({ businessId, conversationId })).toEqual({
       outcome: 'no_new_message',
     });
     expect(started).toHaveLength(0);
@@ -142,7 +145,7 @@ describe('CloseDebounceWindow', () => {
       idle: false,
     });
 
-    expect(await close.execute({ conversationId })).toEqual({
+    expect(await close.execute({ businessId, conversationId })).toEqual({
       outcome: 'agent_run_in_progress',
     });
   });
@@ -152,7 +155,7 @@ describe('CloseDebounceWindow', () => {
       messages: [message('m1', 0)],
     });
 
-    await close.execute({ conversationId });
+    await close.execute({ businessId, conversationId });
 
     expect(executed).toEqual(started);
   });
@@ -161,7 +164,7 @@ describe('CloseDebounceWindow', () => {
     const { close, staleChecks } = closeWith({ messages: [message('m1', 0)] });
     const before = Date.now();
 
-    await close.execute({ conversationId });
+    await close.execute({ businessId, conversationId });
 
     expect(staleChecks).toHaveLength(1);
     expect(staleChecks[0]?.conversationId).toBe(conversationId);

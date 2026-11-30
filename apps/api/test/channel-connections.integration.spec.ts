@@ -11,7 +11,10 @@ import {
   startFakeEvolution,
 } from '../src/modules/channels/infrastructure/evolution/fake-evolution-server.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
-import { env } from '../src/shared/config/env.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 const apiKey = 'evo-api-key-123';
 
@@ -25,6 +28,7 @@ class CapturingLogger implements LoggerService {
 describe('channel connections', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
   const logger = new CapturingLogger();
 
   beforeAll(async () => {
@@ -35,6 +39,7 @@ describe('channel connections', () => {
     app.useLogger(logger);
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
   });
 
   let credentialId: string;
@@ -43,7 +48,7 @@ describe('channel connections', () => {
   async function createCredential(baseUrl: string): Promise<string> {
     const response = await request(server)
       .post('/credentials/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ name: 'Evolution da loja', baseUrl, apiKey })
       .expect(201);
     return response.body.id;
@@ -62,7 +67,7 @@ describe('channel connections', () => {
   });
 
   describe('POST /channel-connections/evolution', () => {
-    it('rejects a request without the admin token', async () => {
+    it('rejects a request without the access token cookie', async () => {
       await request(server)
         .post('/channel-connections/evolution')
         .send(evolutionConnection)
@@ -72,7 +77,7 @@ describe('channel connections', () => {
     it('registers an Evolution connection pointing to the credential', async () => {
       const response = await request(server)
         .post('/channel-connections/evolution')
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .send(evolutionConnection)
         .expect(201);
 
@@ -93,7 +98,7 @@ describe('channel connections', () => {
     it('rejects an invalid body', async () => {
       await request(server)
         .post('/channel-connections/evolution')
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .send({ ...evolutionConnection, credentialId: 'not-a-uuid' })
         .expect(400);
     });
@@ -101,7 +106,7 @@ describe('channel connections', () => {
     it('answers 404 for an unknown credential', async () => {
       await request(server)
         .post('/channel-connections/evolution')
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .send({
           ...evolutionConnection,
           credentialId: '0197c4e0-0000-7000-8000-000000000000',
@@ -111,20 +116,20 @@ describe('channel connections', () => {
   });
 
   describe('GET /channel-connections', () => {
-    it('rejects a list request without the admin token', async () => {
+    it('rejects a list request without the access token cookie', async () => {
       await request(server).get('/channel-connections').expect(401);
     });
 
     it('lists a registered connection without the webhook token', async () => {
       const created = await request(server)
         .post('/channel-connections/evolution')
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .send(evolutionConnection)
         .expect(201);
 
       const response = await request(server)
         .get('/channel-connections')
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .expect(200);
 
       expect(response.body).toContainEqual(
@@ -153,7 +158,7 @@ describe('channel connections', () => {
     async function registerTo(baseUrl: string): Promise<string> {
       const response = await request(server)
         .post('/channel-connections/evolution')
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .send({
           ...evolutionConnection,
           credentialId: await createCredential(baseUrl),
@@ -170,7 +175,7 @@ describe('channel connections', () => {
 
       const response = await request(server)
         .get(`/channel-connections/${id}/status`)
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .expect(200);
 
       expect(response.body).toEqual({ status: 'connected' });
@@ -179,7 +184,7 @@ describe('channel connections', () => {
     it('answers 404 for an unknown connection', async () => {
       await request(server)
         .get('/channel-connections/0197c4e0-0000-7000-8000-000000000000/status')
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .expect(404);
     });
 
@@ -188,7 +193,7 @@ describe('channel connections', () => {
 
       const response = await request(server)
         .get(`/channel-connections/${id}/status`)
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .expect(502);
 
       expect(response.body.message).toBe('Channel provider unavailable');

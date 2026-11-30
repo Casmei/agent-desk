@@ -10,7 +10,10 @@ import type {
 import type { MessagePort } from './message.port.js';
 import { SendConversationMessage } from './send-conversation-message.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const conversation = Conversation.start({
+  businessId,
   channelConnectionId: '00000000-0000-7000-8000-000000000001',
   contactId: '00000000-0000-7000-8000-000000000002',
   owner: { type: 'human' },
@@ -28,7 +31,7 @@ function sendWith(found: Conversation | null) {
     findByContact: async () => null,
     addIfAbsent: async (newConversation) => newConversation,
     changeOwner: async () => {},
-    touch: async (conversationId, sentAt) => {
+    touch: async (_businessId, conversationId, sentAt) => {
       touched.push({ conversationId, sentAt });
     },
     list: async () => [],
@@ -68,6 +71,7 @@ describe('SendConversationMessage', () => {
     const { send, added, scheduled } = sendWith(conversation);
 
     const output = await send.execute({
+      businessId,
       conversationId: conversation.id,
       author: 'human',
       text: 'Temos sim!',
@@ -81,7 +85,7 @@ describe('SendConversationMessage', () => {
       status: 'pending',
       content: 'Temos sim!',
     });
-    expect(scheduled).toEqual([{ messageId: added[0]?.id }]);
+    expect(scheduled).toEqual([{ businessId, messageId: added[0]?.id }]);
     expect(output).toMatchObject({ id: added[0]?.id, status: 'pending' });
   });
 
@@ -90,6 +94,7 @@ describe('SendConversationMessage', () => {
 
     await expect(
       send.execute({
+        businessId,
         conversationId: conversation.id,
         author: 'human',
         text: 'Oi',
@@ -103,6 +108,7 @@ describe('SendConversationMessage', () => {
     const { send, added } = sendWith(conversation);
 
     await send.execute({
+      businessId,
       conversationId: conversation.id,
       author: 'agent',
       text: 'Temos sim!',
@@ -115,6 +121,7 @@ describe('SendConversationMessage', () => {
     const { send, added, touched } = sendWith(conversation);
 
     await send.execute({
+      businessId,
       conversationId: conversation.id,
       author: 'human',
       text: 'Temos sim!',

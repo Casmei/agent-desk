@@ -4,6 +4,7 @@ import { OpenDebounceWindow } from '../../agent/application/open-debounce-window
 import { RecognizeEcho } from '../../conversations/application/recognize-echo.use-case.js';
 import { RecordInboundMessage } from '../../conversations/application/record-inbound-message.use-case.js';
 import { discardReasonOf } from '../domain/inbound-discard-reason.js';
+import { ChannelConnectionPort } from './channel-connection.port.js';
 import { ChannelConnector } from './channel-connector.port.js';
 
 @Injectable()
@@ -11,6 +12,7 @@ export class ReceiveChannelInbound {
   private readonly logger = new Logger(ReceiveChannelInbound.name);
 
   constructor(
+    private readonly connections: ChannelConnectionPort,
     private readonly connector: ChannelConnector,
     private readonly recordInboundMessage: RecordInboundMessage,
     private readonly findAgentForNewConversations: FindAgentForNewConversations,
@@ -25,6 +27,11 @@ export class ReceiveChannelInbound {
     connectionId: string;
     payload: unknown;
   }): Promise<void> {
+    // The webhook guard already found the connection; it disappears only if removed in between.
+    const connection = await this.connections.findForWebhook(connectionId);
+    if (!connection) return;
+    const { businessId } = connection;
+
     const inbound = this.connector.normalizeInbound(payload);
 
     const reason = discardReasonOf(inbound);
@@ -47,6 +54,7 @@ export class ReceiveChannelInbound {
 
     if (inbound.kind === 'own_message') {
       const isEcho = await this.recognizeEcho.execute({
+        businessId,
         channelConnectionId: connectionId,
         contactAddress: inbound.contactAddress,
         externalId: inbound.externalId,
@@ -57,6 +65,7 @@ export class ReceiveChannelInbound {
         return;
       }
       await this.recordInboundMessage.execute({
+        businessId,
         connectionId,
         contactAddress: inbound.contactAddress,
         contactDetails: inbound.contactDetails,
@@ -70,8 +79,11 @@ export class ReceiveChannelInbound {
     }
 
     if (inbound.kind === 'contact_message') {
-      const agent = await this.findAgentForNewConversations.execute();
+      const agent = await this.findAgentForNewConversations.execute({
+        businessId,
+      });
       const recorded = await this.recordInboundMessage.execute({
+        businessId,
         connectionId,
         contactAddress: inbound.contactAddress,
         contactDetails: inbound.contactDetails,
@@ -85,6 +97,7 @@ export class ReceiveChannelInbound {
       });
       if (recorded.isNew && recorded.ownerType === 'agent') {
         await this.openDebounceWindow.execute({
+          businessId,
           conversationId: recorded.conversationId,
         });
       }

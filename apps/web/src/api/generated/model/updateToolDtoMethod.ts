@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type UpdateToolDtoMethod = typeof UpdateToolDtoMethod[keyof typeof UpdateToolDtoMethod];
-
+export type UpdateToolDtoMethod =
+  (typeof UpdateToolDtoMethod)[keyof typeof UpdateToolDtoMethod];
 
 export const UpdateToolDtoMethod = {
   GET: 'GET',

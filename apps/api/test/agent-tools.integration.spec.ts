@@ -7,17 +7,21 @@ import { AppModule } from '../src/app.module.js';
 import { agentTools } from '../src/modules/agent/infrastructure/agent-tools.schema.js';
 import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
 import { tools } from '../src/modules/tools/infrastructure/tools.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 describe('/agents/:agentId/tools', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
   let agentId: string;
   let toolId: string;
 
-  const asAdmin = (test: request.Test) =>
-    test.set('x-admin-token', env.ADMIN_TOKEN);
+  const asLoggedInUser = (test: request.Test) =>
+    test.set('cookie', session.cookie);
 
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
@@ -33,18 +37,19 @@ describe('/agents/:agentId/tools', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
   });
 
   beforeEach(async () => {
     await clearTables();
-    const agent = await asAdmin(request(server).post('/agents'))
+    const agent = await asLoggedInUser(request(server).post('/agents'))
       .send({
         name: 'Atendente da loja',
         model: 'openai/gpt-4o-mini',
         instructions: 'Você atende os clientes da loja.',
       })
       .expect(201);
-    const tool = await asAdmin(request(server).post('/tools'))
+    const tool = await asLoggedInUser(request(server).post('/tools'))
       .send({
         name: 'consultar_estoque',
         description: 'Consulta o estoque de um produto pelo SKU.',
@@ -63,16 +68,16 @@ describe('/agents/:agentId/tools', () => {
   });
 
   it('associates and dissociates a tool', async () => {
-    await asAdmin(
+    await asLoggedInUser(
       request(server).put(`/agents/${agentId}/tools/${toolId}`),
     ).expect(204);
-    const associated = await asAdmin(
+    const associated = await asLoggedInUser(
       request(server).get(`/agents/${agentId}/tools`),
     ).expect(200);
-    await asAdmin(
+    await asLoggedInUser(
       request(server).delete(`/agents/${agentId}/tools/${toolId}`),
     ).expect(204);
-    const afterDissociation = await asAdmin(
+    const afterDissociation = await asLoggedInUser(
       request(server).get(`/agents/${agentId}/tools`),
     ).expect(200);
 
@@ -83,7 +88,7 @@ describe('/agents/:agentId/tools', () => {
   });
 
   it('answers 404 for an unknown tool', async () => {
-    await asAdmin(
+    await asLoggedInUser(
       request(server).put(
         `/agents/${agentId}/tools/0197c4e0-0000-7000-8000-000000000000`,
       ),

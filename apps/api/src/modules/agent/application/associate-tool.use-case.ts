@@ -6,6 +6,7 @@ import { AgentToolPort } from './agent-tool.port.js';
 import { AgentPort } from './agent.port.js';
 
 export interface AgentToolInput {
+  businessId: string;
   agentId: string;
   toolId: string;
 }
@@ -18,13 +19,20 @@ export class AssociateTool {
     private readonly agentTools: AgentToolPort,
   ) {}
 
-  async execute({ agentId, toolId }: AgentToolInput): Promise<void> {
-    if (!(await this.agents.findById(agentId))) {
+  async execute({
+    businessId,
+    agentId,
+    toolId,
+  }: AgentToolInput): Promise<void> {
+    if (!(await this.agents.findById(businessId, agentId))) {
       throw new AgentNotFoundError(agentId);
     }
-    const [tool] = await this.listToolsByIds.execute({ toolIds: [toolId] });
+    const [tool] = await this.listToolsByIds.execute({
+      businessId,
+      toolIds: [toolId],
+    });
     if (!tool) throw new AgentToolNotFoundError(toolId);
 
-    await this.agentTools.associate(agentId, toolId);
+    await this.agentTools.associate(businessId, agentId, toolId);
   }
 }

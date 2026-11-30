@@ -14,6 +14,9 @@ import { credentials } from '../../credentials/infrastructure/credentials.schema
 import { ToolCall } from '../domain/tool-call.entity.js';
 import { ToolCallRepository } from './tool-call.repository.js';
 import { toolCalls } from './tool-calls.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 const credentialId = '00000000-0000-7000-8000-0000000000f1';
 const channelConnectionId = '00000000-0000-7000-8000-0000000000f2';
@@ -47,6 +50,15 @@ describe('ToolCallRepository', () => {
     await app.init();
     repository = app.get(ToolCallRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(async () => {
@@ -55,6 +67,7 @@ describe('ToolCallRepository', () => {
     const dates = { createdAt: now, updatedAt: now };
     const { db } = database;
     await db.insert(credentials).values({
+      businessId,
       id: credentialId,
       type: 'evolution',
       name: 'Evolution da loja',
@@ -63,6 +76,7 @@ describe('ToolCallRepository', () => {
       ...dates,
     });
     await db.insert(channelConnections).values({
+      businessId,
       id: channelConnectionId,
       channel: 'whatsapp',
       connector: 'evolution',
@@ -72,6 +86,7 @@ describe('ToolCallRepository', () => {
       ...dates,
     });
     await db.insert(contacts).values({
+      businessId,
       id: contactId,
       channelConnectionId,
       address: '100000000000001@lid',
@@ -79,6 +94,7 @@ describe('ToolCallRepository', () => {
       ...dates,
     });
     await db.insert(conversations).values({
+      businessId,
       id: conversationId,
       channelConnectionId,
       contactId,
@@ -86,6 +102,7 @@ describe('ToolCallRepository', () => {
       ...dates,
     });
     await db.insert(agents).values({
+      businessId,
       id: agentId,
       name: 'Atendente da loja',
       model: 'openai/gpt-4o-mini',
@@ -98,6 +115,7 @@ describe('ToolCallRepository', () => {
       ...dates,
     });
     await db.insert(agentRuns).values({
+      businessId,
       id: agentRunId,
       conversationId,
       agentId,
@@ -117,6 +135,7 @@ describe('ToolCallRepository', () => {
 
   it('records a failed call with its error and duration', async () => {
     const toolCall = ToolCall.record({
+      businessId,
       agentRunId,
       toolId: null,
       toolName: 'consultar_estoque',
@@ -143,6 +162,7 @@ describe('ToolCallRepository', () => {
     const otherRunId = '00000000-0000-7000-8000-0000000000f7';
     const now = new Date();
     await database.db.insert(agentRuns).values({
+      businessId,
       id: otherRunId,
       conversationId,
       agentId,
@@ -157,6 +177,7 @@ describe('ToolCallRepository', () => {
     const callAt = (runId: string, toolName: string, at: number) =>
       new ToolCall({
         ...ToolCall.record({
+          businessId,
           agentRunId: runId,
           toolId: null,
           toolName,
@@ -170,7 +191,7 @@ describe('ToolCallRepository', () => {
     await repository.save(callAt(agentRunId, 'first', 1000));
     await repository.save(callAt(otherRunId, 'from_another_run', 1500));
 
-    const listed = await repository.findByAgentRunIds([agentRunId]);
+    const listed = await repository.findByAgentRunIds(businessId, [agentRunId]);
 
     expect(listed.map((call) => call.toolName)).toEqual(['first', 'second']);
   });

@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DebounceWindowPort } from './debounce-window.port.js';
+import {
+  type CloseDebounceWindowJob,
+  DebounceWindowPort,
+} from './debounce-window.port.js';
 
 @Injectable()
 export class OpenDebounceWindow {
@@ -7,8 +10,8 @@ export class OpenDebounceWindow {
 
   constructor(private readonly window: DebounceWindowPort) {}
 
-  async execute({ conversationId }: { conversationId: string }): Promise<void> {
-    await this.window.open(conversationId);
-    this.logger.debug('debounce window opened', { conversationId });
+  async execute(window: CloseDebounceWindowJob): Promise<void> {
+    await this.window.open(window);
+    this.logger.debug('debounce window opened', window);
   }
 }

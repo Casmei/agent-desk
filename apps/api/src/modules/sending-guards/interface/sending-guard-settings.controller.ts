@@ -26,11 +26,12 @@ import {
   SendingGuardSettingsResponseDto,
   UpdateSendingGuardSettingsDto,
 } from './sending-guard-settings.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('sending-guards')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('channel-connections/:channelConnectionId/sending-guards')
 export class SendingGuardSettingsController {
@@ -45,9 +46,13 @@ export class SendingGuardSettingsController {
   })
   @ApiOkResponse({ type: SendingGuardSettingsResponseDto })
   get(
+    @CurrentBusiness() businessId: string,
     @Param('channelConnectionId', ParseUUIDPipe) channelConnectionId: string,
   ): Promise<SendingGuardSettingsOutput> {
-    return this.getSendingGuardSettings.execute({ channelConnectionId });
+    return this.getSendingGuardSettings.execute({
+      businessId,
+      channelConnectionId,
+    });
   }
 
   @Patch()
@@ -60,11 +65,13 @@ export class SendingGuardSettingsController {
   })
   @ApiNotFoundResponse({ description: 'Conexão não encontrada.' })
   async update(
+    @CurrentBusiness() businessId: string,
     @Param('channelConnectionId', ParseUUIDPipe) channelConnectionId: string,
     @Body() dto: UpdateSendingGuardSettingsDto,
   ): Promise<SendingGuardSettingsOutput> {
     try {
       return await this.updateSendingGuardSettings.execute({
+        businessId,
         channelConnectionId,
         automaticSendingPaused: dto.automaticSendingPaused,
         dailyLimit: dto.dailyLimit,

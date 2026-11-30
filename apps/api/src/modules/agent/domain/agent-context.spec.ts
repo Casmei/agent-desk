@@ -6,7 +6,10 @@ import {
   type ContextToolCall,
 } from './agent-context.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const agent = Agent.create({
+  businessId,
   name: 'Atendente da loja',
   model: 'openai/gpt-4o-mini',
   instructions: 'Você atende os clientes da loja.',

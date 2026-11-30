@@ -6,7 +6,10 @@ import type { ContactPort } from './contact.port.js';
 import type { ConversationPort } from './conversation.port.js';
 import { GetConversationContact } from './get-conversation-contact.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const maria = Contact.create({
+  businessId,
   channelConnectionId: '00000000-0000-7000-8000-0000000000b1',
   address: '100000000000001@lid',
   channelDetails: { channel: 'whatsapp', profileName: 'Maria' },
@@ -36,6 +39,7 @@ function getWith(found: Conversation | null) {
 describe('GetConversationContact', () => {
   it('returns the contact of the conversation with the profile name', async () => {
     const conversation = Conversation.start({
+      businessId,
       channelConnectionId: maria.channelConnectionId,
       contactId: maria.id,
       owner: { type: 'human' },
@@ -43,13 +47,16 @@ describe('GetConversationContact', () => {
     });
 
     expect(
-      await getWith(conversation).execute({ conversationId: conversation.id }),
+      await getWith(conversation).execute({
+        businessId,
+        conversationId: conversation.id,
+      }),
     ).toEqual({ id: maria.id, address: '100000000000001@lid', name: 'Maria' });
   });
 
   it('fails when the conversation does not exist', async () => {
     await expect(
-      getWith(null).execute({ conversationId: maria.id }),
+      getWith(null).execute({ businessId, conversationId: maria.id }),
     ).rejects.toBeInstanceOf(ConversationNotFoundError);
   });
 });

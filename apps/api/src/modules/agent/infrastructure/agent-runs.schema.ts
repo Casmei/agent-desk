@@ -1,13 +1,16 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  foreignKey,
   index,
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
 import { conversations } from '../../conversations/infrastructure/conversations.schema.js';
 import type {
   AgentRunDiscardReason,
@@ -19,12 +22,11 @@ export const agentRuns = pgTable(
   'agent_runs',
   {
     id: uuid('id').primaryKey(),
-    conversationId: uuid('conversation_id')
+    businessId: uuid('business_id')
       .notNull()
-      .references(() => conversations.id),
-    agentId: uuid('agent_id')
-      .notNull()
-      .references(() => agents.id),
+      .references(() => businesses.id),
+    conversationId: uuid('conversation_id').notNull(),
+    agentId: uuid('agent_id').notNull(),
     status: text('status').$type<AgentRunStatus>().notNull(),
     batchUntil: timestamp('batch_until', { withTimezone: true }).notNull(),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
@@ -34,6 +36,18 @@ export const agentRuns = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [
+    foreignKey({
+      name: 'agent_runs_conversation_business_fk',
+      columns: [table.conversationId, table.businessId],
+      foreignColumns: [conversations.id, conversations.businessId],
+    }),
+    foreignKey({
+      name: 'agent_runs_agent_business_fk',
+      columns: [table.agentId, table.businessId],
+      foreignColumns: [agents.id, agents.businessId],
+    }),
+    index('agent_runs_business_id_idx').on(table.businessId),
+    unique('agent_runs_id_business_id_unique').on(table.id, table.businessId),
     uniqueIndex('agent_runs_conversation_id_key')
       .on(table.conversationId)
       .where(sql`${table.status} = 'running'`),

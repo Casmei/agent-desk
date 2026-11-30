@@ -38,6 +38,8 @@ import type {
   LlmProvider,
 } from './llm-provider.port.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const credential: CredentialWithSecrets = {
   id: '00000000-0000-7000-8000-0000000000c9',
   type: 'openrouter',
@@ -45,6 +47,7 @@ const credential: CredentialWithSecrets = {
   secrets: { apiKey: 'sk-or-v1-secret' },
 };
 const agent = Agent.create({
+  businessId,
   name: 'Atendente da loja',
   model: 'openai/gpt-4o-mini',
   instructions: 'Você atende os clientes da loja.',
@@ -52,6 +55,7 @@ const agent = Agent.create({
   credentialId: credential.id,
 });
 const exchanges = Skill.create({
+  businessId,
   name: 'Política de trocas',
   instructions: 'Trocas em até 7 dias com nota fiscal.',
 });
@@ -78,6 +82,7 @@ const askForStock: LlmCompletion = {
   ],
 };
 const run = AgentRun.start({
+  businessId,
   conversationId: '00000000-0000-7000-8000-0000000000c1',
   agentId: agent.id,
   batchUntil: new Date(1795800010_000),
@@ -191,7 +196,7 @@ function executeWith({
     },
     failStale: async () => {},
     consecutiveSupersededOf: async () => consecutiveSuperseded,
-    findCompletedSince: async (conversationId, since) => {
+    findCompletedSince: async (_businessId, conversationId, since) => {
       completedRunsAsked.push({ conversationId, since });
       return completedRuns;
     },
@@ -310,6 +315,7 @@ describe('ExecuteAgentRun', () => {
 
     expect(toolCalls).toEqual([
       {
+        businessId,
         toolId: stockTool.id,
         arguments: { sku: 'CAM-AZUL' },
         agentRunId: run.id,
@@ -410,6 +416,7 @@ describe('ExecuteAgentRun', () => {
 
   it('fails the run when the agent has no credential', async () => {
     const withoutCredential = Agent.create({
+      businessId,
       name: 'Atendente da loja',
       model: 'openai/gpt-4o-mini',
       instructions: 'Você atende os clientes da loja.',

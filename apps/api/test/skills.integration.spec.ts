@@ -5,8 +5,11 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { skills } from '../src/modules/agent/infrastructure/skills.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 const exchanges = {
   name: 'Política de trocas',
@@ -16,9 +19,10 @@ const exchanges = {
 describe('/skills', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
 
-  const asAdmin = (test: request.Test) =>
-    test.set('x-admin-token', env.ADMIN_TOKEN);
+  const asLoggedInUser = (test: request.Test) =>
+    test.set('cookie', session.cookie);
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -27,6 +31,7 @@ describe('/skills', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
   });
 
   beforeEach(async () => {
@@ -39,19 +44,21 @@ describe('/skills', () => {
   });
 
   it('creates, updates, lists and removes a skill', async () => {
-    const created = await asAdmin(request(server).post('/skills'))
+    const created = await asLoggedInUser(request(server).post('/skills'))
       .send(exchanges)
       .expect(201);
-    await asAdmin(request(server).patch(`/skills/${created.body.id}`))
+    await asLoggedInUser(request(server).patch(`/skills/${created.body.id}`))
       .send({ name: 'Trocas e devoluções' })
       .expect(200);
-    const listed = await asAdmin(request(server).get('/skills')).expect(200);
-    await asAdmin(request(server).delete(`/skills/${created.body.id}`)).expect(
-      204,
-    );
-    const afterRemoval = await asAdmin(request(server).get('/skills')).expect(
+    const listed = await asLoggedInUser(request(server).get('/skills')).expect(
       200,
     );
+    await asLoggedInUser(
+      request(server).delete(`/skills/${created.body.id}`),
+    ).expect(204);
+    const afterRemoval = await asLoggedInUser(
+      request(server).get('/skills'),
+    ).expect(200);
 
     expect(listed.body).toMatchObject([
       { id: created.body.id, ...exchanges, name: 'Trocas e devoluções' },
@@ -60,13 +67,17 @@ describe('/skills', () => {
   });
 
   it('answers 409 for a name already in use', async () => {
-    await asAdmin(request(server).post('/skills')).send(exchanges).expect(201);
+    await asLoggedInUser(request(server).post('/skills'))
+      .send(exchanges)
+      .expect(201);
 
-    await asAdmin(request(server).post('/skills')).send(exchanges).expect(409);
+    await asLoggedInUser(request(server).post('/skills'))
+      .send(exchanges)
+      .expect(409);
   });
 
   it('answers 404 for an unknown skill', async () => {
-    await asAdmin(
+    await asLoggedInUser(
       request(server).delete('/skills/0197c4e0-0000-7000-8000-000000000000'),
     ).expect(404);
   });

@@ -1,11 +1,11 @@
 import type { Skill } from '../domain/skill.entity.js';
 
 export abstract class SkillPort {
-  abstract list(): Promise<Skill[]>;
-  abstract findById(id: string): Promise<Skill | null>;
-  /** Inserts or updates; fails with SkillNameTakenError when another skill has the name. */
+  abstract list(businessId: string): Promise<Skill[]>;
+  abstract findById(businessId: string, id: string): Promise<Skill | null>;
+  /** Inserts or updates; fails with SkillNameTakenError when another skill of the business has the name. */
   abstract save(skill: Skill): Promise<void>;
-  abstract remove(id: string): Promise<void>;
+  abstract remove(businessId: string, id: string): Promise<void>;
 }
 
 export type SkillOutput = Pick<

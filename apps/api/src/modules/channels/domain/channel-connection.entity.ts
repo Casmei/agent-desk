@@ -9,6 +9,7 @@ export type Channel = 'whatsapp';
 
 export interface ChannelConnectionProps {
   id: string;
+  businessId: string;
   channel: Channel;
   connector: string;
   connectorSettings: Record<string, unknown>;
@@ -20,11 +21,12 @@ export interface ChannelConnectionProps {
 
 export type NewChannelConnection = Pick<
   ChannelConnectionProps,
-  'channel' | 'connector' | 'connectorSettings' | 'credentialId'
+  'businessId' | 'channel' | 'connector' | 'connectorSettings' | 'credentialId'
 >;
 
 export class ChannelConnection {
   readonly id: string;
+  readonly businessId: string;
   readonly channel: Channel;
   readonly connector: string;
   readonly connectorSettings: Record<string, unknown>;
@@ -35,6 +37,7 @@ export class ChannelConnection {
 
   constructor(props: ChannelConnectionProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.channel = props.channel;
     this.connector = props.connector;
     this.connectorSettings = props.connectorSettings;

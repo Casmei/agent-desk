@@ -68,6 +68,7 @@ export class ExecuteAgentRun {
     // Messages that arrived during the run still need an answer (REQ-AG-06).
     if (await this.hasNewContactMessage(run)) {
       await this.openDebounceWindow.execute({
+        businessId: run.businessId,
         conversationId: run.conversationId,
       });
     }
@@ -81,6 +82,7 @@ export class ExecuteAgentRun {
       if (!isExpectedFailure(error)) throw error;
       await this.agentRuns.finish(run.fail());
       this.logger.warn('agent run failed', {
+        businessId: run.businessId,
         agentRunId: run.id,
         conversationId: run.conversationId,
         reason: error.name,
@@ -90,13 +92,14 @@ export class ExecuteAgentRun {
   }
 
   private async replyAndDeliver(run: AgentRun): Promise<AgentRunExecuted> {
-    const agent = await this.agents.findById(run.agentId);
+    const agent = await this.agents.findById(run.businessId, run.agentId);
     if (!agent) throw new AgentNotFoundError(run.agentId);
 
     const text = await this.reply(run, agent);
     if (text === null) return this.discard(run, 'max_iterations_reached');
 
     const interruptions = await this.agentRuns.consecutiveSupersededOf(
+      run.businessId,
       run.conversationId,
     );
     const interruptible = interruptions < agent.maxInterruptions;
@@ -105,6 +108,7 @@ export class ExecuteAgentRun {
     }
 
     const delivered = await this.deliverAgentReply.execute({
+      businessId: run.businessId,
       conversationId: run.conversationId,
       text,
       interruptibleAfter: interruptible ? run.batchUntil : null,
@@ -115,6 +119,7 @@ export class ExecuteAgentRun {
 
     await this.agentRuns.finish(run.complete());
     this.logger.log('agent run completed', {
+      businessId: run.businessId,
       agentRunId: run.id,
       conversationId: run.conversationId,
       replyLength: text.length,
@@ -126,19 +131,24 @@ export class ExecuteAgentRun {
   private async reply(run: AgentRun, agent: Agent): Promise<string | null> {
     const credential = agent.credentialId
       ? await this.findCredential.execute({
+          businessId: agent.businessId,
           credentialId: agent.credentialId,
           type: this.llm.credentialType,
         })
       : null;
     if (!credential) throw new LlmCredentialMissingError(agent.id);
 
-    const skills = await this.agentSkills.skillsOf(agent.id);
+    const skills = await this.agentSkills.skillsOf(agent.businessId, agent.id);
     const history = await this.listConversationHistory.execute({
+      businessId: run.businessId,
       conversationId: run.conversationId,
       until: run.batchUntil,
       limit: agent.historyMessageCount,
     });
-    const tools = await this.listAgentTools.execute({ agentId: agent.id });
+    const tools = await this.listAgentTools.execute({
+      businessId: agent.businessId,
+      agentId: agent.id,
+    });
     const context = AgentContext.build({
       agent,
       skills,
@@ -180,10 +190,12 @@ export class ExecuteAgentRun {
   ): Promise<ContextToolCall[]> {
     if (!since) return [];
     const runs = await this.agentRuns.findCompletedSince(
+      run.businessId,
       run.conversationId,
       since,
     );
     const calls = await this.listToolCallsByAgentRuns.execute({
+      businessId: run.businessId,
       agentRunIds: runs.map((completed) => completed.id),
     });
     return calls.map(toContextToolCall);
@@ -198,9 +210,11 @@ export class ExecuteAgentRun {
     if (!tool) return JSON.stringify({ error: `unknown tool ${call.name}` });
 
     const contact = await this.getConversationContact.execute({
+      businessId: run.businessId,
       conversationId: run.conversationId,
     });
     const { content } = await this.callTool.execute({
+      businessId: run.businessId,
       toolId: tool.id,
       arguments: call.arguments,
       agentRunId: run.id,
@@ -216,6 +230,7 @@ export class ExecuteAgentRun {
   ): Promise<AgentRunExecuted> {
     await this.agentRuns.finish(run.discard(reason));
     this.logger.log('agent run discarded', {
+      businessId: run.businessId,
       agentRunId: run.id,
       conversationId: run.conversationId,
       reason,
@@ -225,6 +240,7 @@ export class ExecuteAgentRun {
 
   private async hasNewContactMessage(run: AgentRun): Promise<boolean> {
     const messages = await this.listContactMessages.execute({
+      businessId: run.businessId,
       conversationId: run.conversationId,
       sentAfter: run.batchUntil,
     });

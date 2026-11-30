@@ -5,6 +5,8 @@ import type {
 } from './conversation.port.js';
 import { ListConversations } from './list-conversations.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 function anItem(id: string, lastMessageAt: string): ConversationSummary {
   return {
     id,
@@ -42,7 +44,13 @@ function listWith(stored: ConversationSummary[]) {
   return { list: new ListConversations(conversations) };
 }
 
-const firstPage = { search: null, owner: null, before: null, limit: 2 };
+const firstPage = {
+  businessId,
+  search: null,
+  owner: null,
+  before: null,
+  limit: 2,
+};
 
 describe('ListConversations', () => {
   it('returns a cursor to the next page when there are more conversations', async () => {

@@ -27,6 +27,7 @@ O sistema é **orientado a agentes desde a concepção**: o agente roda dentro d
 |---|---|
 | Contato | A pessoa do outro lado do WhatsApp, que chama o negócio. |
 | Dono / atendente humano | Quem responde pelo WhatsApp do número do negócio, assume conversas, devolve conversas ao agente e configura o sistema. |
+| Operador | Quem administra a instalação: cria os negócios e os usuários que entram no painel. |
 | Agente | Atende os contatos de forma autônoma, usando instruções, skills e ferramentas. |
 | Sistemas externos | Automações e sistemas que o agente aciona por ferramentas (webhooks) ou que escutam eventos, como o n8n. |
 
@@ -48,6 +49,8 @@ O sistema é **orientado a agentes desde a concepção**: o agente roda dentro d
 
 ### Contextos
 
+- [`contexts/businesses.md`](contexts/businesses.md)
+- [`contexts/users.md`](contexts/users.md)
 - [`contexts/channels.md`](contexts/channels.md)
 - [`contexts/credentials.md`](contexts/credentials.md)
 - [`contexts/conversations.md`](contexts/conversations.md)

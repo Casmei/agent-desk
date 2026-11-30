@@ -19,12 +19,22 @@ export class DeliverMessage {
     private readonly connector: ChannelConnector,
   ) {}
 
-  async execute({ messageId }: { messageId: string }): Promise<void> {
-    const delivery = await this.getMessageDelivery.execute({ messageId });
+  async execute({
+    businessId,
+    messageId,
+  }: {
+    businessId: string;
+    messageId: string;
+  }): Promise<void> {
+    const delivery = await this.getMessageDelivery.execute({
+      businessId,
+      messageId,
+    });
     // A retry after a successful send finds the message already sent.
     if (delivery?.status !== 'pending') return;
 
     const connection = await this.connections.findById(
+      businessId,
       delivery.channelConnectionId,
     );
     if (!connection) {
@@ -32,6 +42,7 @@ export class DeliverMessage {
     }
 
     const credential = await this.findCredential.execute({
+      businessId,
       credentialId: connection.credentialId,
       type: this.connector.credentialType,
     });
@@ -48,10 +59,12 @@ export class DeliverMessage {
       },
     );
     await this.recordMessageDelivery.execute({
+      businessId,
       messageId,
       outcome: { status: 'sent', externalId },
     });
     this.logger.log('message delivered', {
+      businessId,
       connectionId: connection.id,
       messageId,
     });

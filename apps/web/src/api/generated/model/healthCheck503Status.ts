@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type HealthCheck503Status = typeof HealthCheck503Status[keyof typeof HealthCheck503Status];
-
+export type HealthCheck503Status =
+  (typeof HealthCheck503Status)[keyof typeof HealthCheck503Status];
 
 export const HealthCheck503Status = {
   error: 'error',

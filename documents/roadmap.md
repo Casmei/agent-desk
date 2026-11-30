@@ -103,8 +103,8 @@ Cada item tem um título e os campos que se aplicam a ele:
 ### Vários atendentes humanos
 
 - **O que é:** mais de uma pessoa atende pelo agent-desk na mesma conexão. Cada atendente tem login próprio, a conversa pode ter um atendente específico como dono e cada mensagem enviada pelo sistema registra quem a escreveu.
-- **Por que ficou fora:** no MVP, quem administra entra pelo token de administração ([ADR 0006](../tech-docs/decisions/0006-admin-token-instead-of-login.md)), sem usuários. O humano é um só.
-- **Depende de:** usuários com login.
+- **Por que ficou fora:** um negócio já pode ter vários usuários (M9), mas a conversa e as mensagens ainda não registram qual deles agiu.
+- **Depende de:** usuários com login, que o M9 trouxe.
 - **Observação:** quem responde pelo celular do número não pode ser identificado, porque todas essas mensagens chegam como `fromMe` do mesmo número. Só quem responde pelo agent-desk tem autoria individual.
 - **O que já prepara:** o dono da conversa é um tipo (`agent` ou `human`) mais a identificação de quem é, e não "o agente".
 
@@ -127,10 +127,38 @@ Cada item tem um título e os campos que se aplicam a ele:
 
 ## Instalação e operação
 
-### Multi-tenant
+## Contas e acesso
 
-- **O que é:** uma instalação atendendo vários negócios.
-- **Por que ficou fora:** adiado conscientemente. O dono do projeto sabe que adicionar multi-tenant depois é caro e escolheu deixá-lo fora do MVP mesmo assim, para manter uma instalação por comerciante e a simplicidade ([ADR 0005](../tech-docs/decisions/0005-single-install-no-multi-tenant.md)).
+O M9 trouxe negócios, usuários e login ([ADR 0028](../tech-docs/decisions/0028-multi-tenant-by-business.md) e [ADR 0029](../tech-docs/decisions/0029-login-with-jwt-cookie.md)). Ficou de fora:
+
+### Cadastro aberto
+
+- **O que é:** a pessoa cria o próprio negócio e o próprio usuário, sem passar pelo operador.
+- **Por que ficou fora:** o beta é fechado, e o operador entrega o acesso direto a cada pessoa.
+- **Depende de:** limites de gasto (M7), para que um cadastro aberto não gere custo sem teto.
+
+### Troca e recuperação de senha
+
+- **O que é:** o usuário troca a própria senha no painel e recupera uma senha esquecida por e-mail.
+- **Por que ficou fora:** no beta, o operador cria a senha e a entrega. Recuperar por e-mail pede envio de e-mail.
+
+### Encerrar sessões
+
+- **O que é:** derrubar a sessão de um usuário antes de o token expirar (sair de todos os lugares, remover um usuário).
+- **Por que ficou fora:** o token de acesso é um JWT que vale 7 dias e não fica guardado no servidor ([ADR 0029](../tech-docs/decisions/0029-login-with-jwt-cookie.md)). Hoje, só trocar o `JWT_SECRET` derruba as sessões, e todas de uma vez.
+- **O que já prepara:** o `@nestjs/authentication`, avaliado e deixado de lado por estar antes da 1.0, guarda a sessão no servidor e resolve isso.
+
+### Chave de API por negócio
+
+- **O que é:** uma chave que um sistema de fora (n8n, outro agente) usa para chamar a API de gestão de um negócio, como devolver uma conversa ao agente.
+- **Por que ficou fora:** com o login, o token de administração deixou de abrir a gestão, e nenhuma automação de fora usava a gestão no beta.
+- **O que já prepara:** a rota com autenticação própria (`OWN_AUTH_KEY`), já usada pelo webhook e pelas rotas de operação.
+
+### Um usuário em vários negócios
+
+- **O que é:** a mesma pessoa (uma agência, um consultor) entra em vários negócios com um login só, com um papel em cada um.
+- **Por que ficou fora:** o usuário pertence a um negócio só (`users.business_id`), e ninguém pediu isso.
+- **O que já prepara:** passar para lá é mover a coluna para uma tabela de vínculo, como a `account_users` do Chatwoot.
 
 ### Publicar imagem Docker
 

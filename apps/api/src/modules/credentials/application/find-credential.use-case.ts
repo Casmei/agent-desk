@@ -17,15 +17,20 @@ export type CredentialWithSecrets = Pick<
 export class FindCredential {
   constructor(private readonly credentials: CredentialPort) {}
 
-  /** Returns null when the credential does not exist or has another type. */
+  /** Returns null when the credential does not exist in the business or has another type. */
   async execute({
+    businessId,
     credentialId,
     type,
   }: {
+    businessId: string;
     credentialId: string;
     type: CredentialType;
   }): Promise<CredentialWithSecrets | null> {
-    const credential = await this.credentials.findById(credentialId);
+    const credential = await this.credentials.findById(
+      businessId,
+      credentialId,
+    );
     if (credential?.type !== type) return null;
 
     return {

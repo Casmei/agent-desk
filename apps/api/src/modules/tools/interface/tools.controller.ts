@@ -32,11 +32,12 @@ import { ToolCredentialNotFoundError } from '../domain/tool-credential-not-found
 import { ToolNameTakenError } from '../domain/tool-name-taken.error.js';
 import { ToolNotFoundError } from '../domain/tool-not-found.error.js';
 import { CreateToolDto, ToolResponseDto, UpdateToolDto } from './tool.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('tools')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('tools')
 export class ToolsController {
@@ -50,8 +51,8 @@ export class ToolsController {
   @Get()
   @ApiOperation({ summary: 'Lista as ferramentas, em ordem de nome' })
   @ApiOkResponse({ type: [ToolResponseDto] })
-  list(): Promise<ToolOutput[]> {
-    return this.listTools.execute();
+  list(@CurrentBusiness() businessId: string): Promise<ToolOutput[]> {
+    return this.listTools.execute({ businessId });
   }
 
   @Post()
@@ -65,9 +66,13 @@ export class ToolsController {
     description:
       'Já existe uma ferramenta com esse nome, ou o nome é reservado.',
   })
-  async create(@Body() dto: CreateToolDto): Promise<ToolOutput> {
+  async create(
+    @CurrentBusiness() businessId: string,
+    @Body() dto: CreateToolDto,
+  ): Promise<ToolOutput> {
     try {
       return await this.createTool.execute({
+        businessId,
         name: dto.name,
         description: dto.description,
         parameters: dto.parameters,
@@ -92,11 +97,13 @@ export class ToolsController {
       'Já existe uma ferramenta com esse nome, ou o nome é reservado.',
   })
   async update(
+    @CurrentBusiness() businessId: string,
     @Param('toolId', ParseUUIDPipe) toolId: string,
     @Body() dto: UpdateToolDto,
   ): Promise<ToolOutput> {
     try {
       return await this.updateTool.execute({
+        businessId,
         toolId,
         name: dto.name,
         description: dto.description,
@@ -115,9 +122,12 @@ export class ToolsController {
   @ApiOperation({ summary: 'Remove a ferramenta' })
   @ApiNoContentResponse({ description: 'Ferramenta removida.' })
   @ApiNotFoundResponse({ description: 'Ferramenta não encontrada.' })
-  async remove(@Param('toolId', ParseUUIDPipe) toolId: string): Promise<void> {
+  async remove(
+    @CurrentBusiness() businessId: string,
+    @Param('toolId', ParseUUIDPipe) toolId: string,
+  ): Promise<void> {
     try {
-      await this.removeTool.execute({ toolId });
+      await this.removeTool.execute({ businessId, toolId });
     } catch (error) {
       throw toHttpError(error);
     }

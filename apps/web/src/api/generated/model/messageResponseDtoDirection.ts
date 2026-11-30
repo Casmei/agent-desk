@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type MessageResponseDtoDirection = typeof MessageResponseDtoDirection[keyof typeof MessageResponseDtoDirection];
-
+export type MessageResponseDtoDirection =
+  (typeof MessageResponseDtoDirection)[keyof typeof MessageResponseDtoDirection];
 
 export const MessageResponseDtoDirection = {
   inbound: 'inbound',

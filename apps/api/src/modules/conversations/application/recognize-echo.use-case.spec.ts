@@ -11,8 +11,11 @@ function recognizeWith({
   pendingTexts?: string[];
 }) {
   const messages = {
-    hasExternalId: async (_channelConnectionId: string, externalId: string) =>
-      knownExternalIds.includes(externalId),
+    hasExternalId: async (
+      _businessId: string,
+      _channelConnectionId: string,
+      externalId: string,
+    ) => knownExternalIds.includes(externalId),
     hasPendingOutbound: async ({ text }: { text: string }) =>
       pendingTexts.includes(text),
   } as unknown as MessagePort;
@@ -21,6 +24,7 @@ function recognizeWith({
 
 function ownMessage(externalId: string, content: MessageContent) {
   return {
+    businessId: 'business-1',
     channelConnectionId: 'connection-id',
     contactAddress: '100000000000001@lid',
     externalId,

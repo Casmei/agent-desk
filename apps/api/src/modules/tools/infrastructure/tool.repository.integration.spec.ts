@@ -7,6 +7,9 @@ import { Tool } from '../domain/tool.entity.js';
 import { ToolNameTakenError } from '../domain/tool-name-taken.error.js';
 import { ToolRepository } from './tool.repository.js';
 import { tools } from './tools.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 describe('ToolRepository', () => {
   let app: INestApplication;
@@ -15,6 +18,7 @@ describe('ToolRepository', () => {
 
   const stock = () =>
     Tool.create({
+      businessId,
       name: 'consultar_estoque',
       description: 'Consulta o estoque de um produto pelo SKU.',
       parameters: { type: 'object', properties: { sku: { type: 'string' } } },
@@ -31,6 +35,15 @@ describe('ToolRepository', () => {
     await app.init();
     repository = app.get(ToolRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(async () => {
@@ -48,8 +61,8 @@ describe('ToolRepository', () => {
 
     await repository.save(tool.update({ method: 'POST' }));
 
-    expect(await repository.list()).toHaveLength(1);
-    expect(await repository.findById(tool.id)).toMatchObject({
+    expect(await repository.list(businessId)).toHaveLength(1);
+    expect(await repository.findById(businessId, tool.id)).toMatchObject({
       name: 'consultar_estoque',
       method: 'POST',
       parameters: { type: 'object', properties: { sku: { type: 'string' } } },

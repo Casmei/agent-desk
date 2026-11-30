@@ -2,6 +2,7 @@ import { randomUUIDv7 } from 'node:crypto';
 
 export interface AgentProps {
   id: string;
+  businessId: string;
   name: string;
   model: string;
   instructions: string;
@@ -14,7 +15,10 @@ export interface AgentProps {
   updatedAt: Date;
 }
 
-type AgentSettings = Omit<AgentProps, 'id' | 'createdAt' | 'updatedAt'>;
+type AgentSettings = Omit<
+  AgentProps,
+  'id' | 'businessId' | 'createdAt' | 'updatedAt'
+>;
 
 // An absent field keeps the current value (or the default, on creation), so the
 // HTTP layer can pass optional fields through.
@@ -22,11 +26,13 @@ export type AgentChanges = {
   [K in keyof AgentSettings]?: AgentSettings[K] | undefined;
 };
 
-export type NewAgent = Pick<AgentSettings, 'name' | 'model' | 'instructions'> &
+export type NewAgent = Pick<AgentProps, 'businessId'> &
+  Pick<AgentSettings, 'name' | 'model' | 'instructions'> &
   AgentChanges;
 
 export class Agent {
   readonly id: string;
+  readonly businessId: string;
   readonly name: string;
   readonly model: string;
   readonly instructions: string;
@@ -40,6 +46,7 @@ export class Agent {
 
   constructor(props: AgentProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.name = props.name;
     this.model = props.model;
     this.instructions = props.instructions;
@@ -56,6 +63,7 @@ export class Agent {
     const now = new Date();
     return new Agent({
       id: randomUUIDv7(),
+      businessId: input.businessId,
       name: input.name,
       model: input.model,
       instructions: input.instructions,
@@ -72,6 +80,7 @@ export class Agent {
   update(changes: AgentChanges): Agent {
     return new Agent({
       id: this.id,
+      businessId: this.businessId,
       name: changes.name ?? this.name,
       model: changes.model ?? this.model,
       instructions: changes.instructions ?? this.instructions,

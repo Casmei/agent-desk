@@ -15,7 +15,10 @@ import type { ChannelConnectionPort } from './channel-connection.port.js';
 import type { ChannelConnector } from './channel-connector.port.js';
 import { DeliverMessage } from './deliver-message.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const credential = Credential.register({
+  businessId,
   type: 'evolution',
   name: 'Evolution da loja',
   settings: { baseUrl: 'http://evolution:8080' },
@@ -23,6 +26,7 @@ const credential = Credential.register({
 });
 
 const connection = ChannelConnection.register({
+  businessId,
   channel: 'whatsapp',
   connector: 'evolution',
   connectorSettings: { instanceName: 'store' },
@@ -54,7 +58,7 @@ function deliverWith({
     historyOf: async () => [],
     countAgentMessagesSince: async () => 0,
     findDelivery: async () => delivery,
-    recordDelivery: async (_messageId, outcome) => {
+    recordDelivery: async (_businessId, _messageId, outcome) => {
       recorded.push(outcome);
     },
     messagesOf: async () => [],
@@ -63,6 +67,7 @@ function deliverWith({
     save: async () => {},
     list: async () => [],
     findById: async () => connection,
+    findForWebhook: async () => null,
   };
   const credentials: CredentialPort = {
     list: async () => [],
@@ -96,7 +101,7 @@ describe('DeliverMessage', () => {
       sendText: async () => ({ externalId: '3EB0ABC' }),
     });
 
-    await deliver.execute({ messageId: pending.messageId });
+    await deliver.execute({ businessId, messageId: pending.messageId });
 
     expect(sent).toEqual([{ apiKey: 'evo-api-key-123', text: 'Temos sim!' }]);
     expect(recorded).toEqual([{ status: 'sent', externalId: '3EB0ABC' }]);
@@ -108,7 +113,7 @@ describe('DeliverMessage', () => {
       sendText: async () => ({ externalId: '3EB0ABC' }),
     });
 
-    await deliver.execute({ messageId: pending.messageId });
+    await deliver.execute({ businessId, messageId: pending.messageId });
 
     expect(sent).toHaveLength(0);
     expect(recorded).toHaveLength(0);
@@ -123,7 +128,7 @@ describe('DeliverMessage', () => {
     });
 
     await expect(
-      deliver.execute({ messageId: pending.messageId }),
+      deliver.execute({ businessId, messageId: pending.messageId }),
     ).rejects.toBeInstanceOf(ChannelProviderUnavailableError);
     expect(recorded).toHaveLength(0);
   });

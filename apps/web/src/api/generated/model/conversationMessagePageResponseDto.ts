@@ -11,8 +11,8 @@ export interface ConversationMessagePageResponseDto {
   /** Da mais nova para a mais antiga. */
   items: ConversationMessageResponseDto[];
   /**
-     * Cursor da página com as mensagens anteriores; nulo na página com a mais antiga.
-     * @nullable
-     */
+   * Cursor da página com as mensagens anteriores; nulo na página com a mais antiga.
+   * @nullable
+   */
   nextCursor: string | null;
 }

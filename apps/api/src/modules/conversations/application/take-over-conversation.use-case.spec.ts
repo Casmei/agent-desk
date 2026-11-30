@@ -7,12 +7,15 @@ import { ConversationNotFoundError } from '../domain/conversation-not-found.erro
 import type { ConversationPort } from './conversation.port.js';
 import { TakeOverConversation } from './take-over-conversation.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const agentId = '00000000-0000-7000-8000-0000000000a1';
 
 function takeOverWith(owner: ConversationOwner | null) {
   const conversation =
     owner &&
     Conversation.start({
+      businessId,
       channelConnectionId: 'connection-id',
       contactId: 'contact-id',
       owner,
@@ -23,6 +26,7 @@ function takeOverWith(owner: ConversationOwner | null) {
   const conversations = {
     findById: async () => conversation,
     changeOwner: async (
+      _businessId: string,
       conversationId: string,
       newOwner: ConversationOwner,
     ) => {
@@ -43,7 +47,7 @@ describe('TakeOverConversation', () => {
       agentId,
     });
 
-    const takenOver = await takeOver.execute({ conversationId });
+    const takenOver = await takeOver.execute({ businessId, conversationId });
 
     expect(ownerChanges).toEqual([
       { conversationId, owner: { type: 'human' } },
@@ -60,7 +64,7 @@ describe('TakeOverConversation', () => {
       type: 'human',
     });
 
-    const takenOver = await takeOver.execute({ conversationId });
+    const takenOver = await takeOver.execute({ businessId, conversationId });
 
     expect(ownerChanges).toEqual([]);
     expect(takenOver).toEqual({
@@ -74,7 +78,7 @@ describe('TakeOverConversation', () => {
     const { takeOver } = takeOverWith(null);
 
     await expect(
-      takeOver.execute({ conversationId: 'unknown-id' }),
+      takeOver.execute({ businessId, conversationId: 'unknown-id' }),
     ).rejects.toBeInstanceOf(ConversationNotFoundError);
   });
 });

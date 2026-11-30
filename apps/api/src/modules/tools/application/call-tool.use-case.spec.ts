@@ -14,6 +14,8 @@ import type {
 } from './tool-caller.port.js';
 import type { ToolPort } from './tool.port.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const headerCredential: CredentialWithSecrets = {
   id: '00000000-0000-7000-8000-0000000000d1',
   type: 'http_header',
@@ -22,6 +24,7 @@ const headerCredential: CredentialWithSecrets = {
 };
 
 const stock = Tool.create({
+  businessId,
   name: 'consultar_estoque',
   description: 'Consulta o estoque de um produto pelo SKU.',
   parameters: { type: 'object', properties: { sku: { type: 'string' } } },
@@ -31,6 +34,7 @@ const stock = Tool.create({
 });
 
 const call = {
+  businessId,
   toolId: stock.id,
   arguments: { sku: 'CAM-AZUL-M' },
   agentRunId: '00000000-0000-7000-8000-0000000000a1',

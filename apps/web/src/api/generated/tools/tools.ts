@@ -5,10 +5,7 @@
  * API de gestão e webhooks do agent-desk.
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation,
-  useQuery
-} from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -21,43 +18,57 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult
+  UseQueryResult,
 } from '@tanstack/react-query';
 
-import type {
-  CreateToolDto,
-  ToolResponseDto,
-  UpdateToolDto
-} from '../model';
+import type { CreateToolDto, ToolResponseDto, UpdateToolDto } from '../model';
 
 import { httpClient } from '../../http-client.ts';
 
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
-
-const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+const getHeaders = (
+  ...sources: (
+    | RequestInit['headers']
+    | Record<
+        string,
+        string | number | boolean | bigint | readonly string[] | undefined
+      >
+  )[]
+) => {
   const seen = new Set<string>();
   const layers: [string, string | readonly string[]][][] = [];
   for (const source of sources.reverse()) {
     if (!source) continue;
-    const entries = source instanceof Headers
-      ? source.entries()
-      : Symbol.iterator in source
-        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
-        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<
+              string | number | boolean | bigint | readonly string[] | undefined
+            >(source);
     const layer: [string, string | readonly string[]][] = [];
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === 'object' ? value : String(value)]);
     }
     for (const [name] of layer) seen.add(name.toLowerCase());
     layers.push(layer);
   }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit['headers'],
+    Record<string, unknown>
+  >;
 };
 
-
-const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+const withQueryKey = <T extends object, K>(
+  query: T,
+  queryKey: K,
+): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
   for (const key of Object.keys(query)) {
     // The explicit queryKey always wins, matching the previous
@@ -73,316 +84,403 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 export const getToolsListUrl = () => {
-
-
-
-
-  return `/tools`
-}
+  return `/tools`;
+};
 
 /**
  * @summary Lista as ferramentas, em ordem de nome
  */
-export const toolsList = async ( options?: Parameters<typeof httpClient>[1]): Promise<ToolResponseDto[]> => {
-
-  return httpClient<ToolResponseDto[]>(getToolsListUrl(),
-  {
+export const toolsList = async (
+  options?: Parameters<typeof httpClient>[1],
+): Promise<ToolResponseDto[]> => {
+  return httpClient<ToolResponseDto[]>(getToolsListUrl(), {
     ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
+    method: 'GET',
+  });
+};
 
 export const getToolsListQueryKey = () => {
-    return [
-    `/tools`
-    ] as const;
-    }
+  return [`/tools`] as const;
+};
 
+export const getToolsListQueryOptions = <
+  TData = Awaited<ReturnType<typeof toolsList>>,
+  TError = void,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-export const getToolsListQueryOptions = <TData = Awaited<ReturnType<typeof toolsList>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
-) => {
+  const queryKey = queryOptions?.queryKey ?? getToolsListQueryKey();
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof toolsList>>> = ({
+    signal,
+  }) => toolsList({ signal, ...requestOptions });
 
-  const queryKey =  queryOptions?.queryKey ?? getToolsListQueryKey();
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof toolsList>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof toolsList>>> = ({ signal }) => toolsList({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ToolsListQueryResult = NonNullable<Awaited<ReturnType<typeof toolsList>>>
-export type ToolsListQueryError = void
-
+export type ToolsListQueryResult = NonNullable<
+  Awaited<ReturnType<typeof toolsList>>
+>;
+export type ToolsListQueryError = void;
 
 /** @summary Lista as ferramentas, em ordem de nome */
-export function useToolsList<TData = Awaited<ReturnType<typeof toolsList>>, TError = void>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData>> & Pick<
+export function useToolsList<
+  TData = Awaited<ReturnType<typeof toolsList>>,
+  TError = void,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof toolsList>>,
           TError,
           Awaited<ReturnType<typeof toolsList>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lista as ferramentas, em ordem de nome */
-export function useToolsList<TData = Awaited<ReturnType<typeof toolsList>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData>> & Pick<
+export function useToolsList<
+  TData = Awaited<ReturnType<typeof toolsList>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof toolsList>>,
           TError,
           Awaited<ReturnType<typeof toolsList>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lista as ferramentas, em ordem de nome */
-export function useToolsList<TData = Awaited<ReturnType<typeof toolsList>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useToolsList<
+  TData = Awaited<ReturnType<typeof toolsList>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lista as ferramentas, em ordem de nome */
-export function useToolsList<TData = Awaited<ReturnType<typeof toolsList>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useToolsList<
+  TData = Awaited<ReturnType<typeof toolsList>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof toolsList>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getToolsListQueryOptions(options);
 
-  const queryOptions = getToolsListQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-
-
-
-
-
 export const getToolsCreateUrl = () => {
-
-
-
-
-  return `/tools`
-}
+  return `/tools`;
+};
 
 /**
  * @summary Cadastra uma ferramenta por webhook
  */
-export const toolsCreate = async (createToolDto: CreateToolDto, options?: Parameters<typeof httpClient>[1]): Promise<ToolResponseDto> => {
-
-  return httpClient<ToolResponseDto>(getToolsCreateUrl(),
-  {
+export const toolsCreate = async (
+  createToolDto: CreateToolDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<ToolResponseDto> => {
+  return httpClient<ToolResponseDto>(getToolsCreateUrl(), {
     ...options,
     method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createToolDto)
-  }
-);}
-
-
-
-
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(createToolDto),
+  });
+};
 
 export const getToolsCreateMutationKey = () => ['toolsCreate'] as const;
 
-export const getToolsCreateMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toolsCreate>>, TError,ToolsCreateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof toolsCreate>>, TError,ToolsCreateMutationVariables, TContext> => {
+export const getToolsCreateMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toolsCreate>>,
+    TError,
+    ToolsCreateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof toolsCreate>>,
+  TError,
+  ToolsCreateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getToolsCreateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-const mutationKey = getToolsCreateMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof toolsCreate>>,
+    ToolsCreateMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
 
+    return toolsCreate(data, requestOptions);
+  };
 
+  return { mutationFn, ...mutationOptions };
+};
 
+export type ToolsCreateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof toolsCreate>>
+>;
+export type ToolsCreateMutationBody = CreateToolDto;
+export type ToolsCreateMutationError = void;
+export type ToolsCreateMutationVariables = { data: CreateToolDto };
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof toolsCreate>>, ToolsCreateMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  toolsCreate(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ToolsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof toolsCreate>>>
-    export type ToolsCreateMutationBody = CreateToolDto
-    export type ToolsCreateMutationError = void
-    export type ToolsCreateMutationVariables = {data: CreateToolDto}
-
-    /** @summary Cadastra uma ferramenta por webhook */
-export const useToolsCreate = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toolsCreate>>, TError,ToolsCreateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof toolsCreate>>,
-        TError,
-        ToolsCreateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getToolsCreateMutationOptions(options), queryClient);
-    }
-    export const getToolsUpdateUrl = (toolId: string,) => {
-
-
-
-
-  return `/tools/${toolId}`
-}
+/** @summary Cadastra uma ferramenta por webhook */
+export const useToolsCreate = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof toolsCreate>>,
+      TError,
+      ToolsCreateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof toolsCreate>>,
+  TError,
+  ToolsCreateMutationVariables,
+  TContext
+> => {
+  return useMutation(getToolsCreateMutationOptions(options), queryClient);
+};
+export const getToolsUpdateUrl = (toolId: string) => {
+  return `/tools/${toolId}`;
+};
 
 /**
  * @summary Atualiza os campos informados da ferramenta
  */
-export const toolsUpdate = async (toolId: string,
-    updateToolDto: UpdateToolDto, options?: Parameters<typeof httpClient>[1]): Promise<ToolResponseDto> => {
-
-  return httpClient<ToolResponseDto>(getToolsUpdateUrl(toolId),
-  {
+export const toolsUpdate = async (
+  toolId: string,
+  updateToolDto: UpdateToolDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<ToolResponseDto> => {
+  return httpClient<ToolResponseDto>(getToolsUpdateUrl(toolId), {
     ...options,
     method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateToolDto)
-  }
-);}
-
-
-
-
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(updateToolDto),
+  });
+};
 
 export const getToolsUpdateMutationKey = () => ['toolsUpdate'] as const;
 
-export const getToolsUpdateMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toolsUpdate>>, TError,ToolsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof toolsUpdate>>, TError,ToolsUpdateMutationVariables, TContext> => {
+export const getToolsUpdateMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toolsUpdate>>,
+    TError,
+    ToolsUpdateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof toolsUpdate>>,
+  TError,
+  ToolsUpdateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getToolsUpdateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-const mutationKey = getToolsUpdateMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof toolsUpdate>>,
+    ToolsUpdateMutationVariables
+  > = (props) => {
+    const { toolId, data } = props ?? {};
 
+    return toolsUpdate(toolId, data, requestOptions);
+  };
 
+  return { mutationFn, ...mutationOptions };
+};
 
+export type ToolsUpdateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof toolsUpdate>>
+>;
+export type ToolsUpdateMutationBody = UpdateToolDto;
+export type ToolsUpdateMutationError = void;
+export type ToolsUpdateMutationVariables = {
+  toolId: string;
+  data: UpdateToolDto;
+};
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof toolsUpdate>>, ToolsUpdateMutationVariables> = (props) => {
-          const {toolId,data} = props ?? {};
-
-          return  toolsUpdate(toolId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ToolsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof toolsUpdate>>>
-    export type ToolsUpdateMutationBody = UpdateToolDto
-    export type ToolsUpdateMutationError = void
-    export type ToolsUpdateMutationVariables = {toolId: string;data: UpdateToolDto}
-
-    /** @summary Atualiza os campos informados da ferramenta */
-export const useToolsUpdate = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toolsUpdate>>, TError,ToolsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof toolsUpdate>>,
-        TError,
-        ToolsUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getToolsUpdateMutationOptions(options), queryClient);
-    }
-    export const getToolsRemoveUrl = (toolId: string,) => {
-
-
-
-
-  return `/tools/${toolId}`
-}
+/** @summary Atualiza os campos informados da ferramenta */
+export const useToolsUpdate = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof toolsUpdate>>,
+      TError,
+      ToolsUpdateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof toolsUpdate>>,
+  TError,
+  ToolsUpdateMutationVariables,
+  TContext
+> => {
+  return useMutation(getToolsUpdateMutationOptions(options), queryClient);
+};
+export const getToolsRemoveUrl = (toolId: string) => {
+  return `/tools/${toolId}`;
+};
 
 /**
  * @summary Remove a ferramenta
  */
-export const toolsRemove = async (toolId: string, options?: Parameters<typeof httpClient>[1]): Promise<void> => {
-
-  return httpClient<void>(getToolsRemoveUrl(toolId),
-  {
+export const toolsRemove = async (
+  toolId: string,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getToolsRemoveUrl(toolId), {
     ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
-
+    method: 'DELETE',
+  });
+};
 
 export const getToolsRemoveMutationKey = () => ['toolsRemove'] as const;
 
-export const getToolsRemoveMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toolsRemove>>, TError,ToolsRemoveMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof toolsRemove>>, TError,ToolsRemoveMutationVariables, TContext> => {
+export const getToolsRemoveMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toolsRemove>>,
+    TError,
+    ToolsRemoveMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof toolsRemove>>,
+  TError,
+  ToolsRemoveMutationVariables,
+  TContext
+> => {
+  const mutationKey = getToolsRemoveMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-const mutationKey = getToolsRemoveMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof toolsRemove>>,
+    ToolsRemoveMutationVariables
+  > = (props) => {
+    const { toolId } = props ?? {};
 
+    return toolsRemove(toolId, requestOptions);
+  };
 
+  return { mutationFn, ...mutationOptions };
+};
 
+export type ToolsRemoveMutationResult = NonNullable<
+  Awaited<ReturnType<typeof toolsRemove>>
+>;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof toolsRemove>>, ToolsRemoveMutationVariables> = (props) => {
-          const {toolId} = props ?? {};
+export type ToolsRemoveMutationError = void;
+export type ToolsRemoveMutationVariables = { toolId: string };
 
-          return  toolsRemove(toolId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ToolsRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof toolsRemove>>>
-
-    export type ToolsRemoveMutationError = void
-    export type ToolsRemoveMutationVariables = {toolId: string}
-
-    /** @summary Remove a ferramenta */
-export const useToolsRemove = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toolsRemove>>, TError,ToolsRemoveMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof toolsRemove>>,
-        TError,
-        ToolsRemoveMutationVariables,
-        TContext
-      > => {
-      return useMutation(getToolsRemoveMutationOptions(options), queryClient);
-    }
+/** @summary Remove a ferramenta */
+export const useToolsRemove = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof toolsRemove>>,
+      TError,
+      ToolsRemoveMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof toolsRemove>>,
+  TError,
+  ToolsRemoveMutationVariables,
+  TContext
+> => {
+  return useMutation(getToolsRemoveMutationOptions(options), queryClient);
+};

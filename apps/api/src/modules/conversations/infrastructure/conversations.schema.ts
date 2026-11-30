@@ -1,14 +1,17 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  foreignKey,
   index,
   jsonb,
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
 import { agents } from '../../agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
 import type { ConversationOwner } from '../domain/conversation.entity.js';
@@ -22,9 +25,10 @@ export const contacts = pgTable(
   'contacts',
   {
     id: uuid('id').primaryKey(),
-    channelConnectionId: uuid('channel_connection_id')
+    businessId: uuid('business_id')
       .notNull()
-      .references(() => channelConnections.id),
+      .references(() => businesses.id),
+    channelConnectionId: uuid('channel_connection_id').notNull(),
     address: text('address').notNull(),
     channelDetails: jsonb('channel_details')
       .$type<Record<string, unknown>>()
@@ -33,6 +37,13 @@ export const contacts = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [
+    foreignKey({
+      name: 'contacts_channel_connection_business_fk',
+      columns: [table.channelConnectionId, table.businessId],
+      foreignColumns: [channelConnections.id, channelConnections.businessId],
+    }),
+    index('contacts_business_id_idx').on(table.businessId),
+    unique('contacts_id_business_id_unique').on(table.id, table.businessId),
     uniqueIndex('contacts_channel_connection_id_address_key').on(
       table.channelConnectionId,
       table.address,
@@ -44,12 +55,11 @@ export const conversations = pgTable(
   'conversations',
   {
     id: uuid('id').primaryKey(),
-    channelConnectionId: uuid('channel_connection_id')
+    businessId: uuid('business_id')
       .notNull()
-      .references(() => channelConnections.id),
-    contactId: uuid('contact_id')
-      .notNull()
-      .references(() => contacts.id),
+      .references(() => businesses.id),
+    channelConnectionId: uuid('channel_connection_id').notNull(),
+    contactId: uuid('contact_id').notNull(),
     lastMessageAt: timestamp('last_message_at', {
       withTimezone: true,
     }).notNull(),
@@ -57,12 +67,28 @@ export const conversations = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [
+    foreignKey({
+      name: 'conversations_channel_connection_business_fk',
+      columns: [table.channelConnectionId, table.businessId],
+      foreignColumns: [channelConnections.id, channelConnections.businessId],
+    }),
+    foreignKey({
+      name: 'conversations_contact_business_fk',
+      columns: [table.contactId, table.businessId],
+      foreignColumns: [contacts.id, contacts.businessId],
+    }),
+    unique('conversations_id_business_id_unique').on(
+      table.id,
+      table.businessId,
+    ),
     uniqueIndex('conversations_channel_connection_id_contact_id_key').on(
       table.channelConnectionId,
       table.contactId,
     ),
     index('conversations_contact_id_idx').on(table.contactId),
-    index('conversations_last_message_at_id_idx').on(
+    // Pages the inbox of a business by its last message.
+    index('conversations_business_id_last_message_at_id_idx').on(
+      table.businessId,
       table.lastMessageAt.desc(),
       table.id.desc(),
     ),
@@ -73,17 +99,29 @@ export const conversationOwners = pgTable(
   'conversation_owners',
   {
     id: uuid('id').primaryKey(),
-    conversationId: uuid('conversation_id')
+    businessId: uuid('business_id')
       .notNull()
-      .references(() => conversations.id),
+      .references(() => businesses.id),
+    conversationId: uuid('conversation_id').notNull(),
     ownerType: text('owner_type').$type<ConversationOwner['type']>().notNull(),
-    agentId: uuid('agent_id').references(() => agents.id),
+    agentId: uuid('agent_id'),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     endedAt: timestamp('ended_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [
+    foreignKey({
+      name: 'conversation_owners_conversation_business_fk',
+      columns: [table.conversationId, table.businessId],
+      foreignColumns: [conversations.id, conversations.businessId],
+    }),
+    foreignKey({
+      name: 'conversation_owners_agent_business_fk',
+      columns: [table.agentId, table.businessId],
+      foreignColumns: [agents.id, agents.businessId],
+    }),
+    index('conversation_owners_business_id_idx').on(table.businessId),
     uniqueIndex('conversation_owners_conversation_id_key')
       .on(table.conversationId)
       .where(sql`${table.endedAt} is null`),
@@ -100,12 +138,11 @@ export const messages = pgTable(
   'messages',
   {
     id: uuid('id').primaryKey(),
-    channelConnectionId: uuid('channel_connection_id')
+    businessId: uuid('business_id')
       .notNull()
-      .references(() => channelConnections.id),
-    conversationId: uuid('conversation_id')
-      .notNull()
-      .references(() => conversations.id),
+      .references(() => businesses.id),
+    channelConnectionId: uuid('channel_connection_id').notNull(),
+    conversationId: uuid('conversation_id').notNull(),
     externalId: text('external_id'),
     direction: text('direction').$type<MessageDirection>().notNull(),
     author: text('author').$type<MessageAuthor>().notNull(),
@@ -116,6 +153,17 @@ export const messages = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [
+    foreignKey({
+      name: 'messages_channel_connection_business_fk',
+      columns: [table.channelConnectionId, table.businessId],
+      foreignColumns: [channelConnections.id, channelConnections.businessId],
+    }),
+    foreignKey({
+      name: 'messages_conversation_business_fk',
+      columns: [table.conversationId, table.businessId],
+      foreignColumns: [conversations.id, conversations.businessId],
+    }),
+    index('messages_business_id_idx').on(table.businessId),
     uniqueIndex('messages_channel_connection_id_external_id_key').on(
       table.channelConnectionId,
       table.externalId,

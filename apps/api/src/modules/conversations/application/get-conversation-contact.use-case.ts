@@ -18,13 +18,21 @@ export class GetConversationContact {
   ) {}
 
   async execute({
+    businessId,
     conversationId,
   }: {
+    businessId: string;
     conversationId: string;
   }): Promise<ConversationContact> {
-    const conversation = await this.conversations.findById(conversationId);
+    const conversation = await this.conversations.findById(
+      businessId,
+      conversationId,
+    );
     if (!conversation) throw new ConversationNotFoundError(conversationId);
-    const contact = await this.contacts.findById(conversation.contactId);
+    const contact = await this.contacts.findById(
+      businessId,
+      conversation.contactId,
+    );
     if (!contact) throw new ConversationNotFoundError(conversationId);
 
     const { profileName } = contact.channelDetails as { profileName?: string };

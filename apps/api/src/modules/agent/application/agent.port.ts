@@ -1,8 +1,8 @@
 import type { Agent } from '../domain/agent.entity.js';
 
 export abstract class AgentPort {
-  abstract list(): Promise<Agent[]>;
-  abstract findById(id: string): Promise<Agent | null>;
+  abstract list(businessId: string): Promise<Agent[]>;
+  abstract findById(businessId: string, id: string): Promise<Agent | null>;
   /** Inserts a new agent or stores the changes of an existing one. */
   abstract save(agent: Agent): Promise<void>;
 }

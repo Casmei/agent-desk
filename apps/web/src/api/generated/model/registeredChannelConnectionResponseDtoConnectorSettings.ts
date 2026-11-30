@@ -9,4 +9,6 @@
 /**
  * Configuração do conector, sem segredos.
  */
-export type RegisteredChannelConnectionResponseDtoConnectorSettings = { [key: string]: unknown };
+export type RegisteredChannelConnectionResponseDtoConnectorSettings = {
+  [key: string]: unknown;
+};

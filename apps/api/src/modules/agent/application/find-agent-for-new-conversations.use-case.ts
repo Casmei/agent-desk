@@ -5,8 +5,12 @@ import { AgentPort } from './agent.port.js';
 export class FindAgentForNewConversations {
   constructor(private readonly agents: AgentPort) {}
 
-  async execute(): Promise<{ agentId: string } | null> {
-    const agents = await this.agents.list();
+  async execute({
+    businessId,
+  }: {
+    businessId: string;
+  }): Promise<{ agentId: string } | null> {
+    const agents = await this.agents.list(businessId);
     const agent = agents.find((candidate) => candidate.takesNewConversations);
     return agent ? { agentId: agent.id } : null;
   }

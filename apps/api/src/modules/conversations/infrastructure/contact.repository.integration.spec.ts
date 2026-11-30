@@ -13,6 +13,9 @@ import {
   conversationOwners,
   conversations,
 } from './conversations.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 describe('ContactRepository', () => {
   let app: INestApplication;
@@ -32,6 +35,7 @@ describe('ContactRepository', () => {
     const now = new Date();
     const credentialId = randomUUIDv7();
     await database.db.insert(credentials).values({
+      businessId,
       id: credentialId,
       type: 'evolution',
       name: 'Evolution da loja',
@@ -41,6 +45,7 @@ describe('ContactRepository', () => {
       updatedAt: now,
     });
     await database.db.insert(channelConnections).values({
+      businessId,
       id,
       channel: 'whatsapp',
       connector: 'evolution',
@@ -55,6 +60,7 @@ describe('ContactRepository', () => {
 
   function aContact(channelConnectionId: string): Contact {
     return Contact.create({
+      businessId,
       channelConnectionId,
       address: '100000000000001@lid',
       channelDetails: { channel: 'whatsapp', profileName: 'Contato Teste' },
@@ -70,6 +76,15 @@ describe('ContactRepository', () => {
     await app.init();
     repository = app.get(ContactRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(clearTables);
@@ -97,16 +112,20 @@ describe('ContactRepository', () => {
     const contact = await repository.addIfAbsent(aContact(connectionId));
 
     expect(
-      await repository.findByAddress(connectionId, contact.address),
+      await repository.findByAddress(businessId, connectionId, contact.address),
     ).toEqual(contact);
     expect(
-      await repository.findByAddress(otherConnectionId, contact.address),
+      await repository.findByAddress(
+        businessId,
+        otherConnectionId,
+        contact.address,
+      ),
     ).toBeNull();
   });
 
   it('finds a contact by its id', async () => {
     const contact = await repository.addIfAbsent(aContact(await aConnection()));
 
-    expect(await repository.findById(contact.id)).toEqual(contact);
+    expect(await repository.findById(businessId, contact.id)).toEqual(contact);
   });
 });

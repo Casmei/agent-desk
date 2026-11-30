@@ -10,7 +10,10 @@ import type { ConversationPort } from './conversation.port.js';
 import type { MessagePort } from './message.port.js';
 import { RecordInboundMessage } from './record-inbound-message.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const input = {
+  businessId,
   connectionId: '00000000-0000-7000-8000-000000000001',
   contactAddress: '100000000000001@lid',
   contactDetails: { channel: 'whatsapp', profileName: 'Contato Teste' },
@@ -63,10 +66,10 @@ function recordWith({
       added.conversations.push(newConversation);
       return newConversation;
     },
-    changeOwner: async (conversationId, owner) => {
+    changeOwner: async (_businessId, conversationId, owner) => {
       added.ownerChanges.push({ conversationId, owner });
     },
-    touch: async (conversationId, sentAt) => {
+    touch: async (_businessId, conversationId, sentAt) => {
       touched.push({ conversationId, sentAt });
     },
     list: async () => [],
@@ -127,11 +130,13 @@ describe('RecordInboundMessage', () => {
 
   it('reuses the contact and the conversation of a known address', async () => {
     const contact = Contact.create({
+      businessId,
       channelConnectionId: input.connectionId,
       address: input.contactAddress,
       channelDetails: input.contactDetails,
     });
     const conversation = Conversation.start({
+      businessId,
       channelConnectionId: input.connectionId,
       contactId: contact.id,
       owner: { type: 'human' },
@@ -147,11 +152,13 @@ describe('RecordInboundMessage', () => {
 
   it('records the message in the conversation of the contact', async () => {
     const contact = Contact.create({
+      businessId,
       channelConnectionId: input.connectionId,
       address: input.contactAddress,
       channelDetails: input.contactDetails,
     });
     const conversation = Conversation.start({
+      businessId,
       channelConnectionId: input.connectionId,
       contactId: contact.id,
       owner: { type: 'human' },
@@ -200,11 +207,13 @@ describe('RecordInboundMessage', () => {
   describe('a message the human sent from the business number', () => {
     function conversationOwnedBy(owner: ConversationOwner) {
       const contact = Contact.create({
+        businessId,
         channelConnectionId: input.connectionId,
         address: input.contactAddress,
         channelDetails: input.contactDetails,
       });
       const conversation = Conversation.start({
+        businessId,
         channelConnectionId: input.connectionId,
         contactId: contact.id,
         owner,

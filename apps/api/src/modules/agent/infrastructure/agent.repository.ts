@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { AgentPort } from '../application/agent.port.js';
 import { Agent } from '../domain/agent.entity.js';
@@ -11,19 +11,20 @@ type AgentRow = typeof agents.$inferSelect;
 export class AgentRepository implements AgentPort {
   constructor(private readonly database: DatabaseClient) {}
 
-  async list(): Promise<Agent[]> {
+  async list(businessId: string): Promise<Agent[]> {
     const rows = await this.database.db
       .select()
       .from(agents)
+      .where(eq(agents.businessId, businessId))
       .orderBy(agents.createdAt);
     return rows.map(toEntity);
   }
 
-  async findById(id: string): Promise<Agent | null> {
+  async findById(businessId: string, id: string): Promise<Agent | null> {
     const [row] = await this.database.db
       .select()
       .from(agents)
-      .where(eq(agents.id, id));
+      .where(and(eq(agents.businessId, businessId), eq(agents.id, id)));
     return row ? toEntity(row) : null;
   }
 
@@ -39,6 +40,7 @@ export class AgentRepository implements AgentPort {
 function toRow(agent: Agent): AgentRow {
   return {
     id: agent.id,
+    businessId: agent.businessId,
     name: agent.name,
     model: agent.model,
     instructions: agent.instructions,

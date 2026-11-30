@@ -17,21 +17,28 @@ export class CreateAgent {
   ) {}
 
   async execute(input: NewAgent): Promise<AgentOutput> {
-    const existing = await this.agents.list();
+    const existing = await this.agents.list(input.businessId);
     if (existing.length > 0) throw new AgentAlreadyExistsError();
     if (input.credentialId) {
-      await this.ensureCredentialExists(input.credentialId);
+      await this.ensureCredentialExists(input.businessId, input.credentialId);
     }
 
     const agent = Agent.create(input);
     await this.agents.save(agent);
 
-    this.logger.log('agent created', { agentId: agent.id });
+    this.logger.log('agent created', {
+      businessId: agent.businessId,
+      agentId: agent.id,
+    });
     return toAgentOutput(agent);
   }
 
-  private async ensureCredentialExists(credentialId: string): Promise<void> {
+  private async ensureCredentialExists(
+    businessId: string,
+    credentialId: string,
+  ): Promise<void> {
     const credential = await this.findCredential.execute({
+      businessId,
       credentialId,
       type: this.llm.credentialType,
     });

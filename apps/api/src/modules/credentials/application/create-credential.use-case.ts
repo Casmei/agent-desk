@@ -17,6 +17,7 @@ export class CreateCredential {
     await this.credentials.save(credential);
 
     this.logger.log('credential created', {
+      businessId: credential.businessId,
       credentialId: credential.id,
       type: credential.type,
     });

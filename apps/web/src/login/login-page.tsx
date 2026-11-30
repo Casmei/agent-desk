@@ -1,13 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { channelConnectionsList } from '@/api/generated/channel-connections/channel-connections';
+import { authLogin } from '@/api/generated/auth/auth';
 import { ApiError } from '@/api/http-client';
-import { adminToken } from '@/auth/admin-token';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,31 +16,22 @@ import {
 } from '@/components/ui/input-group';
 
 export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
-  const [token, setToken] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
-  const [showToken, setShowToken] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-  // No route checks a token on its own: a cheap authenticated read tells
-  // whether the API accepts it.
   const signIn = useMutation({
-    mutationFn: (candidate: string) =>
-      channelConnectionsList({ headers: { 'x-admin-token': candidate } }),
-    onSuccess: (_, candidate) => {
-      adminToken.save(candidate, { remember });
-      onSignedIn();
-    },
+    mutationFn: () => authLogin({ email, password, remember }),
+    onSuccess: onSignedIn,
   });
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (token) signIn.mutate(token);
+    if (email && password) signIn.mutate();
   }
 
-  const error = signIn.error
-    ? signIn.error instanceof ApiError && signIn.error.status === 401
-      ? 'Token inválido. Confira o valor de ADMIN_TOKEN no servidor.'
-      : 'Não foi possível falar com o agent-desk. Tente de novo em instantes.'
-    : undefined;
+  const error = signIn.error ? errorMessageOf(signIn.error) : undefined;
 
   return (
     <main className="flex min-h-svh items-center justify-center bg-canvas px-4 py-10">
@@ -57,32 +48,43 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
           <div className="flex flex-col gap-1.5">
             <h1 className="text-xl font-semibold tracking-tight">Entrar</h1>
             <p className="text-sm text-muted-foreground">
-              Use o token de administração para continuar.
+              Use o e-mail e a senha do seu acesso.
             </p>
           </div>
 
           <div className="flex flex-col gap-3">
             <Field data-invalid={Boolean(error)}>
-              <FieldLabel htmlFor="admin-token">
-                Token de administração
-              </FieldLabel>
+              <FieldLabel htmlFor="email">E-mail</FieldLabel>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                autoFocus
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                aria-invalid={Boolean(error)}
+              />
+            </Field>
+            <Field data-invalid={Boolean(error)}>
+              <FieldLabel htmlFor="password">Senha</FieldLabel>
               <InputGroup>
                 <InputGroupInput
-                  id="admin-token"
-                  type={showToken ? 'text' : 'password'}
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
-                  autoFocus
-                  value={token}
-                  onChange={(event) => setToken(event.target.value)}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
                   aria-invalid={Boolean(error)}
                 />
                 <InputGroupAddon align="inline-end">
                   <InputGroupButton
                     size="icon-xs"
-                    onClick={() => setShowToken((shown) => !shown)}
-                    aria-label={showToken ? 'Esconder token' : 'Mostrar token'}
+                    onClick={() => setShowPassword((shown) => !shown)}
+                    aria-label={
+                      showPassword ? 'Esconder senha' : 'Mostrar senha'
+                    }
                   >
-                    {showToken ? <EyeOffIcon /> : <EyeIcon />}
+                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
                   </InputGroupButton>
                 </InputGroupAddon>
               </InputGroup>
@@ -105,19 +107,23 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
 
           <Button
             type="submit"
-            disabled={!token || signIn.isPending}
+            disabled={!email || !password || signIn.isPending}
             className="w-full"
           >
             Entrar
           </Button>
         </form>
-
-        <p className="text-center text-[13px] text-muted-foreground">
-          O token fica na variável{' '}
-          <code className="font-mono text-xs text-foreground">ADMIN_TOKEN</code>{' '}
-          do servidor.
-        </p>
       </div>
     </main>
   );
+}
+
+function errorMessageOf(error: Error): string {
+  if (error instanceof ApiError && error.status === 401) {
+    return 'E-mail ou senha incorretos.';
+  }
+  if (error instanceof ApiError && error.status === 429) {
+    return 'Muitas tentativas. Espere um minuto e tente de novo.';
+  }
+  return 'Não foi possível falar com o agent-desk. Tente de novo em instantes.';
 }

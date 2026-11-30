@@ -1,6 +1,6 @@
 import { cleanEnv, makeValidator, num, port, str, url } from 'envalid';
 
-const adminToken = makeValidator((value: string) => {
+const longSecret = makeValidator((value: string) => {
   if (value.length < 32) throw new Error('must have at least 32 characters');
   return value;
 });
@@ -24,7 +24,8 @@ export const env = cleanEnv(process.env, {
   }),
   DATABASE_URL: url(),
   REDIS_URL: url(),
-  ADMIN_TOKEN: adminToken(),
+  ADMIN_TOKEN: longSecret(),
+  JWT_SECRET: longSecret(),
   SECRET_ENCRYPTION_KEY: secretEncryptionKey(),
   TOOL_WEBHOOK_TIMEOUT_MS: num({ default: 10000 }),
   OPENROUTER_BASE_URL: url({ default: 'https://openrouter.ai/api/v1' }),

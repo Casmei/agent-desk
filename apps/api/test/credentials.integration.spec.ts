@@ -7,8 +7,11 @@ import { AppModule } from '../src/app.module.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
 import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
 import { tools } from '../src/modules/tools/infrastructure/tools.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 const apiKey = 'evo-api-key-123';
 const evolutionCredential = {
@@ -27,6 +30,7 @@ class CapturingLogger implements LoggerService {
 describe('/credentials', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
   const logger = new CapturingLogger();
 
   beforeAll(async () => {
@@ -37,6 +41,7 @@ describe('/credentials', () => {
     app.useLogger(logger);
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
   });
 
   beforeEach(async () => {
@@ -53,20 +58,20 @@ describe('/credentials', () => {
   async function createEvolution(): Promise<string> {
     const response = await request(server)
       .post('/credentials/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send(evolutionCredential)
       .expect(201);
     return response.body.id;
   }
 
-  it('rejects a request without the admin token', async () => {
+  it('rejects a request without the access token cookie', async () => {
     await request(server).get('/credentials').expect(401);
   });
 
   it('creates an evolution credential without returning or logging the secrets', async () => {
     const response = await request(server)
       .post('/credentials/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send(evolutionCredential)
       .expect(201);
 
@@ -87,7 +92,7 @@ describe('/credentials', () => {
   it('creates an openrouter credential', async () => {
     const response = await request(server)
       .post('/credentials/openrouter')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ name: 'OpenRouter da loja', apiKey: 'sk-or-v1-secret' })
       .expect(201);
 
@@ -98,7 +103,7 @@ describe('/credentials', () => {
   it('creates an http header credential showing only the header name', async () => {
     const response = await request(server)
       .post('/credentials/http-header')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'ERP da loja',
         headerName: 'x-api-key',
@@ -116,7 +121,7 @@ describe('/credentials', () => {
   it('rejects an evolution credential without a valid base URL', async () => {
     await request(server)
       .post('/credentials/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ ...evolutionCredential, baseUrl: 'not-a-url' })
       .expect(400);
   });
@@ -126,7 +131,7 @@ describe('/credentials', () => {
 
     const response = await request(server)
       .get('/credentials')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .expect(200);
 
     expect(response.body).toEqual([
@@ -145,7 +150,7 @@ describe('/credentials', () => {
 
     const response = await request(server)
       .put(`/credentials/evolution/${id}`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Evolution nova',
         baseUrl: 'http://evolution-2:8080',
@@ -166,7 +171,7 @@ describe('/credentials', () => {
 
     await request(server)
       .put(`/credentials/openrouter/${id}`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ name: 'OpenRouter', apiKey: 'sk-or-v1-secret' })
       .expect(404);
   });
@@ -176,12 +181,12 @@ describe('/credentials', () => {
 
     await request(server)
       .delete(`/credentials/${id}`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .expect(204);
 
     const listed = await request(server)
       .get('/credentials')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .expect(200);
     expect(listed.body).toEqual([]);
   });
@@ -190,13 +195,51 @@ describe('/credentials', () => {
     const credentialId = await createEvolution();
     await request(server)
       .post('/channel-connections/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ credentialId, instanceName: 'store' })
       .expect(201);
 
     await request(server)
       .delete(`/credentials/${credentialId}`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .expect(409);
+  });
+
+  describe('between businesses', () => {
+    let other: BusinessSession;
+
+    beforeAll(async () => {
+      other = await createBusinessSession(server);
+    });
+
+    it('does not list the credentials of another business', async () => {
+      await createEvolution();
+
+      const response = await request(server)
+        .get('/credentials')
+        .set('cookie', other.cookie)
+        .expect(200);
+
+      expect(response.body).toEqual([]);
+    });
+
+    it('answers 404 when replacing a credential of another business', async () => {
+      const id = await createEvolution();
+
+      await request(server)
+        .put(`/credentials/evolution/${id}`)
+        .set('cookie', other.cookie)
+        .send(evolutionCredential)
+        .expect(404);
+    });
+
+    it('answers 404 when removing a credential of another business', async () => {
+      const id = await createEvolution();
+
+      await request(server)
+        .delete(`/credentials/${id}`)
+        .set('cookie', other.cookie)
+        .expect(404);
+    });
   });
 });

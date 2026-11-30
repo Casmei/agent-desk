@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DrizzleQueryError, eq } from 'drizzle-orm';
+import { and, DrizzleQueryError, eq } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { SkillPort } from '../application/skill.port.js';
@@ -15,19 +15,20 @@ const UNIQUE_VIOLATION = '23505';
 export class SkillRepository implements SkillPort {
   constructor(private readonly database: DatabaseClient) {}
 
-  async list(): Promise<Skill[]> {
+  async list(businessId: string): Promise<Skill[]> {
     const rows = await this.database.db
       .select()
       .from(skills)
+      .where(eq(skills.businessId, businessId))
       .orderBy(skills.name);
     return rows.map(toEntity);
   }
 
-  async findById(id: string): Promise<Skill | null> {
+  async findById(businessId: string, id: string): Promise<Skill | null> {
     const [row] = await this.database.db
       .select()
       .from(skills)
-      .where(eq(skills.id, id));
+      .where(and(eq(skills.businessId, businessId), eq(skills.id, id)));
     return row ? toEntity(row) : null;
   }
 
@@ -50,14 +51,17 @@ export class SkillRepository implements SkillPort {
     }
   }
 
-  async remove(id: string): Promise<void> {
-    await this.database.db.delete(skills).where(eq(skills.id, id));
+  async remove(businessId: string, id: string): Promise<void> {
+    await this.database.db
+      .delete(skills)
+      .where(and(eq(skills.businessId, businessId), eq(skills.id, id)));
   }
 }
 
 function toRow(skill: Skill): SkillRow {
   return {
     id: skill.id,
+    businessId: skill.businessId,
     name: skill.name,
     instructions: skill.instructions,
     createdAt: skill.createdAt,

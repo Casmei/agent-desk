@@ -19,15 +19,21 @@ export class CheckAutomaticSending {
   ) {}
 
   async execute({
+    businessId,
     conversationId,
   }: {
+    businessId: string;
     conversationId: string;
   }): Promise<AutomaticSendingCheck> {
     const { channelConnectionId } =
-      await this.getConversationDestination.execute({ conversationId });
-    const check = await this.check(channelConnectionId);
+      await this.getConversationDestination.execute({
+        businessId,
+        conversationId,
+      });
+    const check = await this.check(businessId, channelConnectionId);
     if (check !== 'allowed') {
       this.logger.warn('automatic sending blocked', {
+        businessId,
         connectionId: channelConnectionId,
         conversationId,
         reason: check,
@@ -37,14 +43,18 @@ export class CheckAutomaticSending {
   }
 
   private async check(
+    businessId: string,
     channelConnectionId: string,
   ): Promise<AutomaticSendingCheck> {
     const guards =
-      (await this.settings.findByChannelConnection(channelConnectionId)) ??
-      SendingGuardSettings.defaults(channelConnectionId);
+      (await this.settings.findByChannelConnection(
+        businessId,
+        channelConnectionId,
+      )) ?? SendingGuardSettings.defaults({ businessId, channelConnectionId });
     if (guards.automaticSendingPaused) return 'paused';
 
     const sentToday = await this.countAgentMessagesSince.execute({
+      businessId,
       channelConnectionId,
       since: startOfDayIn(guards.timeZone, new Date()),
     });

@@ -12,6 +12,7 @@ export interface ConversationListCursor {
 }
 
 export interface ConversationListQuery {
+  businessId: string;
   /** Matches the contact's name, phone or address, or the text of any message, ignoring case and accents. */
   search: string | null;
   owner: ConversationOwner['type'] | null;
@@ -45,28 +46,47 @@ export type ConversationOwnershipEntry = Omit<ConversationOwnership, 'id'> & {
 };
 
 export abstract class ConversationPort {
-  abstract findById(id: string): Promise<Conversation | null>;
-  abstract findByContact(contactId: string): Promise<Conversation | null>;
+  abstract findById(
+    businessId: string,
+    id: string,
+  ): Promise<Conversation | null>;
+  abstract findByContact(
+    businessId: string,
+    contactId: string,
+  ): Promise<Conversation | null>;
   /** Where messages of the conversation go: its connection and the contact address. */
   abstract destinationOf(
+    businessId: string,
     conversationId: string,
   ): Promise<{ channelConnectionId: string; contactAddress: string } | null>;
   /** Returns the conversation already stored for the same contact, if there is one. */
   abstract addIfAbsent(conversation: Conversation): Promise<Conversation>;
   /** The agent of the most recent agent ownership, open or closed. */
-  abstract lastAgentOf(conversationId: string): Promise<string | null>;
+  abstract lastAgentOf(
+    businessId: string,
+    conversationId: string,
+  ): Promise<string | null>;
   /** Closes the open ownership and opens one for the new owner, in one transaction. */
   abstract changeOwner(
+    businessId: string,
     conversationId: string,
     owner: ConversationOwner,
   ): Promise<void>;
   /** Moves the conversation to the time of a new message; a message older than the last one changes nothing. */
-  abstract touch(conversationId: string, sentAt: Date): Promise<void>;
+  abstract touch(
+    businessId: string,
+    conversationId: string,
+    sentAt: Date,
+  ): Promise<void>;
   /** Conversations by their last message, newest first. */
   abstract list(query: ConversationListQuery): Promise<ConversationSummary[]>;
-  abstract findSummary(id: string): Promise<ConversationSummary | null>;
+  abstract findSummary(
+    businessId: string,
+    id: string,
+  ): Promise<ConversationSummary | null>;
   /** Every ownership of the conversation, oldest first. */
   abstract ownershipsOf(
+    businessId: string,
     conversationId: string,
   ): Promise<ConversationOwnershipEntry[]>;
 }

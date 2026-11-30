@@ -20,12 +20,14 @@ export class ShowTypingInChannel {
     if (!this.connector.showTyping) return;
 
     const connection = await this.connections.findById(
+      typing.businessId,
       typing.channelConnectionId,
     );
     if (!connection) {
       throw new ChannelConnectionNotFoundError(typing.channelConnectionId);
     }
     const credential = await this.findCredential.execute({
+      businessId: typing.businessId,
       credentialId: connection.credentialId,
       type: this.connector.credentialType,
     });

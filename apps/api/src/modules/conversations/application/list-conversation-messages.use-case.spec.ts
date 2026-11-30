@@ -5,7 +5,10 @@ import type { ConversationPort } from './conversation.port.js';
 import { ListConversationMessages } from './list-conversation-messages.use-case.js';
 import type { ConversationMessage, MessagePort } from './message.port.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const conversation = Conversation.start({
+  businessId,
   channelConnectionId: '00000000-0000-7000-8000-000000000001',
   contactId: '00000000-0000-7000-8000-000000000002',
   owner: { type: 'human' },
@@ -44,6 +47,7 @@ describe('ListConversationMessages', () => {
     ]);
 
     const page = await list.execute({
+      businessId,
       conversationId: conversation.id,
       before: null,
       limit: 2,
@@ -60,7 +64,12 @@ describe('ListConversationMessages', () => {
     const list = listWith(null, []);
 
     await expect(
-      list.execute({ conversationId: 'unknown', before: null, limit: 2 }),
+      list.execute({
+        businessId,
+        conversationId: 'unknown',
+        before: null,
+        limit: 2,
+      }),
     ).rejects.toBeInstanceOf(ConversationNotFoundError);
   });
 });

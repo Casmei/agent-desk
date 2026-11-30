@@ -39,15 +39,26 @@ type ConversationOwnerRow = typeof conversationOwners.$inferSelect;
 export class ConversationRepository implements ConversationPort {
   constructor(private readonly database: DatabaseClient) {}
 
-  findById(id: string): Promise<Conversation | null> {
-    return this.findOne(eq(conversations.id, id));
+  findById(businessId: string, id: string): Promise<Conversation | null> {
+    return this.findOne(
+      and(eq(conversations.businessId, businessId), eq(conversations.id, id)),
+    );
   }
 
-  findByContact(contactId: string): Promise<Conversation | null> {
-    return this.findOne(eq(conversations.contactId, contactId));
+  findByContact(
+    businessId: string,
+    contactId: string,
+  ): Promise<Conversation | null> {
+    return this.findOne(
+      and(
+        eq(conversations.businessId, businessId),
+        eq(conversations.contactId, contactId),
+      ),
+    );
   }
 
   async destinationOf(
+    businessId: string,
     conversationId: string,
   ): Promise<{ channelConnectionId: string; contactAddress: string } | null> {
     const [row] = await this.database.db
@@ -57,7 +68,12 @@ export class ConversationRepository implements ConversationPort {
       })
       .from(conversations)
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))
-      .where(eq(conversations.id, conversationId));
+      .where(
+        and(
+          eq(conversations.businessId, businessId),
+          eq(conversations.id, conversationId),
+        ),
+      );
     return row ?? null;
   }
 
@@ -78,7 +94,10 @@ export class ConversationRepository implements ConversationPort {
     if (added) return conversation;
 
     // The insert only skips when the row exists, so the lookup finds it unless it lost its open ownership.
-    const existing = await this.findByContact(conversation.contactId);
+    const existing = await this.findByContact(
+      conversation.businessId,
+      conversation.contactId,
+    );
     if (!existing) {
       throw new Error(
         `Conversation of contact ${conversation.contactId} has no current owner`,
@@ -87,12 +106,16 @@ export class ConversationRepository implements ConversationPort {
     return existing;
   }
 
-  async lastAgentOf(conversationId: string): Promise<string | null> {
+  async lastAgentOf(
+    businessId: string,
+    conversationId: string,
+  ): Promise<string | null> {
     const [row] = await this.database.db
       .select({ agentId: conversationOwners.agentId })
       .from(conversationOwners)
       .where(
         and(
+          eq(conversationOwners.businessId, businessId),
           eq(conversationOwners.conversationId, conversationId),
           eq(conversationOwners.ownerType, 'agent'),
         ),
@@ -103,6 +126,7 @@ export class ConversationRepository implements ConversationPort {
   }
 
   async changeOwner(
+    businessId: string,
     conversationId: string,
     owner: ConversationOwner,
   ): Promise<void> {
@@ -113,12 +137,14 @@ export class ConversationRepository implements ConversationPort {
         .set({ endedAt: now, updatedAt: now })
         .where(
           and(
+            eq(conversationOwners.businessId, businessId),
             eq(conversationOwners.conversationId, conversationId),
             isNull(conversationOwners.endedAt),
           ),
         );
       await tx.insert(conversationOwners).values({
         id: randomUUIDv7(),
+        businessId,
         conversationId,
         ownerType: owner.type,
         agentId: owner.type === 'agent' ? owner.agentId : null,
@@ -130,12 +156,17 @@ export class ConversationRepository implements ConversationPort {
     });
   }
 
-  async touch(conversationId: string, sentAt: Date): Promise<void> {
+  async touch(
+    businessId: string,
+    conversationId: string,
+    sentAt: Date,
+  ): Promise<void> {
     await this.database.db
       .update(conversations)
       .set({ lastMessageAt: sentAt, updatedAt: new Date() })
       .where(
         and(
+          eq(conversations.businessId, businessId),
           eq(conversations.id, conversationId),
           lt(conversations.lastMessageAt, sentAt),
         ),
@@ -145,6 +176,7 @@ export class ConversationRepository implements ConversationPort {
   list(query: ConversationListQuery): Promise<ConversationSummary[]> {
     return this.summaries(
       and(
+        eq(conversations.businessId, query.businessId),
         query.owner ? eq(conversationOwners.ownerType, query.owner) : undefined,
         query.before
           ? or(
@@ -161,18 +193,30 @@ export class ConversationRepository implements ConversationPort {
     );
   }
 
-  async findSummary(id: string): Promise<ConversationSummary | null> {
-    const [summary] = await this.summaries(eq(conversations.id, id), 1);
+  async findSummary(
+    businessId: string,
+    id: string,
+  ): Promise<ConversationSummary | null> {
+    const [summary] = await this.summaries(
+      and(eq(conversations.businessId, businessId), eq(conversations.id, id)),
+      1,
+    );
     return summary ?? null;
   }
 
   async ownershipsOf(
+    businessId: string,
     conversationId: string,
   ): Promise<ConversationOwnershipEntry[]> {
     const rows = await this.database.db
       .select()
       .from(conversationOwners)
-      .where(eq(conversationOwners.conversationId, conversationId))
+      .where(
+        and(
+          eq(conversationOwners.businessId, businessId),
+          eq(conversationOwners.conversationId, conversationId),
+        ),
+      )
       .orderBy(asc(conversationOwners.startedAt), asc(conversationOwners.id));
     return rows.map((row) => ({
       owner: ownerOf(row),
@@ -264,7 +308,7 @@ export class ConversationRepository implements ConversationPort {
     );
   }
 
-  private async findOne(where: SQL): Promise<Conversation | null> {
+  private async findOne(where: SQL | undefined): Promise<Conversation | null> {
     const [row] = await this.database.db
       .select()
       .from(conversations)
@@ -288,6 +332,7 @@ function ilikeIgnoringAccents(column: SQLWrapper, pattern: string): SQL {
 function toConversationRow(conversation: Conversation): ConversationRow {
   return {
     id: conversation.id,
+    businessId: conversation.businessId,
     channelConnectionId: conversation.channelConnectionId,
     contactId: conversation.contactId,
     lastMessageAt: conversation.lastMessageAt,
@@ -300,6 +345,7 @@ function toFirstOwnerRow(conversation: Conversation): ConversationOwnerRow {
   const { ownership } = conversation;
   return {
     id: ownership.id,
+    businessId: conversation.businessId,
     conversationId: conversation.id,
     ownerType: ownership.owner.type,
     agentId: ownership.owner.type === 'agent' ? ownership.owner.agentId : null,
@@ -316,6 +362,7 @@ function toEntity(
 ): Conversation {
   return new Conversation({
     id: row.id,
+    businessId: row.businessId,
     channelConnectionId: row.channelConnectionId,
     contactId: row.contactId,
     ownership: {

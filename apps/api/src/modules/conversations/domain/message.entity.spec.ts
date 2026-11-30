@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Message } from './message.entity.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const received = {
   channelConnectionId: '00000000-0000-7000-8000-000000000001',
   conversationId: '00000000-0000-7000-8000-000000000002',
@@ -11,6 +13,7 @@ const received = {
 describe('Message', () => {
   it('receives a contact message as inbound from the contact', () => {
     const message = Message.receive({
+      businessId,
       ...received,
       content: { type: 'text', text: 'Oi, vocês têm esse produto?' },
     });
@@ -26,6 +29,7 @@ describe('Message', () => {
 
   it('stores an audio message with a fixed content', () => {
     const message = Message.receive({
+      businessId,
       ...received,
       content: { type: 'audio' },
     });
@@ -35,6 +39,7 @@ describe('Message', () => {
 
   it('sends a message as outbound and pending, without an external id yet', () => {
     const message = Message.send({
+      businessId,
       channelConnectionId: received.channelConnectionId,
       conversationId: received.conversationId,
       author: 'human',

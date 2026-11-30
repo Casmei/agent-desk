@@ -37,6 +37,7 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 | Guardrails de conteúdo (lista negra) | REQ-CG-01, REQ-CG-02, REQ-CG-03, REQ-CG-04 |
 | Ignorar grupos, ligações e status/broadcast | REQ-CH-04 |
 | Documentação de fundação e boilerplate com CI | REQ-NF-08, REQ-NF-09, REQ-NF-10 |
+| Abrir um beta com vários comerciantes na mesma instalação, cada um com o próprio login | REQ-ST-03, REQ-ST-04, REQ-ST-05, REQ-NF-07 |
 
 ## Requisitos funcionais
 
@@ -350,15 +351,33 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ### REQ-ST-01 Proteger a API de gestão
 
-**Enunciado.** A API de gestão é protegida por um token único de administração, lido de uma variável de ambiente. Não há login, cadastro, usuários nem permissões no MVP.
+**Enunciado.** A API de gestão só atende um usuário logado (REQ-ST-04). O token único de administração, lido de uma variável de ambiente, abre só as rotas de operação (REQ-ST-03). Até o M9, ele abria toda a gestão ([ADR 0006](../../tech-docs/decisions/0006-admin-token-instead-of-login.md), substituída pela [ADR 0029](../../tech-docs/decisions/0029-login-with-jwt-cookie.md)).
 
-**Critério de aceite.** Uma chamada à API de gestão sem o token, ou com token errado, recebe 401. Com o token correto, é atendida. O token vem do ambiente e nunca aparece em log.
+**Critério de aceite.** Uma chamada à API de gestão sem o cookie de acesso, ou com o token de administração no lugar dele, recebe 401. Uma rota de operação sem o token de administração, ou com token errado, recebe 401. O token vem do ambiente e nunca aparece em log.
 
 ### REQ-ST-02 Chave do OpenRouter cifrada
 
 **Enunciado.** O usuário cadastra a chave do OpenRouter. A chave é guardada cifrada e nunca é devolvida pela API nem registrada em log.
 
 **Critério de aceite.** O valor no banco está cifrado. Nenhuma resposta da API nem linha de log contém a chave. O `LlmProvider` consegue usá-la para chamar o modelo.
+
+### REQ-ST-03 O operador cria negócios e usuários
+
+**Enunciado.** O operador cria um negócio e os usuários dele por rotas de operação, com o token de administração. Não há cadastro aberto: o operador entrega o e-mail e a senha à pessoa.
+
+**Critério de aceite.** `POST /businesses` e `POST /businesses/:businessId/users` exigem o token de administração (401 sem ele, inclusive com um usuário logado). O e-mail é único na instalação, sem diferença de maiúsculas (409 se repetido), a senha tem de 8 a 128 caracteres (400 fora disso) e nunca volta na resposta, e um negócio que não existe dá 404.
+
+### REQ-ST-04 Login com e-mail e senha
+
+**Enunciado.** O usuário entra no painel com e-mail e senha. O login grava o token de acesso num cookie que o JavaScript não lê, e o usuário pode pedir para continuar conectado no navegador. O usuário pode sair.
+
+**Critério de aceite.** O login certo grava o cookie `access_token` com `HttpOnly` e `SameSite=Lax`, que dura 7 dias com "manter conectado" e some com o navegador sem isso. E-mail desconhecido e senha errada dão o mesmo 401. A sexta tentativa no mesmo minuto para o mesmo e-mail dá 429. O logout apaga o cookie. A senha fica guardada só como hash.
+
+### REQ-ST-05 Isolamento entre negócios
+
+**Enunciado.** Cada negócio vê e altera só os próprios dados. A mensagem que chega pelo webhook vai para o negócio da conexão.
+
+**Critério de aceite.** Com dois negócios, nenhuma listagem de um mostra dados do outro, e ler, alterar ou remover um recurso do outro dá 404. Uma linha nunca aponta para uma linha de outro negócio (o banco recusa). Uma mensagem recebida pelo webhook de uma conexão aparece só no negócio dela.
 
 ## Requisitos não funcionais
 
@@ -398,11 +417,11 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 **Critério de aceite.** Os testes dos requisitos que guardam segredos verificam que o valor está cifrado no banco e ausente de logs e respostas.
 
-### REQ-NF-07 Instalação única
+### REQ-NF-07 Vários negócios por instalação
 
-**Enunciado.** O MVP é uma instalação por comerciante. Não existe multi-tenant. A decisão consciente fica registrada no roadmap e em uma ADR.
+**Enunciado.** Uma instalação atende vários negócios, cada um isolado dos outros (REQ-ST-05). Até o M9, o MVP era uma instalação por comerciante ([ADR 0005](../../tech-docs/decisions/0005-single-install-no-multi-tenant.md), substituída pela [ADR 0028](../../tech-docs/decisions/0028-multi-tenant-by-business.md)).
 
-**Critério de aceite.** Não existe conceito de organização ou inquilino no modelo de dados. A ADR correspondente existe com status Aceita.
+**Critério de aceite.** Toda tabela dos negócios tem `business_id`, e todo repositório filtra por ele. A ADR 0028 existe com status Aceita.
 
 ### REQ-NF-08 Documentação organizada
 
@@ -426,8 +445,7 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 Ficam de fora de propósito (ver [`roadmap.md`](../roadmap.md)):
 
-- Multi-tenant. O MVP é uma instalação por comerciante. O dono sabe que adicionar multi-tenant depois é caro e escolheu deixar de fora mesmo assim.
-- Login, cadastro, usuários e permissões. A API de gestão usa um token único de administração.
+- Cadastro aberto, recuperação e troca de senha, papéis e permissões. O operador cria os negócios e os usuários (REQ-ST-03).
 - Vários agentes e transferência entre agentes. O MVP tem um agente e handoff só para humano.
 - Interface gráfica funcional. O front entra apenas como projeto vazio.
 - Design system.

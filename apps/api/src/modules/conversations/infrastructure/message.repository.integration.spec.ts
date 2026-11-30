@@ -18,6 +18,9 @@ import {
   conversations,
   messages,
 } from './conversations.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 describe('MessageRepository', () => {
   let app: INestApplication;
@@ -38,6 +41,7 @@ describe('MessageRepository', () => {
     const now = new Date();
     const credentialId = randomUUIDv7();
     await database.db.insert(credentials).values({
+      businessId,
       id: credentialId,
       type: 'evolution',
       name: 'Evolution da loja',
@@ -47,6 +51,7 @@ describe('MessageRepository', () => {
       updatedAt: now,
     });
     await database.db.insert(channelConnections).values({
+      businessId,
       id: channelConnectionId,
       channel: 'whatsapp',
       connector: 'evolution',
@@ -58,6 +63,7 @@ describe('MessageRepository', () => {
     });
     const contact = await app.get(ContactRepository).addIfAbsent(
       Contact.create({
+        businessId,
         channelConnectionId,
         address: '100000000000001@lid',
         channelDetails: { channel: 'whatsapp' },
@@ -65,6 +71,7 @@ describe('MessageRepository', () => {
     );
     return app.get(ConversationRepository).addIfAbsent(
       Conversation.start({
+        businessId,
         channelConnectionId,
         contactId: contact.id,
         owner: { type: 'human' },
@@ -82,6 +89,15 @@ describe('MessageRepository', () => {
     await app.init();
     repository = app.get(MessageRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(clearTables);
@@ -95,6 +111,7 @@ describe('MessageRepository', () => {
     const conversation = await aConversation();
     const receive = () =>
       Message.receive({
+        businessId,
         channelConnectionId: conversation.channelConnectionId,
         conversationId: conversation.id,
         externalId: 'TESTMSG00000001',
@@ -114,6 +131,7 @@ describe('MessageRepository', () => {
     const conversation = await aConversation();
     const receive = (externalId: string, seconds: number) =>
       Message.receive({
+        businessId,
         channelConnectionId: conversation.channelConnectionId,
         conversationId: conversation.id,
         externalId,
@@ -125,6 +143,7 @@ describe('MessageRepository', () => {
     await repository.addIfAbsent(receive('before', 0));
     await repository.addIfAbsent(
       Message.send({
+        businessId,
         channelConnectionId: conversation.channelConnectionId,
         conversationId: conversation.id,
         author: 'human',
@@ -133,6 +152,7 @@ describe('MessageRepository', () => {
     );
 
     const listed = await repository.contactMessagesOf(
+      businessId,
       conversation.id,
       new Date(1795800000_000),
     );
@@ -144,6 +164,7 @@ describe('MessageRepository', () => {
     const conversation = await aConversation();
     const receive = (externalId: string, seconds: number) =>
       Message.receive({
+        businessId,
         channelConnectionId: conversation.channelConnectionId,
         conversationId: conversation.id,
         externalId,
@@ -160,6 +181,7 @@ describe('MessageRepository', () => {
     }
 
     const history = await repository.historyOf(
+      businessId,
       conversation.id,
       new Date(1795800020_000),
       2,
@@ -185,6 +207,7 @@ describe('MessageRepository', () => {
     const conversation = await aConversation();
     await repository.addIfAbsent(
       Message.receive({
+        businessId,
         channelConnectionId: conversation.channelConnectionId,
         conversationId: conversation.id,
         externalId: 'AUDIO1',
@@ -194,6 +217,7 @@ describe('MessageRepository', () => {
     );
 
     const [audio] = await repository.historyOf(
+      businessId,
       conversation.id,
       new Date(1795800000_000),
       10,
@@ -206,6 +230,7 @@ describe('MessageRepository', () => {
     const conversation = await aConversation();
     const send = (author: 'agent' | 'human') =>
       Message.send({
+        businessId,
         channelConnectionId: conversation.channelConnectionId,
         conversationId: conversation.id,
         author,
@@ -214,23 +239,27 @@ describe('MessageRepository', () => {
     const sent = send('agent');
     const failed = send('agent');
     await repository.addIfAbsent(sent);
-    await repository.recordDelivery(sent.id, {
+    await repository.recordDelivery(businessId, sent.id, {
       status: 'sent',
       externalId: 'X1',
     });
     await repository.addIfAbsent(send('agent'));
     await repository.addIfAbsent(failed);
-    await repository.recordDelivery(failed.id, { status: 'failed' });
+    await repository.recordDelivery(businessId, failed.id, {
+      status: 'failed',
+    });
     await repository.addIfAbsent(send('human'));
 
     expect(
       await repository.countAgentMessagesSince(
+        businessId,
         conversation.channelConnectionId,
         new Date(Date.now() - 60_000),
       ),
     ).toBe(2);
     expect(
       await repository.countAgentMessagesSince(
+        businessId,
         conversation.channelConnectionId,
         new Date(Date.now() + 60_000),
       ),
@@ -240,28 +269,35 @@ describe('MessageRepository', () => {
   it('tells whether the connection has a message with an external id', async () => {
     const conversation = await aConversation();
     const sent = Message.send({
+      businessId,
       channelConnectionId: conversation.channelConnectionId,
       conversationId: conversation.id,
       author: 'agent',
       text: 'Oi',
     });
     await repository.addIfAbsent(sent);
-    await repository.recordDelivery(sent.id, {
+    await repository.recordDelivery(businessId, sent.id, {
       status: 'sent',
       externalId: 'SENTMSG00000001',
     });
 
     expect(
       await repository.hasExternalId(
+        businessId,
         conversation.channelConnectionId,
         'SENTMSG00000001',
       ),
     ).toBe(true);
     expect(
-      await repository.hasExternalId(randomUUIDv7(), 'SENTMSG00000001'),
+      await repository.hasExternalId(
+        businessId,
+        randomUUIDv7(),
+        'SENTMSG00000001',
+      ),
     ).toBe(false);
     expect(
       await repository.hasExternalId(
+        businessId,
         conversation.channelConnectionId,
         'PHONEMSG0000001',
       ),
@@ -271,6 +307,7 @@ describe('MessageRepository', () => {
   it('finds the pending outbound message whose echo arrives before its external id is recorded', async () => {
     const conversation = await aConversation();
     const pending = Message.send({
+      businessId,
       channelConnectionId: conversation.channelConnectionId,
       conversationId: conversation.id,
       author: 'agent',
@@ -279,6 +316,7 @@ describe('MessageRepository', () => {
     await repository.addIfAbsent(pending);
     const pendingOutbound = (text: string) =>
       repository.hasPendingOutbound({
+        businessId,
         channelConnectionId: conversation.channelConnectionId,
         contactAddress: '100000000000001@lid',
         text,
@@ -287,7 +325,7 @@ describe('MessageRepository', () => {
     expect(await pendingOutbound('Temos sim!')).toBe(true);
     expect(await pendingOutbound('Outro texto')).toBe(false);
 
-    await repository.recordDelivery(pending.id, {
+    await repository.recordDelivery(businessId, pending.id, {
       status: 'sent',
       externalId: 'SENTMSG00000001',
     });

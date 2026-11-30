@@ -16,6 +16,9 @@ import { AgentRepository } from './agent.repository.js';
 import { AgentRunRepository } from './agent-run.repository.js';
 import { agentRuns } from './agent-runs.schema.js';
 import { agents } from './agents.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 const channelConnectionId = '00000000-0000-7000-8000-0000000000b1';
 const contactId = '00000000-0000-7000-8000-0000000000b2';
@@ -47,18 +50,29 @@ describe('AgentRunRepository', () => {
     await app.init();
     repository = app.get(AgentRunRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(async () => {
     await clearTables();
     const now = new Date();
     agent = Agent.create({
+      businessId,
       name: 'Atendente da loja',
       model: 'openai/gpt-4o-mini',
       instructions: 'Você atende os clientes da loja.',
     });
     await app.get(AgentRepository).save(agent);
     await database.db.insert(credentials).values({
+      businessId,
       id: credentialId,
       type: 'evolution',
       name: 'Evolution da loja',
@@ -68,6 +82,7 @@ describe('AgentRunRepository', () => {
       updatedAt: now,
     });
     await database.db.insert(channelConnections).values({
+      businessId,
       id: channelConnectionId,
       channel: 'whatsapp',
       connector: 'evolution',
@@ -78,6 +93,7 @@ describe('AgentRunRepository', () => {
       updatedAt: now,
     });
     await database.db.insert(contacts).values({
+      businessId,
       id: contactId,
       channelConnectionId,
       address: '100000000000001@lid',
@@ -86,6 +102,7 @@ describe('AgentRunRepository', () => {
       updatedAt: now,
     });
     await database.db.insert(conversations).values({
+      businessId,
       id: conversationId,
       channelConnectionId,
       contactId,
@@ -101,7 +118,12 @@ describe('AgentRunRepository', () => {
   });
 
   const aRun = (batchUntil: Date) =>
-    AgentRun.start({ conversationId, agentId: agent.id, batchUntil });
+    AgentRun.start({
+      businessId,
+      conversationId,
+      agentId: agent.id,
+      batchUntil,
+    });
 
   it('starts only one run at a time in a conversation', async () => {
     const started = await Promise.all([
@@ -117,7 +139,7 @@ describe('AgentRunRepository', () => {
     const run = aRun(new Date(1000));
     await repository.startIfIdle(run);
 
-    expect(await repository.lastOf(conversationId)).toMatchObject({
+    expect(await repository.lastOf(businessId, conversationId)).toMatchObject({
       id: run.id,
       status: 'running',
       batchUntil: new Date(1000),
@@ -131,7 +153,7 @@ describe('AgentRunRepository', () => {
     await repository.finish(run.complete());
 
     expect(await repository.startIfIdle(aRun(new Date(2000)))).toBe(true);
-    expect(await repository.lastOf(conversationId)).toMatchObject({
+    expect(await repository.lastOf(businessId, conversationId)).toMatchObject({
       batchUntil: new Date(2000),
     });
   });
@@ -140,7 +162,11 @@ describe('AgentRunRepository', () => {
     const stuck = aRun(new Date(1000));
     await repository.startIfIdle(stuck);
 
-    await repository.failStale(conversationId, new Date(Date.now() + 1000));
+    await repository.failStale(
+      businessId,
+      conversationId,
+      new Date(Date.now() + 1000),
+    );
 
     const [row] = await database.db.select().from(agentRuns);
     expect(row).toMatchObject({ id: stuck.id, status: 'failed' });
@@ -150,7 +176,11 @@ describe('AgentRunRepository', () => {
   it('leaves a recent running run alone', async () => {
     await repository.startIfIdle(aRun(new Date(1000)));
 
-    await repository.failStale(conversationId, new Date(Date.now() - 60_000));
+    await repository.failStale(
+      businessId,
+      conversationId,
+      new Date(Date.now() - 60_000),
+    );
 
     const [row] = await database.db.select().from(agentRuns);
     expect(row?.status).toBe('running');
@@ -167,7 +197,9 @@ describe('AgentRunRepository', () => {
     await finishAs((run) => run.discard('superseded_by_new_message'), 3000);
     await finishAs((run) => run.discard('superseded_by_new_message'), 4000);
 
-    expect(await repository.consecutiveSupersededOf(conversationId)).toBe(2);
+    expect(
+      await repository.consecutiveSupersededOf(businessId, conversationId),
+    ).toBe(2);
   });
 
   it('lists the completed runs of the conversation started since the given instant', async () => {
@@ -193,6 +225,7 @@ describe('AgentRunRepository', () => {
     );
 
     const listed = await repository.findCompletedSince(
+      businessId,
       conversationId,
       new Date(2000),
     );

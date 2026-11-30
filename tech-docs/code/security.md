@@ -20,8 +20,18 @@ Decidida na [ADR 0016](../decisions/0016-secret-encryption.md).
 ## Token de administração
 
 - Vem de variável de ambiente, com **no mínimo 32 caracteres**. A aplicação não sobe com um token menor.
-- Protege as rotas de gestão pelo header `x-admin-token` (veja [`api.md`](api.md)).
+- Protege só as rotas de operação (criar negócio e usuário), pelo header `x-admin-token` (veja [`api.md`](api.md)). Não abre a gestão.
 - Nunca em log.
+
+## Login e sessão
+
+Decisão na [ADR 0029](../decisions/0029-login-with-jwt-cookie.md).
+
+- **Senha:** guardada só como hash `argon2` (`password_hash`). Nunca volta em resposta nem em log. De 8 a 128 caracteres.
+- **Resposta do login:** e-mail desconhecido e senha errada dão o mesmo `401`, no mesmo tempo (o e-mail desconhecido também passa por uma verificação de hash).
+- **Limite:** 5 tentativas de login por minuto para o mesmo e-mail (`429`).
+- **Sessão:** JWT de 7 dias no cookie `access_token` (`HttpOnly`, `SameSite=Lax`, `Secure` em produção), assinado com o `JWT_SECRET`, que tem **no mínimo 32 caracteres**. Trocar o `JWT_SECRET` derruba todas as sessões.
+- O JWT e o cookie nunca vão para log.
 
 ## Configuração validada na subida
 

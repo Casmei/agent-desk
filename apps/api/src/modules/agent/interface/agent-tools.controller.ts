@@ -24,11 +24,12 @@ import { ListAgentTools } from '../application/list-agent-tools.use-case.js';
 import { AgentNotFoundError } from '../domain/agent-not-found.error.js';
 import { AgentToolNotFoundError } from '../domain/agent-tool-not-found.error.js';
 import { AgentToolResponseDto } from './agent-tool.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('agents')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('agents/:agentId/tools')
 export class AgentToolsController {
@@ -45,10 +46,11 @@ export class AgentToolsController {
   @ApiOkResponse({ type: [AgentToolResponseDto] })
   @ApiNotFoundResponse({ description: 'Agente não encontrado.' })
   async list(
+    @CurrentBusiness() businessId: string,
     @Param('agentId', ParseUUIDPipe) agentId: string,
   ): Promise<ToolOutput[]> {
     try {
-      return await this.listAgentTools.execute({ agentId });
+      return await this.listAgentTools.execute({ businessId, agentId });
     } catch (error) {
       throw toHttpError(error);
     }
@@ -60,11 +62,12 @@ export class AgentToolsController {
   @ApiNoContentResponse({ description: 'Ferramenta associada.' })
   @ApiNotFoundResponse({ description: 'Agente ou ferramenta não encontrados.' })
   async associate(
+    @CurrentBusiness() businessId: string,
     @Param('agentId', ParseUUIDPipe) agentId: string,
     @Param('toolId', ParseUUIDPipe) toolId: string,
   ): Promise<void> {
     try {
-      await this.associateTool.execute({ agentId, toolId });
+      await this.associateTool.execute({ businessId, agentId, toolId });
     } catch (error) {
       throw toHttpError(error);
     }
@@ -77,10 +80,11 @@ export class AgentToolsController {
   })
   @ApiNoContentResponse({ description: 'Ferramenta desassociada.' })
   async dissociate(
+    @CurrentBusiness() businessId: string,
     @Param('agentId', ParseUUIDPipe) agentId: string,
     @Param('toolId', ParseUUIDPipe) toolId: string,
   ): Promise<void> {
-    await this.dissociateTool.execute({ agentId, toolId });
+    await this.dissociateTool.execute({ businessId, agentId, toolId });
   }
 }
 

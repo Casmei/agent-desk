@@ -4,6 +4,7 @@ export type CredentialType = 'evolution' | 'openrouter' | 'http_header';
 
 export interface CredentialProps {
   id: string;
+  businessId: string;
   type: CredentialType;
   name: string;
   settings: Record<string, unknown>;
@@ -17,10 +18,12 @@ export type CredentialContent = Pick<
   'name' | 'settings' | 'secrets'
 >;
 
-export type NewCredential = Pick<CredentialProps, 'type'> & CredentialContent;
+export type NewCredential = Pick<CredentialProps, 'businessId' | 'type'> &
+  CredentialContent;
 
 export class Credential {
   readonly id: string;
+  readonly businessId: string;
   readonly type: CredentialType;
   readonly name: string;
   readonly settings: Record<string, unknown>;
@@ -30,6 +33,7 @@ export class Credential {
 
   constructor(props: CredentialProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.type = props.type;
     this.name = props.name;
     this.settings = props.settings;
@@ -52,6 +56,7 @@ export class Credential {
     return new Credential({
       ...content,
       id: this.id,
+      businessId: this.businessId,
       type: this.type,
       createdAt: this.createdAt,
       updatedAt: new Date(),

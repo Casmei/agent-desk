@@ -25,5 +25,5 @@ Princípios gerais e índice das convenções. Os termos seguem o [glossário](.
 | [`api.md`](api.md) | Rotas REST, validação de entrada, formato de erro e proteção da gestão. | Ao criar ou alterar um endpoint. |
 | [`logging.md`](logging.md) | Logger do Nest, campos padrão, níveis e o que nunca logar. | Ao adicionar qualquer log. |
 | [`testing.md`](testing.md) | TDD, tipos de teste, fakes e o que não testar. | Antes de escrever qualquer teste. |
-| [`security.md`](security.md) | Segredos, token de administração e validação de webhooks de entrada. | Ao lidar com segredo, credencial ou entrada externa. |
+| [`security.md`](security.md) | Segredos, login, token de administração e validação de webhooks de entrada. | Ao lidar com segredo, credencial ou entrada externa. |
 | [`integrations.md`](integrations.md) | Conector de canal, provedor de modelo e ferramentas por webhook. | Ao integrar com sistema externo. |

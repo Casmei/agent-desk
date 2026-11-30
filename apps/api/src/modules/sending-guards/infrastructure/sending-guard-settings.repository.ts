@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DrizzleQueryError, eq } from 'drizzle-orm';
+import { and, DrizzleQueryError, eq } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { SendingGuardSettingsPort } from '../application/sending-guard-settings.port.js';
@@ -16,12 +16,18 @@ export class SendingGuardSettingsRepository implements SendingGuardSettingsPort 
   constructor(private readonly database: DatabaseClient) {}
 
   async findByChannelConnection(
+    businessId: string,
     channelConnectionId: string,
   ): Promise<SendingGuardSettings | null> {
     const [row] = await this.database.db
       .select()
       .from(sendingGuardSettings)
-      .where(eq(sendingGuardSettings.channelConnectionId, channelConnectionId));
+      .where(
+        and(
+          eq(sendingGuardSettings.businessId, businessId),
+          eq(sendingGuardSettings.channelConnectionId, channelConnectionId),
+        ),
+      );
     return row ? toEntity(row) : null;
   }
 
@@ -55,6 +61,7 @@ export class SendingGuardSettingsRepository implements SendingGuardSettingsPort 
 function toRow(settings: SendingGuardSettings): SendingGuardSettingsRow {
   return {
     id: settings.id,
+    businessId: settings.businessId,
     channelConnectionId: settings.channelConnectionId,
     automaticSendingPaused: settings.automaticSendingPaused,
     dailyLimit: settings.dailyLimit,

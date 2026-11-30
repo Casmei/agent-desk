@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ChannelConnection } from './channel-connection.entity.js';
 
 const newConnection = {
+  businessId: '00000000-0000-7000-8000-00000000b001',
   channel: 'whatsapp' as const,
   connector: 'evolution',
   connectorSettings: { instanceName: 'store' },

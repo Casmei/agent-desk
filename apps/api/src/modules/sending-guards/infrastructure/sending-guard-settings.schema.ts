@@ -1,5 +1,7 @@
 import {
   boolean,
+  foreignKey,
+  index,
   integer,
   pgTable,
   text,
@@ -7,15 +9,17 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
 
 export const sendingGuardSettings = pgTable(
   'sending_guard_settings',
   {
     id: uuid('id').primaryKey(),
-    channelConnectionId: uuid('channel_connection_id')
+    businessId: uuid('business_id')
       .notNull()
-      .references(() => channelConnections.id),
+      .references(() => businesses.id),
+    channelConnectionId: uuid('channel_connection_id').notNull(),
     automaticSendingPaused: boolean('automatic_sending_paused').notNull(),
     dailyLimit: integer('daily_limit').notNull(),
     timeZone: text('time_zone').notNull(),
@@ -23,6 +27,12 @@ export const sendingGuardSettings = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [
+    foreignKey({
+      name: 'sending_guard_settings_channel_connection_business_fk',
+      columns: [table.channelConnectionId, table.businessId],
+      foreignColumns: [channelConnections.id, channelConnections.businessId],
+    }),
+    index('sending_guard_settings_business_id_idx').on(table.businessId),
     uniqueIndex('sending_guard_settings_channel_connection_id_key').on(
       table.channelConnectionId,
     ),

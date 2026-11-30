@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type ConversationsListOwner = typeof ConversationsListOwner[keyof typeof ConversationsListOwner];
-
+export type ConversationsListOwner =
+  (typeof ConversationsListOwner)[keyof typeof ConversationsListOwner];
 
 export const ConversationsListOwner = {
   human: 'human',

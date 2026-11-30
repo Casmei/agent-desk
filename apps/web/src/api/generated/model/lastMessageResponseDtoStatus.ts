@@ -6,8 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type LastMessageResponseDtoStatus = typeof LastMessageResponseDtoStatus[keyof typeof LastMessageResponseDtoStatus];
-
+export type LastMessageResponseDtoStatus =
+  (typeof LastMessageResponseDtoStatus)[keyof typeof LastMessageResponseDtoStatus];
 
 export const LastMessageResponseDtoStatus = {
   received: 'received',

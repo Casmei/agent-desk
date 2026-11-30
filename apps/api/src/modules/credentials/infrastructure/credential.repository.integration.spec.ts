@@ -7,6 +7,9 @@ import { SecretEncryptionModule } from '../../../shared/secret-encryption/secret
 import { Credential } from '../domain/credential.entity.js';
 import { CredentialRepository } from './credential.repository.js';
 import { credentials } from './credentials.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 describe('CredentialRepository', () => {
   let app: INestApplication;
@@ -22,6 +25,15 @@ describe('CredentialRepository', () => {
     await app.init();
     repository = app.get(CredentialRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(async () => {
@@ -35,6 +47,7 @@ describe('CredentialRepository', () => {
 
   it('stores the secrets encrypted and reads them back in plain text', async () => {
     const credential = Credential.register({
+      businessId,
       type: 'openrouter',
       name: 'OpenRouter da loja',
       settings: {},
@@ -46,7 +59,7 @@ describe('CredentialRepository', () => {
     const [row] = await database.db.select().from(credentials);
     expect(row?.secretsEncrypted).toMatch(/^ad-v1-/);
     expect(row?.secretsEncrypted).not.toContain('sk-or-v1-secret');
-    expect(await repository.findById(credential.id)).toMatchObject({
+    expect(await repository.findById(businessId, credential.id)).toMatchObject({
       secrets: { apiKey: 'sk-or-v1-secret' },
     });
   });

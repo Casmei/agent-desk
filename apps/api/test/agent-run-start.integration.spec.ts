@@ -33,8 +33,11 @@ import {
 import { sendingGuardSettings } from '../src/modules/sending-guards/infrastructure/sending-guard-settings.schema.js';
 import { toolCalls } from '../src/modules/tools/infrastructure/tool-calls.schema.js';
 import { tools } from '../src/modules/tools/infrastructure/tools.schema.js';
-import { env } from '../src/shared/config/env.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
+import {
+  type BusinessSession,
+  createBusinessSession,
+} from './business-session.js';
 
 // Takes a moment to answer, like a real model, so a second close finds the run still running.
 const llmCalls: LlmCompletionInput[] = [];
@@ -56,6 +59,7 @@ const llm: LlmProvider = {
 describe('agent run started by the debounce window', () => {
   let app: INestApplication;
   let server: Server;
+  let session: BusinessSession;
   let debounceQueue: Queue;
   let deliveryQueue: Queue;
   let webhookUrl: string;
@@ -99,6 +103,7 @@ describe('agent run started by the debounce window', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
+    session = await createBusinessSession(server);
     debounceQueue = app.get(getQueueToken(DEBOUNCE_WINDOW_QUEUE));
     deliveryQueue = app.get(getQueueToken(MESSAGE_DELIVERY_QUEUE));
   });
@@ -112,12 +117,12 @@ describe('agent run started by the debounce window', () => {
     await deliveryQueue.obliterate({ force: true });
     const openRouter = await request(server)
       .post('/credentials/openrouter')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ name: 'OpenRouter da loja', apiKey: 'sk-or-v1-secret' })
       .expect(201);
     const agent = await request(server)
       .post('/agents')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Atendente da loja',
         model: 'openai/gpt-4o-mini',
@@ -128,7 +133,7 @@ describe('agent run started by the debounce window', () => {
     agentId = agent.body.id;
     const credential = await request(server)
       .post('/credentials/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({
         name: 'Evolution da loja',
         baseUrl: 'http://localhost:8080',
@@ -137,7 +142,7 @@ describe('agent run started by the debounce window', () => {
       .expect(201);
     const connection = await request(server)
       .post('/channel-connections/evolution')
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ credentialId: credential.body.id, instanceName: 'store' })
       .expect(201);
     connectionId = connection.body.id;
@@ -158,9 +163,10 @@ describe('agent run started by the debounce window', () => {
       .db.select()
       .from(conversations);
     // The test closes the window itself instead of waiting the 8 s of the queue.
-    return app
-      .get(CloseDebounceWindow)
-      .execute({ conversationId: conversation?.id ?? '' });
+    return app.get(CloseDebounceWindow).execute({
+      businessId: session.businessId,
+      conversationId: conversation?.id ?? '',
+    });
   }
 
   it('turns three messages of the same window into one agent run that replies to the three', async () => {
@@ -201,6 +207,7 @@ describe('agent run started by the debounce window', () => {
       'completed',
     ]);
     expect(jobs.map((job) => job.data)).toContainEqual({
+      businessId: session.businessId,
       messageId: reply?.id,
     });
   });
@@ -243,7 +250,7 @@ describe('agent run started by the debounce window', () => {
   it('sends nothing while the automatic sending of the connection is paused', async () => {
     await request(server)
       .patch(`/channel-connections/${connectionId}/sending-guards`)
-      .set('x-admin-token', env.ADMIN_TOKEN)
+      .set('cookie', session.cookie)
       .send({ automaticSendingPaused: true })
       .expect(200);
     await sendContactText('MSG1', 'Oi', 0);
@@ -357,12 +364,12 @@ describe('agent run started by the debounce window', () => {
       received.length = 0;
       const credential = await request(server)
         .post('/credentials/http-header')
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .send({ name: 'ERP', headerName: 'x-api-key', headerValue: 'erp-123' })
         .expect(201);
       const tool = await request(server)
         .post('/tools')
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .send({
           name: 'consultar_estoque',
           description: 'Consulta o estoque de um produto pelo SKU.',
@@ -377,7 +384,7 @@ describe('agent run started by the debounce window', () => {
         .expect(201);
       await request(server)
         .put(`/agents/${agentId}/tools/${tool.body.id}`)
-        .set('x-admin-token', env.ADMIN_TOKEN)
+        .set('cookie', session.cookie)
         .expect(204);
       nextAnswers = [
         {

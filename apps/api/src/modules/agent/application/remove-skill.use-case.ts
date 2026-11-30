@@ -6,10 +6,16 @@ import { SkillPort } from './skill.port.js';
 export class RemoveSkill {
   constructor(private readonly skills: SkillPort) {}
 
-  async execute({ skillId }: { skillId: string }): Promise<void> {
-    const skill = await this.skills.findById(skillId);
+  async execute({
+    businessId,
+    skillId,
+  }: {
+    businessId: string;
+    skillId: string;
+  }): Promise<void> {
+    const skill = await this.skills.findById(businessId, skillId);
     if (!skill) throw new SkillNotFoundError(skillId);
 
-    await this.skills.remove(skillId);
+    await this.skills.remove(businessId, skillId);
   }
 }

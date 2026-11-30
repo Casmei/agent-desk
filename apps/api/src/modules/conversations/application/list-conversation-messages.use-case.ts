@@ -8,6 +8,7 @@ import {
 } from './message.port.js';
 
 export interface ListConversationMessagesInput {
+  businessId: string;
   conversationId: string;
   before: MessageCursor | null;
   limit: number;
@@ -30,6 +31,7 @@ export class ListConversationMessages {
     input: ListConversationMessagesInput,
   ): Promise<ConversationMessagePage> {
     const conversation = await this.conversations.findById(
+      input.businessId,
       input.conversationId,
     );
     if (!conversation)

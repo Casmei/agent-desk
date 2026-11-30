@@ -5,10 +5,7 @@
  * API de gestão e webhooks do agent-desk.
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation,
-  useQuery
-} from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -21,44 +18,62 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult
+  UseQueryResult,
 } from '@tanstack/react-query';
 
 import type {
   ChannelConnectionResponseDto,
   ChannelConnectionStatusResponseDto,
   RegisterEvolutionConnectionDto,
-  RegisteredChannelConnectionResponseDto
+  RegisteredChannelConnectionResponseDto,
 } from '../model';
 
 import { httpClient } from '../../http-client.ts';
 
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
-
-const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+const getHeaders = (
+  ...sources: (
+    | RequestInit['headers']
+    | Record<
+        string,
+        string | number | boolean | bigint | readonly string[] | undefined
+      >
+  )[]
+) => {
   const seen = new Set<string>();
   const layers: [string, string | readonly string[]][][] = [];
   for (const source of sources.reverse()) {
     if (!source) continue;
-    const entries = source instanceof Headers
-      ? source.entries()
-      : Symbol.iterator in source
-        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
-        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<
+              string | number | boolean | bigint | readonly string[] | undefined
+            >(source);
     const layer: [string, string | readonly string[]][] = [];
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === 'object' ? value : String(value)]);
     }
     for (const [name] of layer) seen.add(name.toLowerCase());
     layers.push(layer);
   }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit['headers'],
+    Record<string, unknown>
+  >;
 };
 
-
-const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+const withQueryKey = <T extends object, K>(
+  query: T,
+  queryKey: K,
+): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
   for (const key of Object.keys(query)) {
     // The explicit queryKey always wins, matching the previous
@@ -74,273 +89,436 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 export const getChannelConnectionsListUrl = () => {
-
-
-
-
-  return `/channel-connections`
-}
+  return `/channel-connections`;
+};
 
 /**
  * @summary Lista as conexões de canal, sem segredos
  */
-export const channelConnectionsList = async ( options?: Parameters<typeof httpClient>[1]): Promise<ChannelConnectionResponseDto[]> => {
-
-  return httpClient<ChannelConnectionResponseDto[]>(getChannelConnectionsListUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
+export const channelConnectionsList = async (
+  options?: Parameters<typeof httpClient>[1],
+): Promise<ChannelConnectionResponseDto[]> => {
+  return httpClient<ChannelConnectionResponseDto[]>(
+    getChannelConnectionsListUrl(),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
 
 export const getChannelConnectionsListQueryKey = () => {
-    return [
-    `/channel-connections`
-    ] as const;
-    }
+  return [`/channel-connections`] as const;
+};
 
+export const getChannelConnectionsListQueryOptions = <
+  TData = Awaited<ReturnType<typeof channelConnectionsList>>,
+  TError = void,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<
+      Awaited<ReturnType<typeof channelConnectionsList>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-export const getChannelConnectionsListQueryOptions = <TData = Awaited<ReturnType<typeof channelConnectionsList>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
-) => {
+  const queryKey =
+    queryOptions?.queryKey ?? getChannelConnectionsListQueryKey();
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof channelConnectionsList>>
+  > = ({ signal }) => channelConnectionsList({ signal, ...requestOptions });
 
-  const queryKey =  queryOptions?.queryKey ?? getChannelConnectionsListQueryKey();
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof channelConnectionsList>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof channelConnectionsList>>> = ({ signal }) => channelConnectionsList({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ChannelConnectionsListQueryResult = NonNullable<Awaited<ReturnType<typeof channelConnectionsList>>>
-export type ChannelConnectionsListQueryError = void
-
+export type ChannelConnectionsListQueryResult = NonNullable<
+  Awaited<ReturnType<typeof channelConnectionsList>>
+>;
+export type ChannelConnectionsListQueryError = void;
 
 /** @summary Lista as conexões de canal, sem segredos */
-export function useChannelConnectionsList<TData = Awaited<ReturnType<typeof channelConnectionsList>>, TError = void>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsList>>, TError, TData>> & Pick<
+export function useChannelConnectionsList<
+  TData = Awaited<ReturnType<typeof channelConnectionsList>>,
+  TError = void,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof channelConnectionsList>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof channelConnectionsList>>,
           TError,
           Awaited<ReturnType<typeof channelConnectionsList>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lista as conexões de canal, sem segredos */
-export function useChannelConnectionsList<TData = Awaited<ReturnType<typeof channelConnectionsList>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsList>>, TError, TData>> & Pick<
+export function useChannelConnectionsList<
+  TData = Awaited<ReturnType<typeof channelConnectionsList>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof channelConnectionsList>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof channelConnectionsList>>,
           TError,
           Awaited<ReturnType<typeof channelConnectionsList>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lista as conexões de canal, sem segredos */
-export function useChannelConnectionsList<TData = Awaited<ReturnType<typeof channelConnectionsList>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useChannelConnectionsList<
+  TData = Awaited<ReturnType<typeof channelConnectionsList>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof channelConnectionsList>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Lista as conexões de canal, sem segredos */
-export function useChannelConnectionsList<TData = Awaited<ReturnType<typeof channelConnectionsList>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsList>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useChannelConnectionsList<
+  TData = Awaited<ReturnType<typeof channelConnectionsList>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof channelConnectionsList>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getChannelConnectionsListQueryOptions(options);
 
-  const queryOptions = getChannelConnectionsListQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-
-
-
-
-
-export const getChannelConnectionsStatusUrl = (id: string,) => {
-
-
-
-
-  return `/channel-connections/${id}/status`
-}
+export const getChannelConnectionsStatusUrl = (id: string) => {
+  return `/channel-connections/${id}/status`;
+};
 
 /**
  * @summary Consulta o status da conexão no provedor
  */
-export const channelConnectionsStatus = async (id: string, options?: Parameters<typeof httpClient>[1]): Promise<ChannelConnectionStatusResponseDto> => {
+export const channelConnectionsStatus = async (
+  id: string,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<ChannelConnectionStatusResponseDto> => {
+  return httpClient<ChannelConnectionStatusResponseDto>(
+    getChannelConnectionsStatusUrl(id),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
 
-  return httpClient<ChannelConnectionStatusResponseDto>(getChannelConnectionsStatusUrl(id),
-  {
-    ...options,
-    method: 'GET'
+export const getChannelConnectionsStatusQueryKey = (id: string) => {
+  return [`/channel-connections/${id}/status`] as const;
+};
 
-
-  }
-);}
-
-
-
-
-
-export const getChannelConnectionsStatusQueryKey = (id: string,) => {
-    return [
-    `/channel-connections/${id}/status`
-    ] as const;
-    }
-
-
-export const getChannelConnectionsStatusQueryOptions = <TData = Awaited<ReturnType<typeof channelConnectionsStatus>>, TError = void>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsStatus>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+export const getChannelConnectionsStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof channelConnectionsStatus>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof channelConnectionsStatus>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey =
+    queryOptions?.queryKey ?? getChannelConnectionsStatusQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getChannelConnectionsStatusQueryKey(id);
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof channelConnectionsStatus>>
+  > = ({ signal }) =>
+    channelConnectionsStatus(id, { signal, ...requestOptions });
 
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof channelConnectionsStatus>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof channelConnectionsStatus>>> = ({ signal }) => channelConnectionsStatus(id, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ChannelConnectionsStatusQueryResult = NonNullable<Awaited<ReturnType<typeof channelConnectionsStatus>>>
-export type ChannelConnectionsStatusQueryError = void
-
+export type ChannelConnectionsStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof channelConnectionsStatus>>
+>;
+export type ChannelConnectionsStatusQueryError = void;
 
 /** @summary Consulta o status da conexão no provedor */
-export function useChannelConnectionsStatus<TData = Awaited<ReturnType<typeof channelConnectionsStatus>>, TError = void>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsStatus>>, TError, TData>> & Pick<
+export function useChannelConnectionsStatus<
+  TData = Awaited<ReturnType<typeof channelConnectionsStatus>>,
+  TError = void,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof channelConnectionsStatus>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof channelConnectionsStatus>>,
           TError,
           Awaited<ReturnType<typeof channelConnectionsStatus>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Consulta o status da conexão no provedor */
-export function useChannelConnectionsStatus<TData = Awaited<ReturnType<typeof channelConnectionsStatus>>, TError = void>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsStatus>>, TError, TData>> & Pick<
+export function useChannelConnectionsStatus<
+  TData = Awaited<ReturnType<typeof channelConnectionsStatus>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof channelConnectionsStatus>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof channelConnectionsStatus>>,
           TError,
           Awaited<ReturnType<typeof channelConnectionsStatus>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Consulta o status da conexão no provedor */
-export function useChannelConnectionsStatus<TData = Awaited<ReturnType<typeof channelConnectionsStatus>>, TError = void>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsStatus>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useChannelConnectionsStatus<
+  TData = Awaited<ReturnType<typeof channelConnectionsStatus>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof channelConnectionsStatus>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
 /** @summary Consulta o status da conexão no provedor */
-export function useChannelConnectionsStatus<TData = Awaited<ReturnType<typeof channelConnectionsStatus>>, TError = void>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof channelConnectionsStatus>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useChannelConnectionsStatus<
+  TData = Awaited<ReturnType<typeof channelConnectionsStatus>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof channelConnectionsStatus>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getChannelConnectionsStatusQueryOptions(id, options);
 
-  const queryOptions = getChannelConnectionsStatusQueryOptions(id,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-
-
-
-
-
 export const getChannelConnectionsRegisterEvolutionUrl = () => {
-
-
-
-
-  return `/channel-connections/evolution`
-}
+  return `/channel-connections/evolution`;
+};
 
 /**
  * @summary Cadastra uma conexão de WhatsApp pela Evolution
  */
-export const channelConnectionsRegisterEvolution = async (registerEvolutionConnectionDto: RegisterEvolutionConnectionDto, options?: Parameters<typeof httpClient>[1]): Promise<RegisteredChannelConnectionResponseDto> => {
+export const channelConnectionsRegisterEvolution = async (
+  registerEvolutionConnectionDto: RegisterEvolutionConnectionDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<RegisteredChannelConnectionResponseDto> => {
+  return httpClient<RegisteredChannelConnectionResponseDto>(
+    getChannelConnectionsRegisterEvolutionUrl(),
+    {
+      ...options,
+      method: 'POST',
+      headers: getHeaders(
+        { 'Content-Type': 'application/json' },
+        options?.headers,
+      ),
+      body: JSON.stringify(registerEvolutionConnectionDto),
+    },
+  );
+};
 
-  return httpClient<RegisteredChannelConnectionResponseDto>(getChannelConnectionsRegisterEvolutionUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(registerEvolutionConnectionDto)
-  }
-);}
+export const getChannelConnectionsRegisterEvolutionMutationKey = () =>
+  ['channelConnectionsRegisterEvolution'] as const;
 
+export const getChannelConnectionsRegisterEvolutionMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>,
+    TError,
+    ChannelConnectionsRegisterEvolutionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>,
+  TError,
+  ChannelConnectionsRegisterEvolutionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getChannelConnectionsRegisterEvolutionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>,
+    ChannelConnectionsRegisterEvolutionMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
 
+    return channelConnectionsRegisterEvolution(data, requestOptions);
+  };
 
+  return { mutationFn, ...mutationOptions };
+};
 
-export const getChannelConnectionsRegisterEvolutionMutationKey = () => ['channelConnectionsRegisterEvolution'] as const;
+export type ChannelConnectionsRegisterEvolutionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>
+>;
+export type ChannelConnectionsRegisterEvolutionMutationBody =
+  RegisterEvolutionConnectionDto;
+export type ChannelConnectionsRegisterEvolutionMutationError = void;
+export type ChannelConnectionsRegisterEvolutionMutationVariables = {
+  data: RegisterEvolutionConnectionDto;
+};
 
-export const getChannelConnectionsRegisterEvolutionMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>, TError,ChannelConnectionsRegisterEvolutionMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>, TError,ChannelConnectionsRegisterEvolutionMutationVariables, TContext> => {
-
-const mutationKey = getChannelConnectionsRegisterEvolutionMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>, ChannelConnectionsRegisterEvolutionMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  channelConnectionsRegisterEvolution(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ChannelConnectionsRegisterEvolutionMutationResult = NonNullable<Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>>
-    export type ChannelConnectionsRegisterEvolutionMutationBody = RegisterEvolutionConnectionDto
-    export type ChannelConnectionsRegisterEvolutionMutationError = void
-    export type ChannelConnectionsRegisterEvolutionMutationVariables = {data: RegisterEvolutionConnectionDto}
-
-    /** @summary Cadastra uma conexão de WhatsApp pela Evolution */
-export const useChannelConnectionsRegisterEvolution = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>, TError,ChannelConnectionsRegisterEvolutionMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>,
-        TError,
-        ChannelConnectionsRegisterEvolutionMutationVariables,
-        TContext
-      > => {
-      return useMutation(getChannelConnectionsRegisterEvolutionMutationOptions(options), queryClient);
-    }
+/** @summary Cadastra uma conexão de WhatsApp pela Evolution */
+export const useChannelConnectionsRegisterEvolution = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>,
+      TError,
+      ChannelConnectionsRegisterEvolutionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof channelConnectionsRegisterEvolution>>,
+  TError,
+  ChannelConnectionsRegisterEvolutionMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getChannelConnectionsRegisterEvolutionMutationOptions(options),
+    queryClient,
+  );
+};

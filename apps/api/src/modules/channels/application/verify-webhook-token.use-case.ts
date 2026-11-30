@@ -15,7 +15,7 @@ export class VerifyWebhookToken {
   }): Promise<boolean> {
     if (!token || !isUUID(connectionId)) return false;
 
-    const connection = await this.connections.findById(connectionId);
+    const connection = await this.connections.findForWebhook(connectionId);
     return connection?.acceptsWebhookToken(token) ?? false;
   }
 }

@@ -30,11 +30,12 @@ import {
   ReleasedConversationResponseDto,
   TakenOverConversationResponseDto,
 } from './conversation-owner.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('conversations')
-@ApiSecurity('admin-token')
+@ApiSecurity('access-token')
 @ApiUnauthorizedResponse({
-  description: 'Sem o x-admin-token ou com valor errado.',
+  description: 'Sem o cookie access_token ou com cookie inválido.',
 })
 @Controller('conversations')
 export class ConversationOwnerController {
@@ -52,10 +53,14 @@ export class ConversationOwnerController {
   @ApiOkResponse({ type: TakenOverConversationResponseDto })
   @ApiNotFoundResponse({ description: 'Conversa não encontrada.' })
   async takeOver(
+    @CurrentBusiness() businessId: string,
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
   ): Promise<TakenOverConversation> {
     try {
-      return await this.takeOverConversation.execute({ conversationId });
+      return await this.takeOverConversation.execute({
+        businessId,
+        conversationId,
+      });
     } catch (error) {
       if (error instanceof ConversationNotFoundError) {
         throw new NotFoundException(error.message);
@@ -73,10 +78,14 @@ export class ConversationOwnerController {
   @ApiNotFoundResponse({ description: 'Conversa não encontrada.' })
   @ApiConflictResponse({ description: 'A conversa nunca teve agente.' })
   async release(
+    @CurrentBusiness() businessId: string,
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
   ): Promise<ReleasedConversation> {
     try {
-      return await this.releaseConversation.execute({ conversationId });
+      return await this.releaseConversation.execute({
+        businessId,
+        conversationId,
+      });
     } catch (error) {
       if (error instanceof ConversationNotFoundError) {
         throw new NotFoundException(error.message);

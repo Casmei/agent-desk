@@ -36,23 +36,35 @@ describe('DebounceWindowQueue', () => {
   });
 
   it('closes the window 8 s after it opens', async () => {
-    await window.open('conversation-1');
+    await window.open({
+      businessId: 'business-1',
+      conversationId: 'conversation-1',
+    });
 
     const [job, ...others] = await queue.getJobs(['delayed']);
     expect(others).toHaveLength(0);
     expect(job).toMatchObject({
       name: 'close-debounce-window',
-      data: { conversationId: 'conversation-1' },
+      data: { businessId: 'business-1', conversationId: 'conversation-1' },
       delay: 8000,
     });
   });
 
   it('restarts the window of the same conversation instead of opening another', async () => {
-    await window.open('conversation-1');
+    await window.open({
+      businessId: 'business-1',
+      conversationId: 'conversation-1',
+    });
     const [first] = await queue.getJobs(['delayed']);
 
-    await window.open('conversation-1');
-    await window.open('conversation-1');
+    await window.open({
+      businessId: 'business-1',
+      conversationId: 'conversation-1',
+    });
+    await window.open({
+      businessId: 'business-1',
+      conversationId: 'conversation-1',
+    });
 
     const jobs = await queue.getJobs(['delayed']);
     expect(jobs).toHaveLength(1);
@@ -61,8 +73,14 @@ describe('DebounceWindowQueue', () => {
   });
 
   it('keeps separate windows for different conversations', async () => {
-    await window.open('conversation-1');
-    await window.open('conversation-2');
+    await window.open({
+      businessId: 'business-1',
+      conversationId: 'conversation-1',
+    });
+    await window.open({
+      businessId: 'business-1',
+      conversationId: 'conversation-2',
+    });
 
     expect(await queue.getJobs(['delayed'])).toHaveLength(2);
   });

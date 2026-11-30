@@ -11,6 +11,9 @@ import { AgentRepository } from './agent.repository.js';
 import { agents } from './agents.schema.js';
 import { SkillRepository } from './skill.repository.js';
 import { skills } from './skills.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 describe('AgentSkillRepository', () => {
   let app: INestApplication;
@@ -26,6 +29,7 @@ describe('AgentSkillRepository', () => {
 
   async function aSkill(name: string): Promise<Skill> {
     const skill = Skill.create({
+      businessId,
       name,
       instructions: `Instruções de ${name}.`,
     });
@@ -42,11 +46,21 @@ describe('AgentSkillRepository', () => {
     await app.init();
     repository = app.get(AgentSkillRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(async () => {
     await clearTables();
     agent = Agent.create({
+      businessId,
       name: 'Atendente da loja',
       model: 'openai/gpt-4o-mini',
       instructions: 'Você atende os clientes da loja.',
@@ -63,11 +77,11 @@ describe('AgentSkillRepository', () => {
     const hours = await aSkill('Horário');
     const exchanges = await aSkill('Política de trocas');
 
-    await repository.associate(agent.id, exchanges.id);
-    await repository.associate(agent.id, hours.id);
-    await repository.associate(agent.id, exchanges.id);
+    await repository.associate(businessId, agent.id, exchanges.id);
+    await repository.associate(businessId, agent.id, hours.id);
+    await repository.associate(businessId, agent.id, exchanges.id);
 
-    const associated = await repository.skillsOf(agent.id);
+    const associated = await repository.skillsOf(businessId, agent.id);
     expect(associated.map((skill) => skill.name)).toEqual([
       'Política de trocas',
       'Horário',
@@ -76,22 +90,22 @@ describe('AgentSkillRepository', () => {
 
   it('leaves a dissociated skill out', async () => {
     const exchanges = await aSkill('Política de trocas');
-    await repository.associate(agent.id, exchanges.id);
+    await repository.associate(businessId, agent.id, exchanges.id);
 
-    await repository.dissociate(agent.id, exchanges.id);
+    await repository.dissociate(businessId, agent.id, exchanges.id);
 
-    expect(await repository.skillsOf(agent.id)).toEqual([]);
+    expect(await repository.skillsOf(businessId, agent.id)).toEqual([]);
     expect(
-      await app.get(SkillRepository).findById(exchanges.id),
+      await app.get(SkillRepository).findById(businessId, exchanges.id),
     ).not.toBeNull();
   });
 
   it('drops the association when the skill is removed', async () => {
     const exchanges = await aSkill('Política de trocas');
-    await repository.associate(agent.id, exchanges.id);
+    await repository.associate(businessId, agent.id, exchanges.id);
 
-    await app.get(SkillRepository).remove(exchanges.id);
+    await app.get(SkillRepository).remove(businessId, exchanges.id);
 
-    expect(await repository.skillsOf(agent.id)).toEqual([]);
+    expect(await repository.skillsOf(businessId, agent.id)).toEqual([]);
   });
 });

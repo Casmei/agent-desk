@@ -8,11 +8,15 @@ import { DatabaseModule } from '../../../shared/database/database.module.js';
 import { ChannelConnection } from '../domain/channel-connection.entity.js';
 import { ChannelConnectionRepository } from './channel-connection.repository.js';
 import { channelConnections } from './channel-connections.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 const credentialId = randomUUIDv7();
 
 function evolutionConnection(): ChannelConnection {
   return ChannelConnection.register({
+    businessId,
     channel: 'whatsapp',
     connector: 'evolution',
     connectorSettings: { instanceName: 'store' },
@@ -34,12 +38,22 @@ describe('ChannelConnectionRepository', () => {
     await app.init();
     repository = app.get(ChannelConnectionRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(async () => {
     await database.db.delete(channelConnections);
     await database.db.delete(credentials);
     await database.db.insert(credentials).values({
+      businessId,
       id: credentialId,
       type: 'evolution',
       name: 'Evolution da loja',
@@ -59,17 +73,19 @@ describe('ChannelConnectionRepository', () => {
 
     await repository.save(connection);
 
-    expect(await repository.list()).toContainEqual(connection);
+    expect(await repository.list(businessId)).toContainEqual(connection);
   });
 
   it('finds a connection by id', async () => {
     const connection = evolutionConnection();
     await repository.save(connection);
 
-    expect(await repository.findById(connection.id)).toEqual(connection);
+    expect(await repository.findById(businessId, connection.id)).toEqual(
+      connection,
+    );
   });
 
   it('returns null for an unknown id', async () => {
-    expect(await repository.findById(randomUUID())).toBeNull();
+    expect(await repository.findById(businessId, randomUUID())).toBeNull();
   });
 });

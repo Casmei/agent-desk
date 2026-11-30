@@ -3,6 +3,8 @@ import { ConversationNotFoundError } from '../domain/conversation-not-found.erro
 import type { ConversationPort } from './conversation.port.js';
 import { ListConversationOwnerships } from './list-conversation-ownerships.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 describe('ListConversationOwnerships', () => {
   it('fails when the conversation does not exist', async () => {
     const conversations = {
@@ -12,6 +14,7 @@ describe('ListConversationOwnerships', () => {
 
     await expect(
       new ListConversationOwnerships(conversations).execute({
+        businessId,
         conversationId: 'unknown',
       }),
     ).rejects.toBeInstanceOf(ConversationNotFoundError);
