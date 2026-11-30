@@ -80,8 +80,8 @@ function toRow(subscription: EventSubscription): EventSubscriptionRow {
     businessId: subscription.businessId,
     eventType: subscription.eventType,
     action: subscription.action,
-    url: subscription.url,
-    credentialId: subscription.credentialId,
+    settings: subscription.settings,
+    system: subscription.system,
     enabled: subscription.enabled,
     createdAt: subscription.createdAt,
     updatedAt: subscription.updatedAt,
@@ -89,5 +89,14 @@ function toRow(subscription: EventSubscription): EventSubscriptionRow {
 }
 
 function toEntity(row: EventSubscriptionRow): EventSubscription {
-  return new EventSubscription(row);
+  return new EventSubscription({
+    id: row.id,
+    businessId: row.businessId,
+    eventType: row.eventType,
+    settings: row.settings,
+    system: row.system,
+    enabled: row.enabled,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  });
 }

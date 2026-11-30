@@ -8,6 +8,8 @@ export interface ConversationContact {
   address: string;
   /** The profile name the contact shows in the channel, when known. */
   name: string | null;
+  /** The phone number the channel gave, when known (a LID address hides it). */
+  phone: string | null;
 }
 
 @Injectable()
@@ -35,11 +37,15 @@ export class GetConversationContact {
     );
     if (!contact) throw new ConversationNotFoundError(conversationId);
 
-    const { profileName } = contact.channelDetails as { profileName?: string };
+    const { profileName, phone } = contact.channelDetails as {
+      profileName?: string;
+      phone?: string;
+    };
     return {
       id: contact.id,
       address: contact.address,
       name: profileName ?? null,
+      phone: phone ?? null,
     };
   }
 }

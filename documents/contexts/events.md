@@ -51,7 +51,13 @@ Regras:
   - `ConversationHandedOff`: `conversationId`, `channelConnectionId`, `contactId`, `reason` (o motivo da posse) e `summary` (o resumo do agente, ou nulo).
   - `SendingLimitReached`: `channelConnectionId`, `conversationId` e `dailyLimit`.
   - `AgentRunFailed`: `agentRunId`, `conversationId` e `reason` (o erro, por exemplo `LlmProviderUnavailableError`).
-- O tipo de evento e a ação de um ouvinte não mudam depois do cadastro; a URL, a credencial e o ligado/desligado mudam.
+- **Ação `send_channel_message`:** envia o texto do modelo para o número cadastrado (só dígitos, com DDI e DDD), pela conexão da conversa do evento.
+  - O modelo de texto usa variáveis entre chaves duplas: `{{data.<campo>}}` (os dados do evento, por exemplo `{{data.summary}}`), `{{contact.name}}`, `{{contact.phone}}`, `{{type}}` e `{{occurredAt}}`. Uma variável que não existe, ou vazia, vira texto vazio.
+  - A mensagem vai numa conversa com esse número, que nasce com dono humano: assim o agente nunca responde a quem recebe os avisos, o eco é reconhecido e o envio conta no limite diário.
+  - Antes de enviar, confere as travas de envio da conexão (pausa e limite diário). Barrado, nada sai, o bloqueio vai para o log e não há nova tentativa. A lista negra entra no M7.6.
+  - Sem número cadastrado, nada sai e o log registra o motivo.
+- **Aviso de handoff (ouvinte do sistema):** todo negócio nasce com ele: `ConversationHandedOff` → `send_channel_message`, ligado, sem número e com um texto padrão que traz o nome e o telefone do cliente e o resumo. Basta cadastrar o número (`PATCH /event-subscriptions/:id` com `address`) para os avisos começarem. Pode ter número e texto editados e ser desligado; apagar responde `409`.
+- O tipo de evento e a ação de um ouvinte não mudam depois do cadastro; um campo de outra ação na edição responde `400`; a URL, a credencial e o ligado/desligado mudam.
 - O envio da ação `send_channel_message` passa pela lista negra e pelas travas de envio.
 
 ## Eventos que emite / consome

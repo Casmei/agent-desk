@@ -331,10 +331,12 @@ O ouvinte (`EventSubscription`): "quando ocorrer o evento X, execute a ação Y"
 | `id` | `uuid` | uuid v7, gerado no domínio. |
 | `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `event_type` | `text` | O evento (`DomainEvent`), por exemplo `ConversationHandedOff`. Não muda depois de criado. |
-| `action` | `text` | A ação (`SubscriptionAction`). Por enquanto, só `webhook`. Não muda depois de criada. |
-| `url` | `text` | URL que recebe o POST do evento. |
-| `credential_id` | `uuid`, anulável | FK composta para `credentials` (`credential_id, business_id`), `on delete restrict`: a credencial `http_header` enviada como cabeçalho. |
+| `action` | `text` | A ação (`SubscriptionAction`): `webhook` ou `send_channel_message`. Não muda depois de criada. |
+| `settings` | `jsonb` | O que a ação precisa, com o próprio `action` dentro. `webhook`: `{ url, credentialId }`, com a credencial `http_header` enviada como cabeçalho, ou nula. `send_channel_message`: `{ address, textTemplate }`, com o número só em dígitos, ou nulo até ser cadastrado. Fica em `jsonb` para nenhuma coluna ser nula só por causa da ação. |
+| `system` | `boolean` | Ouvinte do sistema: vem com o negócio (o aviso de handoff), pode ser editado e desligado, mas não apagado. |
 | `enabled` | `boolean` | Ouvinte ligado ou desligado. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `event_subscriptions_business_id_event_type_idx`, para achar os ouvintes de um evento no negócio, e `event_subscriptions_credential_id_idx`, para a FK da credencial.
+Índices: `event_subscriptions_business_id_event_type_idx`, para achar os ouvintes de um evento no negócio, e `event_subscriptions_business_id_system_key` (único parcial, `where system`), que garante um só ouvinte do sistema por negócio.
+
+A migration 0030 moveu `url` e `credential_id` para `settings` e criou o aviso de handoff de cada negócio que já existia; a 0031 apagou as duas colunas. A credencial do webhook fica sem FK: apagar uma credencial em uso deixa o webhook sem o cabeçalho.

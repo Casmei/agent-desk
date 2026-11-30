@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
@@ -17,8 +18,26 @@ describe('/event-subscriptions', () => {
   let session: BusinessSession;
 
   // Credentials stay: other test files leave channel connections that point to theirs.
+  // The handoff notice of the business stays too: it comes with the business.
   async function clearTables() {
-    await app.get(DatabaseClient).db.delete(eventSubscriptions);
+    await app
+      .get(DatabaseClient)
+      .db.delete(eventSubscriptions)
+      .where(eq(eventSubscriptions.system, false));
+  }
+
+  function list(cookie = session.cookie) {
+    return request(server)
+      .get('/event-subscriptions')
+      .set('cookie', cookie)
+      .expect(200);
+  }
+
+  async function theHandoffNotice() {
+    const listed = await list();
+    return listed.body.find(
+      (subscription: { system: boolean }) => subscription.system,
+    );
   }
 
   async function aHeaderCredentialId(cookie = session.cookie): Promise<string> {
@@ -77,15 +96,14 @@ describe('/event-subscriptions', () => {
       action: 'webhook',
       url: 'https://n8n.loja.com/webhook/handoff',
       credentialId,
+      address: null,
+      textTemplate: null,
+      system: false,
       enabled: true,
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });
-    const listed = await request(server)
-      .get('/event-subscriptions')
-      .set('cookie', session.cookie)
-      .expect(200);
-    expect(listed.body).toEqual([created.body]);
+    expect((await list()).body).toContainEqual(created.body);
   });
 
   it('turns a subscription off and on', async () => {
@@ -109,11 +127,9 @@ describe('/event-subscriptions', () => {
       .set('cookie', session.cookie)
       .expect(204);
 
-    const listed = await request(server)
-      .get('/event-subscriptions')
-      .set('cookie', session.cookie)
-      .expect(200);
-    expect(listed.body).toEqual([]);
+    expect(
+      (await list()).body.map(({ id }: { id: string }) => id),
+    ).not.toContain(created.body.id);
   });
 
   it('answers 404 for a subscription of another business', async () => {
@@ -125,5 +141,71 @@ describe('/event-subscriptions', () => {
       .set('cookie', session.cookie)
       .send({ enabled: false })
       .expect(404);
+  });
+
+  it('creates a send_channel_message subscription with a text template', async () => {
+    const created = await create({
+      eventType: 'AgentRunFailed',
+      action: 'send_channel_message',
+      address: '5521977776666',
+      textTemplate: 'A Duda falhou: {{data.reason}}',
+    }).expect(201);
+
+    expect(created.body).toMatchObject({
+      action: 'send_channel_message',
+      address: '5521977776666',
+      textTemplate: 'A Duda falhou: {{data.reason}}',
+      url: null,
+      credentialId: null,
+      system: false,
+    });
+  });
+
+  it('comes with the handoff notice of the business, on and without an address', async () => {
+    expect(await theHandoffNotice()).toMatchObject({
+      eventType: 'ConversationHandedOff',
+      action: 'send_channel_message',
+      address: null,
+      textTemplate: expect.stringContaining('{{data.summary}}'),
+      system: true,
+      enabled: true,
+    });
+  });
+
+  it('edits the address and the text of the handoff notice', async () => {
+    const notice = await theHandoffNotice();
+
+    const edited = await request(server)
+      .patch(`/event-subscriptions/${notice.id}`)
+      .set('cookie', session.cookie)
+      .send({
+        address: '5521977776666',
+        textTemplate: 'Corre: {{data.summary}}',
+      })
+      .expect(200);
+
+    expect(edited.body).toMatchObject({
+      address: '5521977776666',
+      textTemplate: 'Corre: {{data.summary}}',
+    });
+  });
+
+  it('refuses to delete the handoff notice', async () => {
+    const notice = await theHandoffNotice();
+
+    await request(server)
+      .delete(`/event-subscriptions/${notice.id}`)
+      .set('cookie', session.cookie)
+      .expect(409);
+  });
+
+  it('refuses a setting of another action', async () => {
+    const notice = await theHandoffNotice();
+
+    await request(server)
+      .patch(`/event-subscriptions/${notice.id}`)
+      .set('cookie', session.cookie)
+      .send({ url: 'https://n8n.loja.com/webhook/handoff' })
+      .expect(400);
   });
 });

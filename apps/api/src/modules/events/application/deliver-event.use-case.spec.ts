@@ -6,6 +6,7 @@ import type {
 import type { DomainEvent } from '../../../shared/events/event-publisher.port.js';
 import { EventSubscription } from '../domain/event-subscription.entity.js';
 import { DeliverEvent } from './deliver-event.use-case.js';
+import type { SendChannelMessage } from './send-channel-message.use-case.js';
 import type { EventSubscriptionPort } from './event-subscription.port.js';
 import type {
   WebhookCaller,
@@ -38,6 +39,7 @@ function deliverWith(
   response: WebhookResponse = { ok: true },
 ) {
   const requests: WebhookRequest[] = [];
+  const channelMessages: EventSubscription[] = [];
   const subscriptions: EventSubscriptionPort = {
     list: async () => [],
     listEnabled: async () => [],
@@ -54,15 +56,22 @@ function deliverWith(
       return response;
     },
   };
+  const sendChannelMessage = {
+    execute: async (sent: EventSubscription) => {
+      channelMessages.push(sent);
+    },
+  } as unknown as SendChannelMessage;
   const deliverEvent = new DeliverEvent(
     subscriptions,
     findCredential,
     webhooks,
+    sendChannelMessage,
   );
   return {
     deliver: () =>
       deliverEvent.execute({ subscriptionId: subscription.id, event }),
     requests,
+    channelMessages,
   };
 }
 
@@ -70,9 +79,11 @@ function aWebhookSubscription(credentialId?: string): EventSubscription {
   return EventSubscription.create({
     businessId,
     eventType: 'ConversationHandedOff',
-    action: 'webhook',
-    url: 'https://n8n.loja.com/webhook/handoff',
-    credentialId,
+    settings: {
+      action: 'webhook',
+      url: 'https://n8n.loja.com/webhook/handoff',
+      credentialId: credentialId ?? null,
+    },
   });
 }
 
@@ -113,5 +124,23 @@ describe('DeliverEvent', () => {
     });
 
     await expect(deliver()).rejects.toThrow('HTTP 500');
+  });
+
+  it('runs a send_channel_message subscription through SendChannelMessage', async () => {
+    const notice = EventSubscription.create({
+      businessId,
+      eventType: 'ConversationHandedOff',
+      settings: {
+        action: 'send_channel_message',
+        address: '5521977776666',
+        textTemplate: '{{data.summary}}',
+      },
+    });
+    const { deliver, requests, channelMessages } = deliverWith(notice);
+
+    await deliver();
+
+    expect(channelMessages).toEqual([notice]);
+    expect(requests).toEqual([]);
   });
 });

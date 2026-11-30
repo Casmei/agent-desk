@@ -3,6 +3,7 @@ import { FindCredential } from '../../credentials/application/find-credential.us
 import type { EventSubscription } from '../domain/event-subscription.entity.js';
 import type { EventDeliveryJob } from './event-delivery.port.js';
 import { EventSubscriptionPort } from './event-subscription.port.js';
+import { SendChannelMessage } from './send-channel-message.use-case.js';
 import { WebhookCaller } from './webhook-caller.port.js';
 
 /** Runs one subscription for one event; a failure throws so the queue tries again. */
@@ -14,6 +15,7 @@ export class DeliverEvent {
     private readonly subscriptions: EventSubscriptionPort,
     private readonly findCredential: FindCredential,
     private readonly webhooks: WebhookCaller,
+    private readonly sendChannelMessage: SendChannelMessage,
   ) {}
 
   async execute({ subscriptionId, event }: EventDeliveryJob): Promise<void> {
@@ -23,9 +25,14 @@ export class DeliverEvent {
     );
     // Removed after the event was spread: nobody wants it anymore.
     if (!subscription) return;
+    const { settings } = subscription;
+    if (settings.action === 'send_channel_message') {
+      await this.sendChannelMessage.execute(subscription, event);
+      return;
+    }
 
     const response = await this.webhooks.post({
-      url: subscription.url,
+      url: settings.url,
       headers: await this.headersOf(subscription),
       body: {
         id: event.id,
@@ -47,10 +54,11 @@ export class DeliverEvent {
   private async headersOf(
     subscription: EventSubscription,
   ): Promise<Record<string, string>> {
-    if (!subscription.credentialId) return {};
+    const { settings } = subscription;
+    if (settings.action !== 'webhook' || !settings.credentialId) return {};
     const credential = await this.findCredential.execute({
       businessId: subscription.businessId,
-      credentialId: subscription.credentialId,
+      credentialId: settings.credentialId,
       type: 'http_header',
     });
     if (!credential) return {};

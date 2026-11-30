@@ -22,11 +22,12 @@ export class CreateEventSubscription {
 
   async execute(input: NewEventSubscription): Promise<EventSubscriptionOutput> {
     const subscription = EventSubscription.create(input);
-    if (subscription.credentialId) {
+    const { settings } = subscription;
+    if (settings.action === 'webhook' && settings.credentialId) {
       await ensureHeaderCredential(
         this.findCredential,
         subscription.businessId,
-        subscription.credentialId,
+        settings.credentialId,
       );
     }
 

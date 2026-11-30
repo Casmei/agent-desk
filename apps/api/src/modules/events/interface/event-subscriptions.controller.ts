@@ -1,5 +1,7 @@
 import {
+  BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -12,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -29,6 +32,8 @@ import { RemoveEventSubscription } from '../application/remove-event-subscriptio
 import { UpdateEventSubscription } from '../application/update-event-subscription.use-case.js';
 import { EventSubscriptionNotFoundError } from '../domain/event-subscription-not-found.error.js';
 import { SubscriptionCredentialNotFoundError } from '../domain/subscription-credential-not-found.error.js';
+import { SubscriptionSettingsMismatchError } from '../domain/subscription-settings-mismatch.error.js';
+import { SystemSubscriptionRemovalError } from '../domain/system-subscription-removal.error.js';
 import {
   CreateEventSubscriptionDto,
   EventSubscriptionResponseDto,
@@ -73,9 +78,18 @@ export class EventSubscriptionsController {
       return await this.createEventSubscription.execute({
         businessId,
         eventType: dto.eventType,
-        action: dto.action,
-        url: dto.url,
-        credentialId: dto.credentialId,
+        settings:
+          dto.action === 'webhook'
+            ? {
+                action: 'webhook',
+                url: dto.url ?? '',
+                credentialId: dto.credentialId ?? null,
+              }
+            : {
+                action: 'send_channel_message',
+                address: dto.address ?? null,
+                textTemplate: dto.textTemplate ?? '',
+              },
         enabled: dto.enabled,
       });
     } catch (error) {
@@ -89,7 +103,9 @@ export class EventSubscriptionsController {
       'Atualiza os campos informados do ouvinte, inclusive ligar e desligar',
   })
   @ApiOkResponse({ type: EventSubscriptionResponseDto })
-  @ApiBadRequestResponse({ description: 'Corpo inválido.' })
+  @ApiBadRequestResponse({
+    description: 'Corpo inválido, ou um campo de outra ação.',
+  })
   @ApiNotFoundResponse({
     description: 'Ouvinte ou credencial não encontrados.',
   })
@@ -104,6 +120,8 @@ export class EventSubscriptionsController {
         subscriptionId,
         url: dto.url,
         credentialId: dto.credentialId,
+        address: dto.address,
+        textTemplate: dto.textTemplate,
         enabled: dto.enabled,
       });
     } catch (error) {
@@ -116,6 +134,9 @@ export class EventSubscriptionsController {
   @ApiOperation({ summary: 'Remove o ouvinte' })
   @ApiNoContentResponse({ description: 'Ouvinte removido.' })
   @ApiNotFoundResponse({ description: 'Ouvinte não encontrado.' })
+  @ApiConflictResponse({
+    description: 'Ouvinte do sistema: pode ser desligado, não apagado.',
+  })
   async remove(
     @CurrentBusiness() businessId: string,
     @Param('subscriptionId', ParseUUIDPipe) subscriptionId: string,
@@ -137,6 +158,12 @@ function toHttpError(error: unknown): unknown {
     error instanceof SubscriptionCredentialNotFoundError
   ) {
     return new NotFoundException(error.message);
+  }
+  if (error instanceof SubscriptionSettingsMismatchError) {
+    return new BadRequestException(error.message);
+  }
+  if (error instanceof SystemSubscriptionRemovalError) {
+    return new ConflictException(error.message);
   }
   return error;
 }

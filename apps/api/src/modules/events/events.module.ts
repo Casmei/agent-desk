@@ -2,7 +2,11 @@ import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { env } from '../../shared/config/env.js';
 import { DOMAIN_EVENTS_QUEUE } from '../../shared/events/event-publisher.port.js';
+import { ConversationsModule } from '../conversations/conversations.module.js';
 import { CredentialsModule } from '../credentials/credentials.module.js';
+import { SendingGuardsModule } from '../sending-guards/sending-guards.module.js';
+import { CreateHandoffNotice } from './application/create-handoff-notice.use-case.js';
+import { SendChannelMessage } from './application/send-channel-message.use-case.js';
 import { CreateEventSubscription } from './application/create-event-subscription.use-case.js';
 import { DeliverEvent } from './application/deliver-event.use-case.js';
 import {
@@ -24,7 +28,9 @@ import { EventSubscriptionsController } from './interface/event-subscriptions.co
 
 @Module({
   imports: [
+    ConversationsModule,
     CredentialsModule,
+    SendingGuardsModule,
     BullModule.registerQueue(
       { name: DOMAIN_EVENTS_QUEUE },
       { name: EVENT_DELIVERIES_QUEUE },
@@ -38,6 +44,8 @@ import { EventSubscriptionsController } from './interface/event-subscriptions.co
     RemoveEventSubscription,
     ScheduleEventDeliveries,
     DeliverEvent,
+    SendChannelMessage,
+    CreateHandoffNotice,
     DomainEventsConsumer,
     EventDeliveriesConsumer,
     { provide: EventSubscriptionPort, useClass: EventSubscriptionRepository },
@@ -47,5 +55,6 @@ import { EventSubscriptionsController } from './interface/event-subscriptions.co
       useFactory: () => new HttpWebhookCaller(env.EVENT_WEBHOOK_TIMEOUT_MS),
     },
   ],
+  exports: [CreateHandoffNotice],
 })
 export class EventsModule {}

@@ -22,8 +22,7 @@ function aWebhookSubscription(url: string): EventSubscription {
   return EventSubscription.create({
     businessId,
     eventType: 'ConversationHandedOff',
-    action: 'webhook',
-    url,
+    settings: { action: 'webhook', url, credentialId: null },
   });
 }
 

@@ -28,6 +28,7 @@ import { MarkConversationRead } from './application/mark-conversation-read.use-c
 import { ReleaseConversation } from './application/release-conversation.use-case.js';
 import { RecordMessageDelivery } from './application/record-message-delivery.use-case.js';
 import { SendConversationMessage } from './application/send-conversation-message.use-case.js';
+import { SendMessageToAddress } from './application/send-message-to-address.use-case.js';
 import { ContactRepository } from './infrastructure/contact.repository.js';
 import { ConversationRepository } from './infrastructure/conversation.repository.js';
 import { MessageDeliveryQueue } from './infrastructure/message-delivery.queue.js';
@@ -54,6 +55,7 @@ import { ConversationsController } from './interface/conversations.controller.js
     HandOffConversation,
     MarkConversationRead,
     SendConversationMessage,
+    SendMessageToAddress,
     ListConversations,
     GetConversation,
     ListConversationMessages,
@@ -83,6 +85,7 @@ import { ConversationsController } from './interface/conversations.controller.js
     ListConversationHistory,
     ShowTyping,
     SendConversationMessage,
+    SendMessageToAddress,
     GetConversationDestination,
     GetConversationContact,
     CountAgentMessagesSince,

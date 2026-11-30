@@ -32,6 +32,7 @@ export class UpdateEventSubscription {
       subscriptionId,
     );
     if (!subscription) throw new EventSubscriptionNotFoundError(subscriptionId);
+    const updated = subscription.update(changes);
     if (changes.credentialId) {
       await ensureHeaderCredential(
         this.findCredential,
@@ -40,7 +41,6 @@ export class UpdateEventSubscription {
       );
     }
 
-    const updated = subscription.update(changes);
     await this.subscriptions.save(updated);
     return toEventSubscriptionOutput(updated);
   }
