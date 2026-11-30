@@ -143,8 +143,7 @@ function ConversationRow({
       search={(previous) => previous}
       className={cn(
         'flex gap-3 rounded-lg p-3 hover:bg-muted/60',
-        (conversation.unread || conversationId === conversation.id) &&
-          'bg-[#F3F6FB] hover:bg-[#F3F6FB]',
+        conversationId === conversation.id && 'bg-[#F3F6FB] hover:bg-[#F3F6FB]',
       )}
     >
       <Avatar name={name} className="size-10 text-xs" />
