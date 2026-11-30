@@ -180,8 +180,15 @@
     {
       "idx": 25,
       "version": "7",
-      "when": 1796068534388,
-      "tag": "0025_add_conversation_reads",
+      "when": 1796067864929,
+      "tag": "0025_message_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796068958918,
+      "tag": "0026_add_conversation_reads",
       "breakpoints": true
     }
   ]

@@ -28,12 +28,14 @@ const history: ContextMessage[] = [
     author: 'contact',
     content: '3',
     isAudio: false,
+    isImage: false,
     sentAt: new Date('2026-11-29T21:25:16Z'),
   },
   {
     author: 'agent',
     content: 'O que tenho agora é o Realme C71 128GB.',
     isAudio: false,
+    isImage: false,
     sentAt: new Date('2026-11-29T21:25:35Z'),
   },
 ];
@@ -58,6 +60,28 @@ describe('AgentContext', () => {
       },
       { kind: 'reply', text: 'O que tenho agora é o Realme C71 128GB.' },
     ]);
+  });
+
+  it('shows an image sent in the conversation as a note before its caption', () => {
+    const context = AgentContext.build({
+      agent,
+      skills: [],
+      history: [
+        {
+          author: 'agent',
+          content: '📱 Realme C71 128gb',
+          isAudio: false,
+          isImage: true,
+          sentAt: new Date('2026-11-29T21:25:35Z'),
+        },
+      ],
+      toolCalls: [],
+    });
+
+    expect(context.entries.at(-1)).toEqual({
+      kind: 'reply',
+      text: '[foto enviada] 📱 Realme C71 128gb',
+    });
   });
 
   it('gives a failed tool call the error result the model got at call time', () => {

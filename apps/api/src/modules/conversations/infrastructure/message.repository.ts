@@ -23,7 +23,12 @@ import {
   MessagePort,
 } from '../application/message.port.js';
 import { AUDIO_CONTENT, type Message } from '../domain/message.entity.js';
-import { contacts, conversations, messages } from './conversations.schema.js';
+import {
+  attachments,
+  contacts,
+  conversations,
+  messages,
+} from './conversations.schema.js';
 
 type MessageRow = typeof messages.$inferSelect;
 
@@ -32,14 +37,28 @@ export class MessageRepository implements MessagePort {
   constructor(private readonly database: DatabaseClient) {}
 
   async addIfAbsent(message: Message): Promise<boolean> {
-    const inserted = await this.database.db
-      .insert(messages)
-      .values(toRow(message))
-      .onConflictDoNothing({
-        target: [messages.channelConnectionId, messages.externalId],
-      })
-      .returning({ id: messages.id });
-    return inserted.length > 0;
+    return this.database.db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(messages)
+        .values(toRow(message))
+        .onConflictDoNothing({
+          target: [messages.channelConnectionId, messages.externalId],
+        })
+        .returning({ id: messages.id });
+      if (inserted.length === 0) return false;
+
+      if (message.attachment) {
+        await tx.insert(attachments).values({
+          id: message.attachment.id,
+          businessId: message.businessId,
+          messageId: message.id,
+          fileType: message.attachment.fileType,
+          externalUrl: message.attachment.externalUrl,
+          createdAt: message.createdAt,
+        });
+      }
+      return true;
+    });
   }
 
   async hasExternalId(
@@ -145,8 +164,10 @@ export class MessageRepository implements MessagePort {
         author: messages.author,
         content: messages.content,
         sentAt: messages.sentAt,
+        attachmentId: attachments.id,
       })
       .from(messages)
+      .leftJoin(attachments, eq(attachments.messageId, messages.id))
       .where(
         and(
           eq(messages.businessId, businessId),
@@ -156,9 +177,11 @@ export class MessageRepository implements MessagePort {
       )
       .orderBy(desc(messages.sentAt), desc(messages.id))
       .limit(limit);
-    return latestFirst.reverse().map((message) => ({
+    return latestFirst.reverse().map(({ attachmentId, ...message }) => ({
       ...message,
       isAudio: message.content === AUDIO_CONTENT,
+      // Images are the only attachment type so far.
+      isImage: attachmentId !== null,
     }));
   }
 

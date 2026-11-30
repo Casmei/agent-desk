@@ -42,6 +42,7 @@ Entidades tracejadas pertencem a outro contexto.
 - **`Conversation`**: a thread entre uma conexão e um contato. Tem um dono da conversa atual.
 - **`Message`**: uma mensagem da conversa, com direção e autor.
 - **`MessageAuthor`**: `contact`, `agent` ou `human`.
+- **`MessageAttachment`**: o arquivo enviado com a mensagem (por enquanto, só imagem), com a URL de onde ele saiu.
 - **`ConversationOwner`**: quem está no comando agora, um agente ou humano.
 - **`ConversationOwnership`**: o período em que um dono está no comando. A posse aberta é a do dono atual; as fechadas formam o histórico de quem atendeu a conversa ([ADR 0023](../../tech-docs/decisions/0023-conversation-ownership-history.md)).
 - **`HumanTakeover`**: handoff disparado porque o humano falou na conversa.
@@ -54,6 +55,7 @@ Regras:
 - A `Message` guarda a direção (`MessageDirection`) e o autor (`MessageAuthor`), sempre coerentes entre si, e a hora do envio no canal (`sentAt`), que dá a ordem da conversa mesmo quando os webhooks chegam atrasados.
 - **Enviar uma mensagem** ([ADR 0022](../../tech-docs/decisions/0022-conversation-records-queue-delivers.md)): a conversa grava a mensagem de saída (`outbound`) com `status = pending` e agenda a entrega na fila. O canal entrega e devolve o resultado: `sent`, com o id externo, ou `failed`. Pela API de gestão, o humano envia em `POST /conversations/:conversationId/messages`, com o autor `human`; no M3, o agente usa o mesmo caminho.
 - O conteúdo é o texto que foi escrito. A mensagem de áudio é gravada com o conteúdo fixo `[mensagem em áudio]`, porque no MVP o áudio não é baixado nem transcrito.
+- **Anexo:** uma mensagem enviada pode levar uma imagem (`MessageAttachment`). O conteúdo é a legenda. O anexo é gravado junto com a mensagem e guarda a URL de onde a imagem foi enviada, sem cópia do arquivo. A decisão está na [ADR 0031](../../tech-docs/decisions/0031-message-attachments.md).
 - O `Contact` é **único por conexão e endereço**, e a `Conversation` é **única por conexão e contato**. Uma mensagem de um endereço novo cria os dois; as seguintes reutilizam. Dois webhooks simultâneos do mesmo endereço não duplicam nada.
 - A mensagem do próprio número (`own_message`) chega a este contexto pelo caso de uso `RecognizeEcho`: se a conexão já tem uma mensagem com o mesmo id externo, ela é o eco de uma mensagem enviada pelo sistema e é ignorada. Se o eco chega antes de o id externo ser gravado, ele é reconhecido pela mensagem de saída ainda `pending` com o mesmo texto para o mesmo contato. A que não é eco é a fala do humano e vai ao `RecordInboundMessage` com autor `human`.
 - O dono da conversa nova é configurável (agente ou humano). O padrão é o agente, se houver um agente configurado; senão, humano. Assim, o dono sempre é alguém que existe, e as conversas anteriores ao primeiro agente (M3) ficam com o humano até ele devolvê-las. A configuração é o campo `takesNewConversations` do agente (padrão `true`): desligado, as conversas novas nascem com humano. Trocar a configuração não muda as conversas existentes.
@@ -81,8 +83,8 @@ Regras:
 
 ## Configuráveis
 
-| Item | Padrão |
-|---|---|
+| Item                                         | Padrão                                                 |
+| -------------------------------------------- | ------------------------------------------------------ |
 | Dono de uma conversa nova (agente ou humano) | agente, se houver um agente configurado; senão, humano |
 
 O tempo da `DebounceWindow` não é configurado aqui: no MVP é um padrão fixo de 8 s (ver [agente](agent.md)).

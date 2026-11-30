@@ -90,6 +90,26 @@ describe('SendConversationMessage', () => {
     expect(output).toMatchObject({ id: added[0]?.id, status: 'pending' });
   });
 
+  it('records the image of the message, with the text as its caption', async () => {
+    const { send, added } = sendWith(conversation);
+
+    await send.execute({
+      businessId,
+      conversationId: conversation.id,
+      author: 'agent',
+      text: '📱 Realme C71 128gb',
+      image: { url: 'https://fotos.loja.com/realme-c71.jpeg' },
+    });
+
+    expect(added[0]).toMatchObject({
+      content: '📱 Realme C71 128gb',
+      attachment: {
+        fileType: 'image',
+        externalUrl: 'https://fotos.loja.com/realme-c71.jpeg',
+      },
+    });
+  });
+
   it('fails when the conversation does not exist', async () => {
     const { send, added, scheduled } = sendWith(null);
 
