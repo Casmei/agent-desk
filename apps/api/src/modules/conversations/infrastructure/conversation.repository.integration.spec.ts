@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { DatabaseModule } from '../../../shared/database/database.module.js';
@@ -16,9 +17,12 @@ import { ConversationRepository } from './conversation.repository.js';
 import {
   contacts,
   conversationOwners,
+  conversationReads,
   conversations,
+  messages,
 } from './conversations.schema.js';
 import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+import { users } from '../../users/infrastructure/users.schema.js';
 
 const businessId = '00000000-0000-7000-8000-00000000b001';
 
@@ -29,6 +33,9 @@ describe('ConversationRepository', () => {
   let database: DatabaseClient;
 
   async function clearTables() {
+    await database.db.delete(conversationReads);
+    await database.db.delete(messages);
+    await database.db.delete(users).where(eq(users.businessId, businessId));
     await database.db.delete(conversationOwners);
     await database.db.delete(conversations);
     await database.db.delete(contacts);
@@ -70,6 +77,72 @@ describe('ConversationRepository', () => {
         channelDetails: { channel: 'whatsapp' },
       }),
     );
+  }
+
+  async function aUser(): Promise<string> {
+    const id = randomUUIDv7();
+    const now = new Date();
+    await database.db.insert(users).values({
+      id,
+      businessId,
+      name: 'Ana',
+      email: `ana-${id}@loja.com`,
+      passwordHash: 'fake-hash',
+      createdAt: now,
+      updatedAt: now,
+    });
+    return id;
+  }
+
+  /** Stores a conversation with one contact message, sent at the given time. */
+  async function aConversationWithMessageAt(sentAt: Date): Promise<string> {
+    const contact = await aContact();
+    const started = await repository.addIfAbsent(
+      Conversation.start({
+        businessId,
+        channelConnectionId: contact.channelConnectionId,
+        contactId: contact.id,
+        owner: { type: 'human' },
+        lastMessageAt: sentAt,
+      }),
+    );
+    await aMessageAt(started.id, contact.channelConnectionId, sentAt);
+    return started.id;
+  }
+
+  async function aMessageAt(
+    conversationId: string,
+    channelConnectionId: string,
+    sentAt: Date,
+  ) {
+    const now = new Date();
+    await database.db.insert(messages).values({
+      id: randomUUIDv7(),
+      businessId,
+      channelConnectionId,
+      conversationId,
+      externalId: randomUUIDv7(),
+      direction: 'inbound',
+      author: 'contact',
+      status: 'received',
+      content: 'Oi',
+      sentAt,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await repository.touch(businessId, conversationId, sentAt);
+  }
+
+  async function isUnreadFor(userId: string, conversationId: string) {
+    const items = await repository.list({
+      businessId,
+      userId,
+      search: null,
+      owner: null,
+      before: null,
+      limit: 10,
+    });
+    return items.find((item) => item.id === conversationId)?.unread;
   }
 
   beforeAll(async () => {
@@ -240,5 +313,82 @@ describe('ConversationRepository', () => {
 
     const [row] = await database.db.select().from(conversations);
     expect(row?.lastMessageAt).toEqual(latest);
+  });
+
+  it('keeps one read per user and conversation, at the latest time', async () => {
+    const userId = await aUser();
+    const conversationId = await aConversationWithMessageAt(
+      new Date('2026-11-30T16:07:00Z'),
+    );
+    const latest = new Date('2026-11-30T16:20:00Z');
+
+    await repository.markRead(
+      businessId,
+      conversationId,
+      userId,
+      new Date('2026-11-30T16:10:00Z'),
+    );
+    await repository.markRead(businessId, conversationId, userId, latest);
+
+    const reads = await database.db.select().from(conversationReads);
+    expect(reads).toMatchObject([{ conversationId, userId, readAt: latest }]);
+  });
+
+  it('lists a conversation as unread until the user reads it', async () => {
+    const userId = await aUser();
+    const conversationId = await aConversationWithMessageAt(
+      new Date('2026-11-30T16:07:00Z'),
+    );
+
+    expect(await isUnreadFor(userId, conversationId)).toBe(true);
+
+    await repository.markRead(
+      businessId,
+      conversationId,
+      userId,
+      new Date('2026-11-30T16:10:00Z'),
+    );
+
+    expect(await isUnreadFor(userId, conversationId)).toBe(false);
+  });
+
+  it('lists a read conversation as unread again when a message arrives after the read', async () => {
+    const userId = await aUser();
+    const conversationId = await aConversationWithMessageAt(
+      new Date('2026-11-30T16:07:00Z'),
+    );
+    await repository.markRead(
+      businessId,
+      conversationId,
+      userId,
+      new Date('2026-11-30T16:10:00Z'),
+    );
+    const [conversation] = await database.db.select().from(conversations);
+
+    await aMessageAt(
+      conversationId,
+      conversation?.channelConnectionId ?? '',
+      new Date('2026-11-30T16:12:00Z'),
+    );
+
+    expect(await isUnreadFor(userId, conversationId)).toBe(true);
+  });
+
+  it('keeps the read of each user apart', async () => {
+    const ana = await aUser();
+    const bruno = await aUser();
+    const conversationId = await aConversationWithMessageAt(
+      new Date('2026-11-30T16:07:00Z'),
+    );
+
+    await repository.markRead(
+      businessId,
+      conversationId,
+      ana,
+      new Date('2026-11-30T16:10:00Z'),
+    );
+
+    expect(await isUnreadFor(ana, conversationId)).toBe(false);
+    expect(await isUnreadFor(bruno, conversationId)).toBe(true);
   });
 });

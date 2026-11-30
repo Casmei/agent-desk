@@ -176,6 +176,13 @@
       "when": 1796009449656,
       "tag": "0024_add_business_foreign_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796068534388,
+      "tag": "0025_add_conversation_reads",
+      "breakpoints": true
     }
   ]
 }

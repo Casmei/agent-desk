@@ -6,6 +6,7 @@ import {
   desc,
   eq,
   exists,
+  gte,
   isNull,
   lt,
   or,
@@ -15,6 +16,7 @@ import {
 } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import {
+  type ConversationListItem,
   type ConversationSummary,
   type ConversationListQuery,
   type ConversationOwnershipEntry,
@@ -28,6 +30,7 @@ import { AUDIO_CONTENT } from '../domain/message.entity.js';
 import {
   contacts,
   conversationOwners,
+  conversationReads,
   conversations,
   messages,
 } from './conversations.schema.js';
@@ -173,7 +176,7 @@ export class ConversationRepository implements ConversationPort {
       );
   }
 
-  list(query: ConversationListQuery): Promise<ConversationSummary[]> {
+  list(query: ConversationListQuery): Promise<ConversationListItem[]> {
     return this.summaries(
       and(
         eq(conversations.businessId, query.businessId),
@@ -190,6 +193,7 @@ export class ConversationRepository implements ConversationPort {
         query.search ? this.matches(query.search) : undefined,
       ),
       query.limit,
+      this.unreadBy(query.userId),
     );
   }
 
@@ -197,11 +201,38 @@ export class ConversationRepository implements ConversationPort {
     businessId: string,
     id: string,
   ): Promise<ConversationSummary | null> {
-    const [summary] = await this.summaries(
+    const [found] = await this.summaries(
       and(eq(conversations.businessId, businessId), eq(conversations.id, id)),
       1,
+      sql<boolean>`false`,
     );
-    return summary ?? null;
+    if (!found) return null;
+    const { unread: _unread, ...summary } = found;
+    return summary;
+  }
+
+  async markRead(
+    businessId: string,
+    conversationId: string,
+    userId: string,
+    readAt: Date,
+  ): Promise<void> {
+    const now = new Date();
+    await this.database.db
+      .insert(conversationReads)
+      .values({
+        id: randomUUIDv7(),
+        businessId,
+        conversationId,
+        userId,
+        readAt,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [conversationReads.conversationId, conversationReads.userId],
+        set: { readAt, updatedAt: now },
+      });
   }
 
   async ownershipsOf(
@@ -228,7 +259,8 @@ export class ConversationRepository implements ConversationPort {
   private async summaries(
     where: SQL | undefined,
     limit: number,
-  ): Promise<ConversationSummary[]> {
+    unread: SQL<boolean>,
+  ): Promise<ConversationListItem[]> {
     const lastMessage = this.database.db
       .select({
         author: messages.author,
@@ -253,6 +285,7 @@ export class ConversationRepository implements ConversationPort {
           status: lastMessage.status,
           sentAt: lastMessage.sentAt,
         },
+        unread,
       })
       .from(conversations)
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))
@@ -282,7 +315,24 @@ export class ConversationRepository implements ConversationPort {
         isAudio: row.lastMessage.content === AUDIO_CONTENT,
       },
       owner: ownerOf(row.owner),
+      unread: row.unread,
     }));
+  }
+
+  /** Unread: the user never read the conversation, or a message arrived after their read. */
+  private unreadBy(userId: string): SQL<boolean> {
+    return sql<boolean>`not ${exists(
+      this.database.db
+        .select({ id: conversationReads.id })
+        .from(conversationReads)
+        .where(
+          and(
+            eq(conversationReads.conversationId, conversations.id),
+            eq(conversationReads.userId, userId),
+            gte(conversationReads.readAt, conversations.lastMessageAt),
+          ),
+        ),
+    )}`;
   }
 
   private matches(search: string): SQL | undefined {

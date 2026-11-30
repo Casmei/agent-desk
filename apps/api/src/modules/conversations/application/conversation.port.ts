@@ -13,6 +13,8 @@ export interface ConversationListCursor {
 
 export interface ConversationListQuery {
   businessId: string;
+  /** The user whose reads decide which conversations are unread. */
+  userId: string;
   /** Matches the contact's name, phone or address, or the text of any message, ignoring case and accents. */
   search: string | null;
   owner: ConversationOwner['type'] | null;
@@ -38,6 +40,11 @@ export interface ConversationSummary {
     sentAt: Date;
   };
   owner: ConversationOwner;
+}
+
+/** A conversation in the inbox list, with whether the user has a message they have not read. */
+export interface ConversationListItem extends ConversationSummary {
+  unread: boolean;
 }
 
 /** An ownership of the history: closed ones have `endedAt`; the open one, the current owner, has null. */
@@ -79,11 +86,18 @@ export abstract class ConversationPort {
     sentAt: Date,
   ): Promise<void>;
   /** Conversations by their last message, newest first. */
-  abstract list(query: ConversationListQuery): Promise<ConversationSummary[]>;
+  abstract list(query: ConversationListQuery): Promise<ConversationListItem[]>;
   abstract findSummary(
     businessId: string,
     id: string,
   ): Promise<ConversationSummary | null>;
+  /** Records when the user read the conversation, replacing their previous read. */
+  abstract markRead(
+    businessId: string,
+    conversationId: string,
+    userId: string,
+    readAt: Date,
+  ): Promise<void>;
   /** Every ownership of the conversation, oldest first. */
   abstract ownershipsOf(
     businessId: string,

@@ -1,13 +1,16 @@
 import {
   Controller,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Post,
   Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -22,6 +25,7 @@ import type {
 import { GetConversation } from '../application/get-conversation.use-case.js';
 import { ListConversationOwnerships } from '../application/list-conversation-ownerships.use-case.js';
 import { ListConversations } from '../application/list-conversations.use-case.js';
+import { MarkConversationRead } from '../application/mark-conversation-read.use-case.js';
 import { ConversationNotFoundError } from '../domain/conversation-not-found.error.js';
 import {
   ConversationListPageResponseDto,
@@ -31,6 +35,7 @@ import {
 } from './conversation.dto.js';
 import { encodeCursor, positionOf } from './page.dto.js';
 import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
+import { CurrentUserId } from '../../../shared/auth/current-user-id.decorator.js';
 
 @ApiTags('conversations')
 @ApiSecurity('access-token')
@@ -43,6 +48,7 @@ export class ConversationsController {
     private readonly listConversations: ListConversations,
     private readonly getConversation: GetConversation,
     private readonly listConversationOwnerships: ListConversationOwnerships,
+    private readonly markConversationRead: MarkConversationRead,
   ) {}
 
   @Get()
@@ -54,11 +60,13 @@ export class ConversationsController {
   @ApiBadRequestResponse({ description: 'Filtro, limite ou cursor inválido.' })
   async list(
     @CurrentBusiness() businessId: string,
+    @CurrentUserId() userId: string,
     @Query() query: ListConversationsQueryDto,
   ): Promise<ConversationListPageResponseDto> {
     const before = positionOf(query.cursor);
     const page = await this.listConversations.execute({
       businessId,
+      userId,
       search: query.q ?? null,
       owner: query.owner ?? null,
       before: before && { lastMessageAt: before.at, id: before.id },
@@ -83,6 +91,29 @@ export class ConversationsController {
   ): Promise<ConversationSummary> {
     try {
       return await this.getConversation.execute({ businessId, conversationId });
+    } catch (error) {
+      throw notFoundOr(error);
+    }
+  }
+
+  @Post(':conversationId/read')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Marca a conversa como lida pelo usuário logado, até agora',
+  })
+  @ApiNoContentResponse({ description: 'Conversa marcada como lida.' })
+  @ApiNotFoundResponse({ description: 'Conversa não encontrada.' })
+  async markRead(
+    @CurrentBusiness() businessId: string,
+    @CurrentUserId() userId: string,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+  ): Promise<void> {
+    try {
+      await this.markConversationRead.execute({
+        businessId,
+        conversationId,
+        userId,
+      });
     } catch (error) {
       throw notFoundOr(error);
     }

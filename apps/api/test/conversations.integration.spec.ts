@@ -195,6 +195,7 @@ describe('reading conversations', () => {
         sentAt: '2026-11-29T14:32:00.000Z',
       },
       owner: { type: 'human' },
+      unread: true,
     });
     expect(response.body.nextCursor).toBeNull();
   });

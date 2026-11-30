@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  ConversationSummary,
+  ConversationListItem,
   ConversationPort,
 } from './conversation.port.js';
 import { ListConversations } from './list-conversations.use-case.js';
 
 const businessId = '00000000-0000-7000-8000-00000000b001';
 
-function anItem(id: string, lastMessageAt: string): ConversationSummary {
+function anItem(id: string, lastMessageAt: string): ConversationListItem {
   return {
     id,
     channelConnectionId: '00000000-0000-7000-8000-000000000001',
@@ -25,10 +25,11 @@ function anItem(id: string, lastMessageAt: string): ConversationSummary {
       sentAt: new Date(lastMessageAt),
     },
     owner: { type: 'human' },
+    unread: false,
   };
 }
 
-function listWith(stored: ConversationSummary[]) {
+function listWith(stored: ConversationListItem[]) {
   const conversations: ConversationPort = {
     findById: async () => null,
     findByContact: async () => null,
@@ -39,6 +40,7 @@ function listWith(stored: ConversationSummary[]) {
     touch: async () => {},
     list: async (query) => stored.slice(0, query.limit),
     findSummary: async () => null,
+    markRead: async () => {},
     ownershipsOf: async () => [],
   };
   return { list: new ListConversations(conversations) };
@@ -46,6 +48,7 @@ function listWith(stored: ConversationSummary[]) {
 
 const firstPage = {
   businessId,
+  userId: '00000000-0000-7000-8000-0000000000c1',
   search: null,
   owner: null,
   before: null,

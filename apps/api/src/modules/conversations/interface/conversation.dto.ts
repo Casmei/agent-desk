@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import type {
+  ConversationListItem,
   ConversationOwnershipEntry,
   ConversationSummary,
 } from '../application/conversation.port.js';
@@ -91,9 +92,20 @@ export class ConversationSummaryResponseDto implements ConversationSummary {
   owner!: ConversationOwner;
 }
 
+export class ConversationListItemResponseDto
+  extends ConversationSummaryResponseDto
+  implements ConversationListItem
+{
+  @ApiProperty({
+    description:
+      'Verdadeiro se o usuário nunca leu a conversa ou se chegou mensagem depois da leitura.',
+  })
+  unread!: boolean;
+}
+
 export class ConversationListPageResponseDto {
-  @ApiProperty({ type: [ConversationSummaryResponseDto] })
-  items!: ConversationSummaryResponseDto[];
+  @ApiProperty({ type: [ConversationListItemResponseDto] })
+  items!: ConversationListItemResponseDto[];
 
   @ApiProperty({
     type: String,

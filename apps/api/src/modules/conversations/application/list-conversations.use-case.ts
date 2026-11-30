@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   type ConversationListCursor,
-  type ConversationSummary,
+  type ConversationListItem,
   type ConversationListQuery,
   ConversationPort,
 } from './conversation.port.js';
@@ -9,7 +9,7 @@ import {
 export type ListConversationsInput = ConversationListQuery;
 
 export interface ConversationListPage {
-  items: ConversationSummary[];
+  items: ConversationListItem[];
   /** Null on the last page. */
   nextCursor: ConversationListCursor | null;
 }
