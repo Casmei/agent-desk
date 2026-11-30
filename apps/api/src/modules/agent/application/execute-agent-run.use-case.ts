@@ -98,11 +98,7 @@ export class ExecuteAgentRun {
     const text = await this.reply(run, agent);
     if (text === null) return this.discard(run, 'max_iterations_reached');
 
-    const interruptions = await this.agentRuns.consecutiveSupersededOf(
-      run.businessId,
-      run.conversationId,
-    );
-    const interruptible = interruptions < agent.maxInterruptions;
+    const interruptible = await this.canBeInterrupted(run, agent);
     if (interruptible && (await this.hasNewContactMessage(run))) {
       return this.discard(run, 'superseded_by_new_message');
     }
@@ -127,17 +123,32 @@ export class ExecuteAgentRun {
     return { outcome: 'replied', text };
   }
 
+  /** Whether a newer contact message may still replace this reply (REQ-AG-06 interruption limit). */
+  private async canBeInterrupted(
+    run: AgentRun,
+    agent: Agent,
+  ): Promise<boolean> {
+    const interruptions = await this.agentRuns.consecutiveSupersededOf(
+      run.businessId,
+      run.conversationId,
+    );
+    return interruptions < agent.maxInterruptions;
+  }
+
+  private async llmCredentialOf(agent: Agent) {
+    if (!agent.credentialId) throw new LlmCredentialMissingError(agent.id);
+    const credential = await this.findCredential.execute({
+      businessId: agent.businessId,
+      credentialId: agent.credentialId,
+      type: this.llm.credentialType,
+    });
+    if (!credential) throw new LlmCredentialMissingError(agent.id);
+    return credential;
+  }
+
   /** The final text of the model, or null when it still asks for a tool at the last iteration. */
   private async reply(run: AgentRun, agent: Agent): Promise<string | null> {
-    const credential = agent.credentialId
-      ? await this.findCredential.execute({
-          businessId: agent.businessId,
-          credentialId: agent.credentialId,
-          type: this.llm.credentialType,
-        })
-      : null;
-    if (!credential) throw new LlmCredentialMissingError(agent.id);
-
+    const credential = await this.llmCredentialOf(agent);
     const skills = await this.agentSkills.skillsOf(agent.businessId, agent.id);
     const history = await this.listConversationHistory.execute({
       businessId: run.businessId,
