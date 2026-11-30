@@ -1,58 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import type { EventPublisher } from '../../../shared/events/event-publisher.port.js';
-import {
-  Conversation,
-  type ConversationOwner,
-} from '../domain/conversation.entity.js';
-import { ConversationNotFoundError } from '../domain/conversation-not-found.error.js';
-import type { ConversationPort } from './conversation.port.js';
+import type {
+  HandOffConversation,
+  HandOffConversationInput,
+} from './hand-off-conversation.use-case.js';
 import { TakeOverConversation } from './take-over-conversation.use-case.js';
 
 const businessId = '00000000-0000-7000-8000-00000000b001';
+const conversationId = '00000000-0000-7000-8000-0000000000c1';
 
-const agentId = '00000000-0000-7000-8000-0000000000a1';
-
-function takeOverWith(owner: ConversationOwner | null) {
-  const conversation =
-    owner &&
-    Conversation.start({
-      businessId,
-      channelConnectionId: 'connection-id',
-      contactId: 'contact-id',
-      owner,
-      lastMessageAt: new Date(),
-    });
-  const ownerChanges: { conversationId: string; owner: ConversationOwner }[] =
-    [];
-  const conversations = {
-    findById: async () => conversation,
-    changeOwner: async (
-      _businessId: string,
-      conversationId: string,
-      newOwner: ConversationOwner,
-    ) => {
-      ownerChanges.push({ conversationId, owner: newOwner });
+function takeOverWith(handedOff: boolean) {
+  const handOffs: HandOffConversationInput[] = [];
+  const handOffConversation = {
+    execute: async (input: HandOffConversationInput) => {
+      handOffs.push(input);
+      return handedOff;
     },
-  } as unknown as ConversationPort;
-  const events: EventPublisher = { publish: async () => {} };
-  return {
-    takeOver: new TakeOverConversation(conversations, events),
-    conversationId: conversation?.id ?? 'unknown-id',
-    ownerChanges,
-  };
+  } as unknown as HandOffConversation;
+  return { takeOver: new TakeOverConversation(handOffConversation), handOffs };
 }
 
 describe('TakeOverConversation', () => {
-  it('hands the conversation of an agent over to the human', async () => {
-    const { takeOver, conversationId, ownerChanges } = takeOverWith({
-      type: 'agent',
-      agentId,
-    });
+  it('hands the conversation over to the human with the reason human_takeover', async () => {
+    const { takeOver, handOffs } = takeOverWith(true);
 
     const takenOver = await takeOver.execute({ businessId, conversationId });
 
-    expect(ownerChanges).toEqual([
-      { conversationId, owner: { type: 'human' } },
+    expect(handOffs).toEqual([
+      { businessId, conversationId, reason: 'human_takeover', summary: null },
     ]);
     expect(takenOver).toEqual({
       conversationId,
@@ -61,26 +35,13 @@ describe('TakeOverConversation', () => {
     });
   });
 
-  it('changes nothing when the human already owns the conversation', async () => {
-    const { takeOver, conversationId, ownerChanges } = takeOverWith({
-      type: 'human',
-    });
+  it('says so when the human already owned the conversation', async () => {
+    const { takeOver } = takeOverWith(false);
 
-    const takenOver = await takeOver.execute({ businessId, conversationId });
-
-    expect(ownerChanges).toEqual([]);
-    expect(takenOver).toEqual({
+    expect(await takeOver.execute({ businessId, conversationId })).toEqual({
       conversationId,
       owner: { type: 'human' },
       takenOver: false,
     });
-  });
-
-  it('refuses an unknown conversation', async () => {
-    const { takeOver } = takeOverWith(null);
-
-    await expect(
-      takeOver.execute({ businessId, conversationId: 'unknown-id' }),
-    ).rejects.toBeInstanceOf(ConversationNotFoundError);
   });
 });

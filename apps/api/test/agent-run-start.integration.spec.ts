@@ -272,6 +272,48 @@ describe('agent run started by the debounce window', () => {
     ).toEqual([]);
   });
 
+  it('hands the conversation over to the human when the agent calls handoff_to_human', async () => {
+    nextAnswers = [
+      {
+        text: '',
+        toolCalls: [
+          {
+            id: 'call-1',
+            name: 'handoff_to_human',
+            arguments: {
+              reason: 'agent_cannot_help',
+              summary: 'Pergunta sobre nota fiscal de uma compra antiga.',
+            },
+          },
+        ],
+      },
+    ];
+    await sendContactText('MSG1', 'Preciso da segunda via da nota', 0);
+
+    const closed = await closeTheWindow();
+
+    expect(closed).toMatchObject({
+      executed: { outcome: 'discarded', reason: 'handoff_requested' },
+    });
+    const [conversation] = await app
+      .get(DatabaseClient)
+      .db.select()
+      .from(conversations);
+    const ownerships = await request(server)
+      .get(`/conversations/${conversation?.id}/ownerships`)
+      .set('cookie', session.cookie)
+      .expect(200);
+    expect(ownerships.body.at(-1)).toMatchObject({
+      owner: { type: 'human' },
+      reason: 'agent_cannot_help',
+      summary: 'Pergunta sobre nota fiscal de uma compra antiga.',
+    });
+    const { db } = app.get(DatabaseClient);
+    expect(
+      await db.select().from(messages).where(eq(messages.author, 'agent')),
+    ).toEqual([]);
+  });
+
   describe('with a human in charge, the agent stays silent (REQ-CV-06)', () => {
     function sendOwnMessage() {
       return request(server)

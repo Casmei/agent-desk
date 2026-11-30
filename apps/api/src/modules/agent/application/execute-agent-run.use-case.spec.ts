@@ -9,6 +9,15 @@ import type {
 } from '../../conversations/application/list-conversation-history.use-case.js';
 import type { GetConversationContact } from '../../conversations/application/get-conversation-contact.use-case.js';
 import type {
+  HandOffConversation,
+  HandOffConversationInput,
+} from '../../conversations/application/hand-off-conversation.use-case.js';
+import type {
+  EventPublisher,
+  NewDomainEvent,
+} from '../../../shared/events/event-publisher.port.js';
+import { HANDOFF_TO_HUMAN_TOOL } from '../../tools/application/built-in-tools.js';
+import type {
   CredentialWithSecrets,
   FindCredential,
 } from '../../credentials/application/find-credential.use-case.js';
@@ -156,6 +165,8 @@ function executeWith({
   const toolCalls: CallToolInput[] = [];
   const completedRunsAsked: { conversationId: string; since: Date }[] = [];
   const toolCallsAsked: string[][] = [];
+  const handOffs: HandOffConversationInput[] = [];
+  const published: NewDomainEvent[] = [];
   const agents: AgentPort = {
     list: async () => [runAgent],
     findById: async () => runAgent,
@@ -234,6 +245,17 @@ function executeWith({
       reopenedWindows.push(conversationId);
     },
   } as unknown as OpenDebounceWindow;
+  const handOffConversation = {
+    execute: async (input: HandOffConversationInput) => {
+      handOffs.push(input);
+      return true;
+    },
+  } as unknown as HandOffConversation;
+  const events: EventPublisher = {
+    publish: async (event) => {
+      published.push(event);
+    },
+  };
   return {
     execute: new ExecuteAgentRun(
       agents,
@@ -249,6 +271,8 @@ function executeWith({
       agentRuns,
       deliverAgentReply,
       openDebounceWindow,
+      handOffConversation,
+      events,
     ),
     deliveries,
     reopenedWindows,
@@ -258,6 +282,8 @@ function executeWith({
     toolCalls,
     completedRunsAsked,
     toolCallsAsked,
+    handOffs,
+    published,
   };
 }
 
@@ -278,7 +304,7 @@ describe('ExecuteAgentRun', () => {
       {
         credential,
         model: 'openai/gpt-4o-mini',
-        tools: [],
+        tools: [HANDOFF_TO_HUMAN_TOOL],
         messages: [
           {
             role: 'system',
@@ -329,7 +355,43 @@ describe('ExecuteAgentRun', () => {
         description: 'Consulta o estoque de um produto pelo SKU.',
         parameters: { type: 'object', properties: { sku: { type: 'string' } } },
       },
+      HANDOFF_TO_HUMAN_TOOL,
     ]);
+  });
+
+  it('hands the conversation over without replying when the model calls handoff_to_human', async () => {
+    const { execute, handOffs, deliveries, finished } = executeWith({
+      complete: async () => ({
+        text: '',
+        toolCalls: [
+          {
+            id: 'call-1',
+            name: 'handoff_to_human',
+            arguments: {
+              reason: 'customer_asked_for_human',
+              summary: 'Quer falar com uma pessoa sobre um pedido atrasado.',
+            },
+          },
+        ],
+      }),
+    });
+
+    const executed = await execute.execute(run);
+
+    expect(handOffs).toEqual([
+      {
+        businessId,
+        conversationId: run.conversationId,
+        reason: 'customer_asked_for_human',
+        summary: 'Quer falar com uma pessoa sobre um pedido atrasado.',
+      },
+    ]);
+    expect(deliveries).toHaveLength(0);
+    expect(executed).toEqual({
+      outcome: 'discarded',
+      reason: 'handoff_requested',
+    });
+    expect(finished[0]?.discardReason).toBe('handoff_requested');
   });
 
   it('calls the tool the model asked for and gives the result back to the model', async () => {
@@ -473,6 +535,47 @@ describe('ExecuteAgentRun', () => {
       status: 'discarded',
       discardReason: 'max_iterations_reached',
     });
+  });
+
+  it('hands the conversation over when the model still asks for a tool at the last iteration', async () => {
+    const { execute, handOffs } = executeWith({
+      agentTools: [stockTool],
+      complete: async () => askForStock,
+    });
+
+    await execute.execute(run);
+
+    expect(handOffs).toEqual([
+      {
+        businessId,
+        conversationId: run.conversationId,
+        reason: 'max_iterations_reached',
+        summary: null,
+      },
+    ]);
+  });
+
+  it('publishes AgentRunFailed when the run fails', async () => {
+    const { execute, published, handOffs } = executeWith({
+      complete: async () => {
+        throw new LlmProviderUnavailableError();
+      },
+    });
+
+    await execute.execute(run);
+
+    expect(published).toEqual([
+      {
+        businessId,
+        type: 'AgentRunFailed',
+        data: {
+          agentRunId: run.id,
+          conversationId: run.conversationId,
+          reason: 'LlmProviderUnavailableError',
+        },
+      },
+    ]);
+    expect(handOffs).toEqual([]);
   });
 
   it('fails the run when the agent has no credential', async () => {

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { EventPublisher } from '../../../shared/events/event-publisher.port.js';
 import { Contact } from '../domain/contact.entity.js';
 import {
   Conversation,
@@ -7,6 +6,10 @@ import {
 } from '../domain/conversation.entity.js';
 import type { Message } from '../domain/message.entity.js';
 import type { ContactPort } from './contact.port.js';
+import type {
+  HandOffConversation,
+  HandOffConversationInput,
+} from './hand-off-conversation.use-case.js';
 import type { ConversationPort } from './conversation.port.js';
 import type { MessagePort } from './message.port.js';
 import { RecordInboundMessage } from './record-inbound-message.use-case.js';
@@ -67,9 +70,7 @@ function recordWith({
       added.conversations.push(newConversation);
       return newConversation;
     },
-    changeOwner: async (_businessId, conversationId, owner) => {
-      added.ownerChanges.push({ conversationId, owner });
-    },
+    changeOwner: async () => {},
     touch: async (_businessId, conversationId, sentAt) => {
       touched.push({ conversationId, sentAt });
     },
@@ -92,9 +93,19 @@ function recordWith({
       return !alreadyRecorded;
     },
   };
-  const events: EventPublisher = { publish: async () => {} };
+  const handOffConversation = {
+    execute: async ({ conversationId }: HandOffConversationInput) => {
+      added.ownerChanges.push({ conversationId, owner: { type: 'human' } });
+      return true;
+    },
+  } as unknown as HandOffConversation;
   return {
-    record: new RecordInboundMessage(contacts, conversations, messages, events),
+    record: new RecordInboundMessage(
+      contacts,
+      conversations,
+      messages,
+      handOffConversation,
+    ),
     added,
     touched,
   };

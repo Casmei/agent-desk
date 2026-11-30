@@ -128,7 +128,8 @@ A posse da conversa (`ConversationOwnership`): uma linha por período em que um 
 | `conversation_id` | `uuid` | FK para `conversations`. |
 | `owner_type` | `text` | Tipo do dono (`ConversationOwner`): `agent` ou `human`. |
 | `agent_id` | `uuid`, anulável | FK para `agents` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). Preenchida se, e só se, `owner_type = 'agent'`. |
-| `reason` | `text` | Por que a posse começou (`ConversationOwnershipReason`): `conversation_started`, `human_takeover` ou `release`. A migration 0028 preencheu as posses antigas pela ordem: a primeira, `conversation_started`; humano depois de agente, `human_takeover`; agente depois de humano, `release`. |
+| `reason` | `text` | Por que a posse começou (`ConversationOwnershipReason`), veja o glossário. A migration 0028 preencheu as posses antigas pela ordem: a primeira, `conversation_started`; humano depois de agente, `human_takeover`; agente depois de humano, `release`. |
+| `summary` | `text`, anulável | O resumo que o agente deixou para o humano ao chamar `handoff_to_human`. Nulo nos outros motivos. |
 | `started_at` | `timestamptz` | Início da posse. |
 | `ended_at` | `timestamptz`, anulável | Fim da posse. Nulo enquanto for o dono atual. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |

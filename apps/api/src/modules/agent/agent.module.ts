@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { EventPublisherModule } from '../../shared/events/event-publisher.module.js';
 import { env } from '../../shared/config/env.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { CredentialsModule } from '../credentials/credentials.module.js';
@@ -52,6 +53,7 @@ import { OpenRouterLlmProvider } from './infrastructure/openrouter/openrouter.ll
     CredentialsModule,
     ToolsModule,
     SendingGuardsModule,
+    EventPublisherModule,
     BullModule.registerQueue({ name: DEBOUNCE_WINDOW_QUEUE }),
   ],
   controllers: [

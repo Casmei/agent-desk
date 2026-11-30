@@ -8,7 +8,8 @@ export type AgentRunDiscardReason =
   | 'superseded_by_new_message'
   | 'sending_paused'
   | 'daily_limit_reached'
-  | 'max_iterations_reached';
+  | 'max_iterations_reached'
+  | 'handoff_requested';
 
 /** A run still `running` after this long is considered stuck (the process died in the middle). */
 export const AGENT_RUN_TIMEOUT_MS = 5 * 60 * 1000;

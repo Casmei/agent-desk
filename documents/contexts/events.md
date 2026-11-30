@@ -47,6 +47,10 @@ Regras:
 - O aviso de handoff é enviado ao número de notificação, com o resumo. Número e texto podem ser editados.
 - Ouvintes são executados de forma **assíncrona (fila)**, com novas tentativas em caso de erro. Uma falha do ouvinte não afeta quem emitiu o evento, nem os outros ouvintes do mesmo evento: cada ouvinte tem a sua entrega, com até 5 tentativas em cerca de 2,5 min.
 - O ouvinte `webhook` recebe um POST com o evento: `{ id, type, occurredAt, data }`. O `id` se repete nas novas tentativas, para o sistema de fora ignorar a entrega repetida. O ouvinte pode ter uma credencial de cabeçalho HTTP (`http_header`), enviada em cada POST.
+- Dados (`data`) de cada evento emitido até agora:
+  - `ConversationHandedOff`: `conversationId`, `channelConnectionId`, `contactId`, `reason` (o motivo da posse) e `summary` (o resumo do agente, ou nulo).
+  - `SendingLimitReached`: `channelConnectionId`, `conversationId` e `dailyLimit`.
+  - `AgentRunFailed`: `agentRunId`, `conversationId` e `reason` (o erro, por exemplo `LlmProviderUnavailableError`).
 - O tipo de evento e a ação de um ouvinte não mudam depois do cadastro; a URL, a credencial e o ligado/desligado mudam.
 - O envio da ação `send_channel_message` passa pela lista negra e pelas travas de envio.
 

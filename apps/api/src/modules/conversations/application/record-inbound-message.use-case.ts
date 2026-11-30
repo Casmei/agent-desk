@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { EventPublisher } from '../../../shared/events/event-publisher.port.js';
 import { Contact } from '../domain/contact.entity.js';
 import {
   Conversation,
@@ -7,6 +6,7 @@ import {
 } from '../domain/conversation.entity.js';
 import { Message, type MessageContent } from '../domain/message.entity.js';
 import { ContactPort } from './contact.port.js';
+import { HandOffConversation } from './hand-off-conversation.use-case.js';
 import { ConversationPort } from './conversation.port.js';
 import { MessagePort } from './message.port.js';
 
@@ -38,7 +38,7 @@ export class RecordInboundMessage {
     private readonly contacts: ContactPort,
     private readonly conversations: ConversationPort,
     private readonly messages: MessagePort,
-    private readonly events: EventPublisher,
+    private readonly handOffConversation: HandOffConversation,
   ) {}
 
   async execute(
@@ -81,28 +81,11 @@ export class RecordInboundMessage {
   /** HumanTakeover (REQ-CV-03): the human wrote, so the human owns the conversation. */
   private async takeOver(conversation: Conversation): Promise<'human'> {
     if (conversation.owner.type === 'agent') {
-      await this.conversations.changeOwner(
-        conversation.businessId,
-        conversation.id,
-        { type: 'human' },
-        'human_takeover',
-      );
-      await this.events.publish({
+      await this.handOffConversation.execute({
         businessId: conversation.businessId,
-        type: 'ConversationHandedOff',
-        data: {
-          conversationId: conversation.id,
-          channelConnectionId: conversation.channelConnectionId,
-          contactId: conversation.contactId,
-          reason: 'human_takeover',
-          summary: null,
-        },
-      });
-      this.logger.log('conversation handed off', {
-        businessId: conversation.businessId,
-        connectionId: conversation.channelConnectionId,
         conversationId: conversation.id,
         reason: 'human_takeover',
+        summary: null,
       });
     }
     return 'human';

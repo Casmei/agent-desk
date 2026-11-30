@@ -115,8 +115,14 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 ### Motivo da posse (`ConversationOwnershipReason`)
 
 - `conversation_started`: a primeira posse, aberta quando a conversa nasce.
-- `human_takeover`: o humano assumiu (`HumanTakeover`), falando pelo número do negócio ou pelo painel.
 - `release`: o humano devolveu a conversa ao agente (`Release`).
+- `human_takeover`: o humano assumiu (`HumanTakeover`), falando pelo número do negócio ou pelo painel.
+- `customer_asked_for_human`: o agente chamou `handoff_to_human` porque o cliente pediu uma pessoa.
+- `agent_cannot_help`: o agente chamou `handoff_to_human` porque não sabe resolver.
+- `max_iterations_reached`: o modelo ainda pedia ferramenta na última iteração permitida.
+- `daily_limit_reached`: a conexão atingiu o limite de envios automáticos do dia.
+
+Todos, menos `conversation_started` e `release`, são motivos de handoff (`HandoffReason`).
 
 ### Status da execução (`AgentRunStatus`)
 
@@ -132,6 +138,7 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 - `sending_paused`: a pausa dos envios automáticos da conexão estava ligada.
 - `daily_limit_reached`: a conexão já tinha atingido o limite de envios automáticos do dia.
 - `max_iterations_reached`: o modelo ainda pedia ferramenta na última iteração permitida ao agente.
+- `handoff_requested`: o modelo chamou `handoff_to_human`, e a conversa foi para humano sem resposta ao contato.
 
 ### Status da chamada de ferramenta (`ToolCallStatus`)
 

@@ -81,8 +81,8 @@ Feito antes do M6, para abrir o beta com cerca de 30 comerciantes na mesma insta
 - [x] **M6.2** Ouvinte webhook, com ligar e desligar. (REQ-EV-02, REQ-EV-04)
 - [ ] **M6.3** Ação `send_channel_message` com modelo de texto. (REQ-EV-03)
 - [ ] **M6.4** Ouvinte do sistema para o aviso de handoff: editável, desligável e não apagável. (REQ-EV-05)
-- [ ] **M6.5** Ferramenta `handoff_to_human`. (REQ-TL-06, REQ-TL-07)
-- [ ] **M6.6** Handoff por limite de iterações e de envio, e `AgentRunFailed`. (REQ-TL-05, REQ-TL-07, REQ-SG-03, REQ-EV-06)
+- [x] **M6.5** Ferramenta `handoff_to_human`. (REQ-TL-06, REQ-TL-07)
+- [x] **M6.6** Handoff por limite de iterações e de envio, e `AgentRunFailed`. (REQ-TL-05, REQ-TL-07, REQ-SG-03, REQ-EV-06)
 
 ## M7 Guardrails
 

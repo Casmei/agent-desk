@@ -80,6 +80,7 @@ export abstract class ConversationPort {
     conversationId: string,
     owner: ConversationOwner,
     reason: ConversationOwnershipReason,
+    summary?: string | null,
   ): Promise<void>;
   /** Moves the conversation to the time of a new message; a message older than the last one changes nothing. */
   abstract touch(

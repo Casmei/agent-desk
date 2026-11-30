@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { CountAgentMessagesSince } from '../../conversations/application/count-agent-messages-since.use-case.js';
 import type { GetConversationDestination } from '../../conversations/application/get-conversation-destination.use-case.js';
+import type {
+  HandOffConversation,
+  HandOffConversationInput,
+} from '../../conversations/application/hand-off-conversation.use-case.js';
+import type {
+  EventPublisher,
+  NewDomainEvent,
+} from '../../../shared/events/event-publisher.port.js';
 import { SendingGuardSettings } from '../domain/sending-guard-settings.entity.js';
 import { CheckAutomaticSending } from './check-automatic-sending.use-case.js';
 import type { SendingGuardSettingsPort } from './sending-guard-settings.port.js';
@@ -17,6 +25,8 @@ function checkWith({
   sentToday?: number;
 }) {
   const counted: { channelConnectionId: string; since: Date }[] = [];
+  const handOffs: HandOffConversationInput[] = [];
+  const published: NewDomainEvent[] = [];
   const stored: SendingGuardSettingsPort = {
     findByChannelConnection: async () => settings,
     save: async () => {},
@@ -33,13 +43,28 @@ function checkWith({
       return sentToday;
     },
   } as unknown as CountAgentMessagesSince;
+  const handOffConversation = {
+    execute: async (input: HandOffConversationInput) => {
+      handOffs.push(input);
+      return true;
+    },
+  } as unknown as HandOffConversation;
+  const events: EventPublisher = {
+    publish: async (event) => {
+      published.push(event);
+    },
+  };
   return {
     check: new CheckAutomaticSending(
       stored,
       getConversationDestination,
       countAgentMessagesSince,
+      handOffConversation,
+      events,
     ),
     counted,
+    handOffs,
+    published,
   };
 }
 
@@ -86,6 +111,34 @@ describe('CheckAutomaticSending', () => {
     expect(Date.now() - (counted[0]?.since.getTime() ?? 0)).toBeLessThan(
       24 * 60 * 60 * 1000,
     );
+  });
+
+  it('publishes SendingLimitReached and hands the conversation over at the daily limit', async () => {
+    const { check, handOffs, published } = checkWith({
+      settings: SendingGuardSettings.defaults({
+        businessId,
+        channelConnectionId,
+      }).update({ dailyLimit: 2 }),
+      sentToday: 2,
+    });
+
+    await check.execute({ businessId, conversationId: 'c1' });
+
+    expect(published).toEqual([
+      {
+        businessId,
+        type: 'SendingLimitReached',
+        data: { channelConnectionId, conversationId: 'c1', dailyLimit: 2 },
+      },
+    ]);
+    expect(handOffs).toEqual([
+      {
+        businessId,
+        conversationId: 'c1',
+        reason: 'daily_limit_reached',
+        summary: null,
+      },
+    ]);
   });
 
   it('allows the send below the daily limit', async () => {
