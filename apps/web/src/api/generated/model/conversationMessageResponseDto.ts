@@ -8,6 +8,7 @@
 import type { ConversationMessageResponseDtoAuthor } from './conversationMessageResponseDtoAuthor.ts';
 import type { ConversationMessageResponseDtoDirection } from './conversationMessageResponseDtoDirection.ts';
 import type { ConversationMessageResponseDtoStatus } from './conversationMessageResponseDtoStatus.ts';
+import type { MessageAttachmentResponseDto } from './messageAttachmentResponseDto.ts';
 
 export interface ConversationMessageResponseDto {
   id: string;
@@ -16,6 +17,11 @@ export interface ConversationMessageResponseDto {
   content: string;
   /** Áudio que o MVP não guarda nem transcreve. */
   isAudio: boolean;
+  /**
+   * Arquivo enviado com a mensagem; o conteúdo é a legenda.
+   * @nullable
+   */
+  attachment: MessageAttachmentResponseDto | null;
   status: ConversationMessageResponseDtoStatus;
   sentAt: string;
 }

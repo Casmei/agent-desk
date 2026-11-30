@@ -208,8 +208,11 @@ export class MessageRepository implements MessagePort {
         content: messages.content,
         status: messages.status,
         sentAt: messages.sentAt,
+        attachmentFileType: attachments.fileType,
+        attachmentUrl: attachments.externalUrl,
       })
       .from(messages)
+      .leftJoin(attachments, eq(attachments.messageId, messages.id))
       .where(
         and(
           eq(messages.businessId, businessId),
@@ -227,9 +230,13 @@ export class MessageRepository implements MessagePort {
       )
       .orderBy(desc(messages.sentAt), desc(messages.id))
       .limit(limit);
-    return rows.map((row) => ({
+    return rows.map(({ attachmentFileType, attachmentUrl, ...row }) => ({
       ...row,
       isAudio: row.content === AUDIO_CONTENT,
+      attachment:
+        attachmentFileType && attachmentUrl
+          ? { fileType: attachmentFileType, url: attachmentUrl }
+          : null,
     }));
   }
 

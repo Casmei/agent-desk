@@ -1,10 +1,19 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { ConversationMessage } from '../application/message.port.js';
 import type {
+  AttachmentFileType,
   MessageAuthor,
   MessageDirection,
   MessageStatus,
 } from '../domain/message.entity.js';
+
+export class MessageAttachmentResponseDto {
+  @ApiProperty({ enum: ['image'] })
+  fileType!: AttachmentFileType;
+
+  @ApiProperty({ example: 'https://loja.example/fotos/tenis-38.jpg' })
+  url!: string;
+}
 
 export class ConversationMessageResponseDto implements ConversationMessage {
   @ApiProperty({ format: 'uuid' })
@@ -21,6 +30,13 @@ export class ConversationMessageResponseDto implements ConversationMessage {
 
   @ApiProperty({ description: 'Áudio que o MVP não guarda nem transcreve.' })
   isAudio!: boolean;
+
+  @ApiProperty({
+    type: MessageAttachmentResponseDto,
+    nullable: true,
+    description: 'Arquivo enviado com a mensagem; o conteúdo é a legenda.',
+  })
+  attachment!: MessageAttachmentResponseDto | null;
 
   @ApiProperty({ enum: ['received', 'pending', 'sent', 'failed'] })
   status!: MessageStatus;

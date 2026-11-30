@@ -22,6 +22,7 @@ function aMessage(id: string, sentAt: string): ConversationMessage {
     author: 'contact',
     content: 'Oi',
     isAudio: false,
+    attachment: null,
     status: 'received',
     sentAt: new Date(sentAt),
   };

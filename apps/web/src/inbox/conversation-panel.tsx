@@ -195,6 +195,8 @@ function MessageBubble({
   agentName: string | null;
 }) {
   const fromContact = message.author === 'contact';
+  const image =
+    message.attachment?.fileType === 'image' ? message.attachment : null;
   return (
     <div
       className={cn(
@@ -202,9 +204,10 @@ function MessageBubble({
         fromContact ? 'items-start' : 'items-end',
       )}
     >
-      <p
+      <div
         className={cn(
-          'max-w-[min(85%,34rem)] px-3.5 py-2.5 text-sm/5 whitespace-pre-wrap break-words',
+          'max-w-[min(85%,34rem)] text-sm/5 whitespace-pre-wrap break-words',
+          image ? 'w-[260px] p-1' : 'px-3.5 py-2.5',
           fromContact &&
             'rounded-[14px_14px_14px_4px] bg-background text-[#27272A] outline-1 -outline-offset-1 outline-[#E6E8EC]',
           message.author === 'agent' &&
@@ -214,8 +217,21 @@ function MessageBubble({
           message.isAudio && 'italic text-muted-foreground',
         )}
       >
-        {message.isAudio ? 'Áudio' : message.content}
-      </p>
+        {image ? (
+          <>
+            <img
+              src={image.url}
+              alt="Foto"
+              className="h-[260px] w-full rounded-[10px] object-cover"
+            />
+            {message.content && (
+              <p className="px-2.5 py-1.5">{message.content}</p>
+            )}
+          </>
+        ) : (
+          <p>{message.isAudio ? 'Áudio' : message.content}</p>
+        )}
+      </div>
       <span className="flex items-center gap-[5px] text-[11px]">
         {message.author === 'agent' && (
           <>
