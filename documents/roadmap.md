@@ -29,9 +29,9 @@ Cada item tem um título e os campos que se aplicam a ele:
 
 ### Resposta em partes configurável
 
-- **O que é:** configurar por agente como a resposta é quebrada em partes (`ReplyPart`): ligar ou desligar, o máximo de partes e o texto da instrução de formato.
-- **Por que ficou fora:** no começo, um padrão fixo (até 4 mensagens curtas separadas por linha em branco) resolve o textão sem pedir configuração.
-- **O que já prepara:** a instrução e o limite moram num lugar só do domínio (`reply-parts.ts`), e a quebra não depende do modelo.
+- **O que é:** configurar por agente como a resposta é quebrada em partes (`ReplyPart`): ligar ou desligar e o máximo de partes.
+- **Por que ficou fora:** no começo, um padrão fixo (até 4 mensagens curtas) resolve o textão sem pedir configuração.
+- **O que já prepara:** o formato estruturado e o limite moram num lugar só do domínio (`reply-parts.ts`, [ADR 0030](../tech-docs/decisions/0030-structured-agent-reply.md)).
 
 ### Limite diário contado por resposta
 

@@ -8,52 +8,52 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 
 ## Termos
 
-| Termo (pt) | Nome no código | Definição |
-|---|---|---|
-| Canal | `Channel` | Tipo de meio de comunicação (WhatsApp; no futuro, Instagram). |
-| Conector | `ChannelConnector` | Implementação de um provedor de canal (Evolution; no futuro, OpenWA, GOWA, Z-API, Meta, Baileys). Interface + adaptadores. |
-| Conexão | `ChannelConnection` | O número (ou o perfil) do negócio conectado por um conector. Guarda o canal, o conector, a configuração própria da conexão (na Evolution, a instância) e aponta para a credencial que dá acesso ao provedor. |
-| Status da conexão | `ChannelConnectionStatus` | O estado da conexão informado pelo provedor: `connected`, `connecting` ou `disconnected`. |
-| Entrada do canal | `ChannelInbound` | O que chega do provedor do canal (webhook) traduzido para o formato único do canal: mensagem do contato, mensagem do próprio número, grupo, ligação, status ou algo não suportado. |
-| Contato | `Contact` | A pessoa do outro lado, identificada pelo endereço no canal: um identificador opaco, escolhido pelo conector (no WhatsApp, o LID ou o JID do telefone). |
-| Dados do canal do contato | `ContactDetails` | Dados de exibição do contato, num formato próprio de cada canal (no WhatsApp, o nome do perfil e o telefone). |
-| Conversa | `Conversation` | A thread entre uma conexão e um contato. Tem um dono atual. |
-| Mensagem | `Message` | Uma mensagem da conversa. Tem direção e autor. |
-| Autor | `MessageAuthor` | `contact`, `agent` ou `human`. |
-| Dono da conversa | `ConversationOwner` | Quem está no comando agora: um agente ou humano. |
-| Posse da conversa | `ConversationOwnership` | O período em que um dono está no comando da conversa, do início ao fim. A posse aberta é a do dono atual; as fechadas formam o histórico. |
-| Agente | `Agent` | Nome, modelo, instruções, skills, ferramentas e limites. |
-| Skill | `Skill` | Bloco de instrução nomeado e reutilizável, associado ao agente. |
-| Ferramenta | `Tool` | Capacidade que o agente pode chamar. No MVP, sempre um webhook: nome (o nome da função que o modelo vê), descrição, parâmetros (JSON Schema), método, URL (URI Template) e, se precisar, uma credencial de cabeçalho. |
-| Método da ferramenta | `ToolMethod` | O método HTTP da chamada da ferramenta: `GET`, `POST`, `PUT`, `PATCH` ou `DELETE`. |
-| Ferramenta padrão | `BuiltInTool` | Ferramenta que todo agente tem (ex.: handoff). |
-| Chamada de ferramenta | `ToolCall` | Registro de uma chamada: argumentos, status, resposta, erro e duração. |
-| Execução do agente | `AgentRun` | Um ciclo do agente sobre um lote de mensagens: chamadas ao modelo, ferramentas, resposta, custo. |
-| Contexto do agente | `AgentContext` | O que o agente vê numa execução: as instruções com as skills e a conversa até o fim do lote, com as chamadas de ferramenta das execuções concluídas no meio. |
-| Parte da resposta | `ReplyPart` | Uma das mensagens curtas em que a resposta do agente é entregue. O agente separa as partes com uma linha em branco, e são no máximo 4 por resposta. |
-| Janela de debounce | `DebounceWindow` | Tempo de espera para juntar mensagens seguidas do contato. No MVP, o tempo é um padrão fixo (8 s). |
-| Handoff | `Handoff` | Troca do dono da conversa. No MVP, sempre do agente para humano. |
-| Assumir (humano) | `HumanTakeover` | Handoff para o humano: disparado porque o humano falou na conversa pelo número do negócio, ou porque ele assumiu a conversa pelo painel. |
-| Devolver | `Release` | O humano devolve a conversa ao agente. |
-| Eco | `echo` | Mensagem do próprio número que volta pelo webhook e é a volta de uma mensagem enviada pelo sistema. É reconhecida e ignorada, sem `HumanTakeover`. |
-| Evento | `DomainEvent` | Fato ocorrido no domínio (ex.: `ConversationHandedOff`). |
-| Ouvinte | `EventSubscription` | Regra "quando ocorrer o evento X, execute a ação Y". |
-| Ação do ouvinte | `SubscriptionAction` | `webhook` (externo) ou ação interna `send_channel_message`. |
-| Lista negra | `ForbiddenTerm` | Palavra ou frase que nunca pode sair numa mensagem automática. |
-| Execução descartada | `AgentRunDiscarded` | Execução que não enviou, com motivo (por exemplo, `superseded_by_new_message`, `human_takeover` ou `max_iterations_reached`). |
-| Trava de envio | `SendingGuard` | Regra que limita os envios automáticos para proteger o número. |
-| Configuração das travas de envio | `SendingGuardSettings` | Os valores das travas de envio de uma conexão: pausa dos envios automáticos, limite de envios por dia e fuso usado para contar o dia. |
-| Simulação de digitação | `TypingSimulation` | "Digitando…" + atraso proporcional ao tamanho da resposta. No MVP, os parâmetros são padrões fixos. |
-| Gasto | `Usage` | Custo e tokens de chamadas ao modelo. |
-| Limite de gasto | `SpendingLimit` | Teto por conversa e por agente/dia. |
-| Provedor de modelo | `LlmProvider` | Interface para chamar o modelo. OpenRouter é a primeira implementação. |
-| Negócio | `Business` | O comerciante que usa o agent-desk: dono de todos os dados (conexões, credenciais, agente, conversas). Cada negócio vê só os próprios dados (veja a ADR 0028). |
-| Usuário | `User` | Uma pessoa que entra no painel com e-mail e senha. Pertence a um negócio só (veja a ADR 0029). |
-| Token de acesso | `access_token` | O JWT que o login grava num cookie e que identifica o usuário e o negócio em cada chamada à API de gestão. |
-| Operador | — | Quem administra a instalação: cria os negócios e os usuários pelas rotas de operação, com o token de administração. |
-| Token de administração | `AdminToken` | O segredo do operador, definido na instalação (variável `ADMIN_TOKEN`). Abre só as rotas de operação, não a gestão de um negócio. |
-| Credencial | `Credential` | O que dá acesso a um serviço externo (Evolution, OpenRouter): tipo, nome, configuração sem segredo e segredos guardados cifrados e nunca devolvidos. A conexão e o agente apontam para uma credencial (veja a ADR 0026). |
-| Tipo de credencial | `CredentialType` | O serviço a que a credencial dá acesso. Define o formato da configuração e dos segredos. |
+| Termo (pt)                       | Nome no código            | Definição                                                                                                                                                                                                                |
+| -------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Canal                            | `Channel`                 | Tipo de meio de comunicação (WhatsApp; no futuro, Instagram).                                                                                                                                                            |
+| Conector                         | `ChannelConnector`        | Implementação de um provedor de canal (Evolution; no futuro, OpenWA, GOWA, Z-API, Meta, Baileys). Interface + adaptadores.                                                                                               |
+| Conexão                          | `ChannelConnection`       | O número (ou o perfil) do negócio conectado por um conector. Guarda o canal, o conector, a configuração própria da conexão (na Evolution, a instância) e aponta para a credencial que dá acesso ao provedor.             |
+| Status da conexão                | `ChannelConnectionStatus` | O estado da conexão informado pelo provedor: `connected`, `connecting` ou `disconnected`.                                                                                                                                |
+| Entrada do canal                 | `ChannelInbound`          | O que chega do provedor do canal (webhook) traduzido para o formato único do canal: mensagem do contato, mensagem do próprio número, grupo, ligação, status ou algo não suportado.                                       |
+| Contato                          | `Contact`                 | A pessoa do outro lado, identificada pelo endereço no canal: um identificador opaco, escolhido pelo conector (no WhatsApp, o LID ou o JID do telefone).                                                                  |
+| Dados do canal do contato        | `ContactDetails`          | Dados de exibição do contato, num formato próprio de cada canal (no WhatsApp, o nome do perfil e o telefone).                                                                                                            |
+| Conversa                         | `Conversation`            | A thread entre uma conexão e um contato. Tem um dono atual.                                                                                                                                                              |
+| Mensagem                         | `Message`                 | Uma mensagem da conversa. Tem direção e autor.                                                                                                                                                                           |
+| Autor                            | `MessageAuthor`           | `contact`, `agent` ou `human`.                                                                                                                                                                                           |
+| Dono da conversa                 | `ConversationOwner`       | Quem está no comando agora: um agente ou humano.                                                                                                                                                                         |
+| Posse da conversa                | `ConversationOwnership`   | O período em que um dono está no comando da conversa, do início ao fim. A posse aberta é a do dono atual; as fechadas formam o histórico.                                                                                |
+| Agente                           | `Agent`                   | Nome, modelo, instruções, skills, ferramentas e limites.                                                                                                                                                                 |
+| Skill                            | `Skill`                   | Bloco de instrução nomeado e reutilizável, associado ao agente.                                                                                                                                                          |
+| Ferramenta                       | `Tool`                    | Capacidade que o agente pode chamar. No MVP, sempre um webhook: nome (o nome da função que o modelo vê), descrição, parâmetros (JSON Schema), método, URL (URI Template) e, se precisar, uma credencial de cabeçalho.    |
+| Método da ferramenta             | `ToolMethod`              | O método HTTP da chamada da ferramenta: `GET`, `POST`, `PUT`, `PATCH` ou `DELETE`.                                                                                                                                       |
+| Ferramenta padrão                | `BuiltInTool`             | Ferramenta que todo agente tem (ex.: handoff).                                                                                                                                                                           |
+| Chamada de ferramenta            | `ToolCall`                | Registro de uma chamada: argumentos, status, resposta, erro e duração.                                                                                                                                                   |
+| Execução do agente               | `AgentRun`                | Um ciclo do agente sobre um lote de mensagens: chamadas ao modelo, ferramentas, resposta, custo.                                                                                                                         |
+| Contexto do agente               | `AgentContext`            | O que o agente vê numa execução: as instruções com as skills e a conversa até o fim do lote, com as chamadas de ferramenta das execuções concluídas no meio.                                                             |
+| Parte da resposta                | `ReplyPart`               | Uma das mensagens curtas em que a resposta do agente é entregue. O modelo devolve a resposta já em partes, num formato estruturado (JSON), e são no máximo 4 por resposta.                                               |
+| Janela de debounce               | `DebounceWindow`          | Tempo de espera para juntar mensagens seguidas do contato. No MVP, o tempo é um padrão fixo (8 s).                                                                                                                       |
+| Handoff                          | `Handoff`                 | Troca do dono da conversa. No MVP, sempre do agente para humano.                                                                                                                                                         |
+| Assumir (humano)                 | `HumanTakeover`           | Handoff para o humano: disparado porque o humano falou na conversa pelo número do negócio, ou porque ele assumiu a conversa pelo painel.                                                                                 |
+| Devolver                         | `Release`                 | O humano devolve a conversa ao agente.                                                                                                                                                                                   |
+| Eco                              | `echo`                    | Mensagem do próprio número que volta pelo webhook e é a volta de uma mensagem enviada pelo sistema. É reconhecida e ignorada, sem `HumanTakeover`.                                                                       |
+| Evento                           | `DomainEvent`             | Fato ocorrido no domínio (ex.: `ConversationHandedOff`).                                                                                                                                                                 |
+| Ouvinte                          | `EventSubscription`       | Regra "quando ocorrer o evento X, execute a ação Y".                                                                                                                                                                     |
+| Ação do ouvinte                  | `SubscriptionAction`      | `webhook` (externo) ou ação interna `send_channel_message`.                                                                                                                                                              |
+| Lista negra                      | `ForbiddenTerm`           | Palavra ou frase que nunca pode sair numa mensagem automática.                                                                                                                                                           |
+| Execução descartada              | `AgentRunDiscarded`       | Execução que não enviou, com motivo (por exemplo, `superseded_by_new_message`, `human_takeover` ou `max_iterations_reached`).                                                                                            |
+| Trava de envio                   | `SendingGuard`            | Regra que limita os envios automáticos para proteger o número.                                                                                                                                                           |
+| Configuração das travas de envio | `SendingGuardSettings`    | Os valores das travas de envio de uma conexão: pausa dos envios automáticos, limite de envios por dia e fuso usado para contar o dia.                                                                                    |
+| Simulação de digitação           | `TypingSimulation`        | "Digitando…" + atraso proporcional ao tamanho da resposta. No MVP, os parâmetros são padrões fixos.                                                                                                                      |
+| Gasto                            | `Usage`                   | Custo e tokens de chamadas ao modelo.                                                                                                                                                                                    |
+| Limite de gasto                  | `SpendingLimit`           | Teto por conversa e por agente/dia.                                                                                                                                                                                      |
+| Provedor de modelo               | `LlmProvider`             | Interface para chamar o modelo. OpenRouter é a primeira implementação.                                                                                                                                                   |
+| Negócio                          | `Business`                | O comerciante que usa o agent-desk: dono de todos os dados (conexões, credenciais, agente, conversas). Cada negócio vê só os próprios dados (veja a ADR 0028).                                                           |
+| Usuário                          | `User`                    | Uma pessoa que entra no painel com e-mail e senha. Pertence a um negócio só (veja a ADR 0029).                                                                                                                           |
+| Token de acesso                  | `access_token`            | O JWT que o login grava num cookie e que identifica o usuário e o negócio em cada chamada à API de gestão.                                                                                                               |
+| Operador                         | —                         | Quem administra a instalação: cria os negócios e os usuários pelas rotas de operação, com o token de administração.                                                                                                      |
+| Token de administração           | `AdminToken`              | O segredo do operador, definido na instalação (variável `ADMIN_TOKEN`). Abre só as rotas de operação, não a gestão de um negócio.                                                                                        |
+| Credencial                       | `Credential`              | O que dá acesso a um serviço externo (Evolution, OpenRouter): tipo, nome, configuração sem segredo e segredos guardados cifrados e nunca devolvidos. A conexão e o agente apontam para uma credencial (veja a ADR 0026). |
+| Tipo de credencial               | `CredentialType`          | O serviço a que a credencial dá acesso. Define o formato da configuração e dos segredos.                                                                                                                                 |
 
 ## Valores enumerados
 

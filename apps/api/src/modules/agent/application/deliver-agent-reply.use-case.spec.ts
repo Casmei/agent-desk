@@ -95,7 +95,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      text: reply,
+      parts: [reply],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(999);
@@ -121,7 +121,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      text: 'Temos sim!\n\nQual tamanho?',
+      parts: ['Temos sim!', 'Qual tamanho?'],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(2000);
@@ -148,7 +148,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      text: 'Temos sim!\n\nQual tamanho?',
+      parts: ['Temos sim!', 'Qual tamanho?'],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(2000);
@@ -166,7 +166,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      text: 'Temos sim!\n\nQual tamanho?\n\nE a cor?',
+      parts: ['Temos sim!', 'Qual tamanho?', 'E a cor?'],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(3000);
@@ -183,7 +183,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      text: reply,
+      parts: [reply],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(1000);
@@ -206,7 +206,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      text: reply,
+      parts: [reply],
       interruptibleAfter: batchUntil,
     });
     await vi.advanceTimersByTimeAsync(1000);
@@ -228,7 +228,7 @@ describe('DeliverAgentReply', () => {
     const delivering = deliver.execute({
       businessId,
       conversationId,
-      text: reply,
+      parts: [reply],
       interruptibleAfter: null,
     });
     await vi.advanceTimersByTimeAsync(1000);
@@ -248,7 +248,7 @@ describe('DeliverAgentReply', () => {
       await deliver.execute({
         businessId,
         conversationId,
-        text: reply,
+        parts: [reply],
         interruptibleAfter: batchUntil,
       }),
     ).toBe('sending_paused');
@@ -266,7 +266,7 @@ describe('DeliverAgentReply', () => {
       await deliver.execute({
         businessId,
         conversationId,
-        text: reply,
+        parts: [reply],
         interruptibleAfter: batchUntil,
       }),
     ).toBe('daily_limit_reached');

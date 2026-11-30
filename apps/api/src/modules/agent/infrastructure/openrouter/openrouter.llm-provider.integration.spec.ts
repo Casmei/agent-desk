@@ -77,6 +77,31 @@ describe('OpenRouterLlmProvider', () => {
     });
   });
 
+  it('asks for the reply in the given JSON Schema', async () => {
+    response = { status: 200, body: completion('{"parts":[]}') };
+    const schema = {
+      type: 'object',
+      properties: { parts: { type: 'array' } },
+      required: ['parts'],
+      additionalProperties: false,
+    };
+
+    await new OpenRouterLlmProvider(baseUrl).complete({
+      credential,
+      tools: [],
+      model: 'openai/gpt-4o-mini',
+      messages: [{ role: 'user', content: 'Tem camiseta azul?' }],
+      replyFormat: { name: 'reply', schema },
+    });
+
+    expect(requests[0]?.body).toMatchObject({
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name: 'reply', strict: true, schema },
+      },
+    });
+  });
+
   it('sends the tools and the tool results, and reads the tool calls of the reply', async () => {
     response = {
       status: 200,

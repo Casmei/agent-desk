@@ -4,7 +4,6 @@ import { ListContactMessages } from '../../conversations/application/list-contac
 import { SendConversationMessage } from '../../conversations/application/send-conversation-message.use-case.js';
 import { ShowTyping } from '../../conversations/application/show-typing.use-case.js';
 import { CheckAutomaticSending } from '../../sending-guards/application/check-automatic-sending.use-case.js';
-import { replyParts } from '../domain/reply-parts.js';
 import { typingDelayMs } from '../domain/typing-simulation.js';
 
 export type AgentReplyDelivered =
@@ -27,12 +26,13 @@ export class DeliverAgentReply {
   async execute({
     businessId,
     conversationId,
-    text,
+    parts,
     interruptibleAfter,
   }: {
     businessId: string;
     conversationId: string;
-    text: string;
+    /** The messages of the reply, in order (`ReplyPart`). */
+    parts: string[];
     /** Contact messages sent after this moment stop the reply; null once the run can no longer be interrupted. */
     interruptibleAfter: Date | null;
   }): Promise<AgentReplyDelivered> {
@@ -44,7 +44,7 @@ export class DeliverAgentReply {
     if (sending === 'paused') return 'sending_paused';
     if (sending === 'daily_limit_reached') return 'daily_limit_reached';
 
-    for (const [index, part] of replyParts(text).entries()) {
+    for (const [index, part] of parts.entries()) {
       const delay = typingDelayMs(part);
       await this.showTyping.execute({
         businessId,

@@ -24,7 +24,7 @@ import type { ToolOutput } from '../../tools/application/tool.port.js';
 import { Agent } from '../domain/agent.entity.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
 import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.error.js';
-import { REPLY_FORMAT_INSTRUCTION } from '../domain/reply-parts.js';
+import { REPLY_FORMAT } from '../domain/reply-parts.js';
 import { Skill } from '../domain/skill.entity.js';
 import type { AgentRunPort } from './agent-run.port.js';
 import type { AgentSkillPort } from './agent-skill.port.js';
@@ -76,6 +76,10 @@ const contact = {
   address: '100000000000001@lid',
   name: 'Maria',
 };
+/** The final text of the model, in the structured format of the reply. */
+const structured = (...texts: string[]) =>
+  JSON.stringify({ parts: texts.map((text) => ({ type: 'text', text })) });
+
 const askForStock: LlmCompletion = {
   text: '',
   toolCalls: [
@@ -110,7 +114,7 @@ const history: ConversationHistoryMessage[] = [
 ];
 
 function executeWith({
-  complete = async () => ({ text: 'Temos sim!', toolCalls: [] }),
+  complete = async () => ({ text: structured('Temos sim!'), toolCalls: [] }),
   delivered = 'sent',
   newMessages = [],
   consecutiveSuperseded = 0,
@@ -133,7 +137,7 @@ function executeWith({
   completedRuns?: AgentRun[];
   pastToolCalls?: ToolCallOutput[];
 } = {}) {
-  const deliveries: { text: string; interruptibleAfter: Date | null }[] = [];
+  const deliveries: { parts: string[]; interruptibleAfter: Date | null }[] = [];
   const reopenedWindows: string[] = [];
   const calls: LlmCompletionInput[] = [];
   const finished: AgentRun[] = [];
@@ -204,11 +208,11 @@ function executeWith({
   };
   const deliverAgentReply = {
     execute: async (delivery: {
-      text: string;
+      parts: string[];
       interruptibleAfter: Date | null;
     }) => {
       deliveries.push({
-        text: delivery.text,
+        parts: delivery.parts,
         interruptibleAfter: delivery.interruptibleAfter,
       });
       return delivered;
@@ -268,26 +272,37 @@ describe('ExecuteAgentRun', () => {
           {
             role: 'system',
             content:
-              'Você atende os clientes da loja.\n\n## Política de trocas\n\nTrocas em até 7 dias com nota fiscal.\n\n' +
-              REPLY_FORMAT_INSTRUCTION,
+              'Você atende os clientes da loja.\n\n## Política de trocas\n\nTrocas em até 7 dias com nota fiscal.',
           },
           { role: 'user', content: 'Oi' },
           { role: 'assistant', content: 'Olá! Já te ajudo.' },
           { role: 'user', content: 'Tem camiseta azul?' },
         ],
+        replyFormat: REPLY_FORMAT,
       },
     ]);
   });
 
-  it('delivers the reply of the model and completes the run', async () => {
-    const { execute, finished, deliveries } = executeWith();
+  it('delivers the parts of the reply of the model and completes the run', async () => {
+    const { execute, finished, deliveries } = executeWith({
+      complete: async () => ({
+        text: structured('Temos sim!', 'Qual tamanho?'),
+        toolCalls: [],
+      }),
+    });
 
     const executed = await execute.execute(run);
 
     expect(deliveries).toEqual([
-      { text: 'Temos sim!', interruptibleAfter: run.batchUntil },
+      {
+        parts: ['Temos sim!', 'Qual tamanho?'],
+        interruptibleAfter: run.batchUntil,
+      },
     ]);
-    expect(executed).toEqual({ outcome: 'replied', text: 'Temos sim!' });
+    expect(executed).toEqual({
+      outcome: 'replied',
+      parts: ['Temos sim!', 'Qual tamanho?'],
+    });
     expect(finished[0]).toMatchObject({ id: run.id, status: 'completed' });
     expect(finished[0]?.finishedAt).toBeInstanceOf(Date);
   });
@@ -307,7 +322,10 @@ describe('ExecuteAgentRun', () => {
   });
 
   it('calls the tool the model asked for and gives the result back to the model', async () => {
-    const answers = [askForStock, { text: 'Temos 3!', toolCalls: [] }];
+    const answers = [
+      askForStock,
+      { text: structured('Temos 3!'), toolCalls: [] },
+    ];
     const { execute, calls, toolCalls, deliveries } = executeWith({
       agentTools: [stockTool],
       complete: async () => answers.shift() ?? { text: '', toolCalls: [] },
@@ -330,7 +348,7 @@ describe('ExecuteAgentRun', () => {
       { role: 'tool', toolCallId: 'call-1', content: '{"qty":3}' },
     ]);
     expect(deliveries).toEqual([
-      { text: 'Temos 3!', interruptibleAfter: run.batchUntil },
+      { parts: ['Temos 3!'], interruptibleAfter: run.batchUntil },
     ]);
   });
 
@@ -380,7 +398,10 @@ describe('ExecuteAgentRun', () => {
   });
 
   it('tells the model when it asks for a tool the agent does not have', async () => {
-    const answers = [askForStock, { text: 'Não sei.', toolCalls: [] }];
+    const answers = [
+      askForStock,
+      { text: structured('Não sei.'), toolCalls: [] },
+    ];
     const { execute, calls, toolCalls } = executeWith({
       complete: async () => answers.shift() ?? { text: '', toolCalls: [] },
     });
@@ -453,6 +474,21 @@ describe('ExecuteAgentRun', () => {
     expect(finished[0]).toMatchObject({ id: run.id, status: 'failed' });
   });
 
+  it('fails the run without sending when the reply is not in the structured format', async () => {
+    const { execute, finished, deliveries } = executeWith({
+      complete: async () => ({ text: 'Temos sim!', toolCalls: [] }),
+    });
+
+    const executed = await execute.execute(run);
+
+    expect(executed).toEqual({
+      outcome: 'failed',
+      reason: 'InvalidAgentReplyError',
+    });
+    expect(deliveries).toHaveLength(0);
+    expect(finished[0]).toMatchObject({ id: run.id, status: 'failed' });
+  });
+
   it('discards the run when a human took the conversation before the reply went out', async () => {
     const { execute, finished } = executeWith({ delivered: 'owner_is_human' });
 
@@ -505,7 +541,7 @@ describe('ExecuteAgentRun', () => {
 
     expect(await execute.execute(run)).toMatchObject({ outcome: 'replied' });
     expect(deliveries).toEqual([
-      { text: 'Temos sim!', interruptibleAfter: null },
+      { parts: ['Temos sim!'], interruptibleAfter: null },
     ]);
   });
 

@@ -32,6 +32,12 @@ export class OpenRouterLlmProvider implements LlmProvider {
         model: input.model,
         messages: input.messages.map(toOpenAiMessage),
         ...(input.tools.length > 0 && { tools: input.tools.map(toOpenAiTool) }),
+        ...(input.replyFormat && {
+          response_format: {
+            type: 'json_schema',
+            json_schema: { ...input.replyFormat, strict: true },
+          },
+        }),
       });
       const message = completion.choices[0]?.message;
       return {

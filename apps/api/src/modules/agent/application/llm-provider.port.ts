@@ -27,6 +27,8 @@ export interface LlmCompletionInput {
   model: string;
   messages: LlmMessage[];
   tools: LlmToolDefinition[];
+  /** When given, the final text of the model is JSON that follows this schema. */
+  replyFormat?: { name: string; schema: Record<string, unknown> };
 }
 
 export interface LlmCompletion {

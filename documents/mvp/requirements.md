@@ -6,38 +6,38 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ## Contextos (`CTX`)
 
-| Sigla | Contexto |
-|---|---|
-| `CH` | Canal |
-| `CV` | Conversa |
-| `AG` | Agente |
-| `TL` | Ferramentas |
-| `EV` | Eventos |
-| `SG` | Travas de envio |
-| `CG` | Lista negra (guardrail de conteúdo) |
-| `US` | Gasto |
-| `ST` | Configuração |
-| `NF` | Não funcionais |
+| Sigla | Contexto                            |
+| ----- | ----------------------------------- |
+| `CH`  | Canal                               |
+| `CV`  | Conversa                            |
+| `AG`  | Agente                              |
+| `TL`  | Ferramentas                         |
+| `EV`  | Eventos                             |
+| `SG`  | Travas de envio                     |
+| `CG`  | Lista negra (guardrail de conteúdo) |
+| `US`  | Gasto                               |
+| `ST`  | Configuração                        |
+| `NF`  | Não funcionais                      |
 
 ## Rastreabilidade dos objetivos do MVP
 
-| Objetivo do MVP | Requisitos |
-|---|---|
-| Conectar um número de WhatsApp pela Evolution API, por uma interface de canal desacoplada | REQ-CH-01, REQ-CH-02, REQ-CH-06 |
-| Cadastrar a chave do OpenRouter e escolher o modelo do agente | REQ-ST-02, REQ-AG-01 |
-| Configurar um agente com instruções em texto e skills | REQ-AG-01, REQ-AG-02 |
-| Criar ferramentas por webhook e associá-las ao agente | REQ-TL-01, REQ-TL-02, REQ-TL-03, REQ-TL-04 |
-| Debounce: juntar mensagens seguidas do contato | REQ-AG-03 |
-| Dono da conversa: troca automática e devolução explícita | REQ-CV-02, REQ-CV-03, REQ-CV-04, REQ-CV-05, REQ-CV-06 |
-| Handoff para humano como ferramenta padrão | REQ-TL-06, REQ-TL-07 |
-| Eventos e ouvintes (webhook e ação interna de enviar WhatsApp) | REQ-EV-01, REQ-EV-02, REQ-EV-03, REQ-EV-04, REQ-EV-05 |
-| Travas de envio contra banimento | REQ-SG-01, REQ-SG-02, REQ-SG-03 |
-| Simulação de digitação | REQ-AG-09, REQ-CH-07 |
-| Guardrails de gasto | REQ-US-01, REQ-US-02, REQ-US-03, REQ-US-04 |
-| Guardrails de conteúdo (lista negra) | REQ-CG-01, REQ-CG-02, REQ-CG-03, REQ-CG-04 |
-| Ignorar grupos, ligações e status/broadcast | REQ-CH-04 |
-| Documentação de fundação e boilerplate com CI | REQ-NF-08, REQ-NF-09, REQ-NF-10 |
-| Abrir um beta com vários comerciantes na mesma instalação, cada um com o próprio login | REQ-ST-03, REQ-ST-04, REQ-ST-05, REQ-NF-07 |
+| Objetivo do MVP                                                                           | Requisitos                                            |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Conectar um número de WhatsApp pela Evolution API, por uma interface de canal desacoplada | REQ-CH-01, REQ-CH-02, REQ-CH-06                       |
+| Cadastrar a chave do OpenRouter e escolher o modelo do agente                             | REQ-ST-02, REQ-AG-01                                  |
+| Configurar um agente com instruções em texto e skills                                     | REQ-AG-01, REQ-AG-02                                  |
+| Criar ferramentas por webhook e associá-las ao agente                                     | REQ-TL-01, REQ-TL-02, REQ-TL-03, REQ-TL-04            |
+| Debounce: juntar mensagens seguidas do contato                                            | REQ-AG-03                                             |
+| Dono da conversa: troca automática e devolução explícita                                  | REQ-CV-02, REQ-CV-03, REQ-CV-04, REQ-CV-05, REQ-CV-06 |
+| Handoff para humano como ferramenta padrão                                                | REQ-TL-06, REQ-TL-07                                  |
+| Eventos e ouvintes (webhook e ação interna de enviar WhatsApp)                            | REQ-EV-01, REQ-EV-02, REQ-EV-03, REQ-EV-04, REQ-EV-05 |
+| Travas de envio contra banimento                                                          | REQ-SG-01, REQ-SG-02, REQ-SG-03                       |
+| Simulação de digitação                                                                    | REQ-AG-09, REQ-CH-07                                  |
+| Guardrails de gasto                                                                       | REQ-US-01, REQ-US-02, REQ-US-03, REQ-US-04            |
+| Guardrails de conteúdo (lista negra)                                                      | REQ-CG-01, REQ-CG-02, REQ-CG-03, REQ-CG-04            |
+| Ignorar grupos, ligações e status/broadcast                                               | REQ-CH-04                                             |
+| Documentação de fundação e boilerplate com CI                                             | REQ-NF-08, REQ-NF-09, REQ-NF-10                       |
+| Abrir um beta com vários comerciantes na mesma instalação, cada um com o próprio login    | REQ-ST-03, REQ-ST-04, REQ-ST-05, REQ-NF-07            |
 
 ## Requisitos funcionais
 
@@ -195,7 +195,7 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ### REQ-AG-12 Resposta em partes
 
-**Enunciado.** A resposta do agente é entregue em mensagens curtas (`ReplyPart`), como uma pessoa escreve no WhatsApp, e não num textão. O agente separa as partes com uma linha em branco, e são no máximo 4 por resposta; o excedente vai junto na última. Cada parte tem a própria simulação de digitação e a conferência do dono. Depois que a primeira parte sai, uma mensagem nova do contato não interrompe mais a sequência; o humano que assume, sim.
+**Enunciado.** A resposta do agente é entregue em mensagens curtas (`ReplyPart`), como uma pessoa escreve no WhatsApp, e não num textão. O modelo devolve as partes num formato estruturado (JSON Schema), no máximo 4 por resposta; o excedente vai junto na última. Uma resposta fora do formato não é enviada. Cada parte tem a própria simulação de digitação e a conferência do dono. Depois que a primeira parte sai, uma mensagem nova do contato não interrompe mais a sequência; o humano que assume, sim.
 
 **Critério de aceite.** Uma resposta com duas partes vira duas mensagens do agente, na ordem, cada uma precedida de "digitando…". Uma resposta com seis partes vira quatro mensagens. Com o humano assumindo depois da primeira parte, as seguintes não saem, e a execução termina `completed`.
 
