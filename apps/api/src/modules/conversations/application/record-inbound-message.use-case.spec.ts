@@ -74,6 +74,7 @@ function recordWith({
     },
     list: async () => [],
     findSummary: async () => null,
+    markRead: async () => {},
     ownershipsOf: async () => [],
   };
   const messages: MessagePort = {

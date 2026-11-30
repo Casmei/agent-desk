@@ -36,6 +36,7 @@ function sendWith(found: Conversation | null) {
     },
     list: async () => [],
     findSummary: async () => null,
+    markRead: async () => {},
     ownershipsOf: async () => [],
   };
   const messages: MessagePort = {

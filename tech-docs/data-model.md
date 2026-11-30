@@ -170,6 +170,21 @@ O anexo (`MessageAttachment`) de uma mensagem: o arquivo enviado com ela. O text
 
 Índices: `attachments_business_id_idx` e `attachments_message_id_idx`, para as duas FKs e a leitura dos anexos de uma mensagem.
 
+### `conversation_reads` (módulo `conversations`)
+
+A leitura da conversa (`ConversationRead`): a hora em que um usuário leu a conversa pela última vez. Uma linha por usuário e conversa.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado na gravação. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
+| `conversation_id` | `uuid` | FK para `conversations`. |
+| `user_id` | `uuid` | FK para `users` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). Quem leu. |
+| `read_at` | `timestamptz` | Hora da última leitura. A conversa está não lida para o usuário quando `conversations.last_message_at` é maior. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `conversation_reads_conversation_id_user_id_key` (único), que garante uma leitura por usuário e conversa, cobre a FK da conversa e a consulta de não lidas da lista; `conversation_reads_user_id_idx`, para a FK do usuário; e `conversation_reads_business_id_idx`, para a FK do negócio.
+
 ### `sending_guard_settings` (módulo `sending-guards`, M2.1)
 
 A configuração das travas de envio (`SendingGuardSettings`) de uma conexão. Única por conexão. Sem linha, valem os padrões documentados em [`sending-guards.md`](../documents/contexts/sending-guards.md); a linha nasce na primeira atualização.

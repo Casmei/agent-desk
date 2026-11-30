@@ -14,6 +14,7 @@ import {
 import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
 import { agents } from '../../agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
+import { users } from '../../users/infrastructure/users.schema.js';
 import type { ConversationOwner } from '../domain/conversation.entity.js';
 import type {
   AttachmentFileType,
@@ -200,5 +201,36 @@ export const attachments = pgTable(
     }).onDelete('cascade'),
     index('attachments_business_id_idx').on(table.businessId),
     index('attachments_message_id_idx').on(table.messageId),
+  ],
+);
+
+export const conversationReads = pgTable(
+  'conversation_reads',
+  {
+    id: uuid('id').primaryKey(),
+    businessId: uuid('business_id')
+      .notNull()
+      .references(() => businesses.id),
+    conversationId: uuid('conversation_id').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    readAt: timestamp('read_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'conversation_reads_conversation_business_fk',
+      columns: [table.conversationId, table.businessId],
+      foreignColumns: [conversations.id, conversations.businessId],
+    }),
+    index('conversation_reads_business_id_idx').on(table.businessId),
+    // One read per user and conversation; also covers the conversation FK and the inbox lookup.
+    uniqueIndex('conversation_reads_conversation_id_user_id_key').on(
+      table.conversationId,
+      table.userId,
+    ),
+    index('conversation_reads_user_id_idx').on(table.userId),
   ],
 );

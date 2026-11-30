@@ -22,6 +22,7 @@ import { GetMessageDelivery } from './application/get-message-delivery.use-case.
 import { RecordInboundMessage } from './application/record-inbound-message.use-case.js';
 import { RecognizeEcho } from './application/recognize-echo.use-case.js';
 import { TakeOverConversation } from './application/take-over-conversation.use-case.js';
+import { MarkConversationRead } from './application/mark-conversation-read.use-case.js';
 import { ReleaseConversation } from './application/release-conversation.use-case.js';
 import { RecordMessageDelivery } from './application/record-message-delivery.use-case.js';
 import { SendConversationMessage } from './application/send-conversation-message.use-case.js';
@@ -45,6 +46,7 @@ import { ConversationsController } from './interface/conversations.controller.js
     RecognizeEcho,
     ReleaseConversation,
     TakeOverConversation,
+    MarkConversationRead,
     SendConversationMessage,
     ListConversations,
     GetConversation,

@@ -47,6 +47,7 @@ Entidades tracejadas pertencem a outro contexto.
 - **`ConversationOwnership`**: o período em que um dono está no comando. A posse aberta é a do dono atual; as fechadas formam o histórico de quem atendeu a conversa ([ADR 0023](../../tech-docs/decisions/0023-conversation-ownership-history.md)).
 - **`HumanTakeover`**: handoff disparado porque o humano falou na conversa.
 - **`Release`**: o humano devolve a conversa ao agente.
+- **`ConversationRead`**: a hora em que um usuário leu a conversa pela última vez. Cada usuário tem a própria leitura.
 
 Regras:
 
@@ -66,6 +67,7 @@ Regras:
   - O `ConversationHandedOff` e o registro do motivo do handoff entram no M6; até lá, a troca fica no log `conversation handed off`, com o motivo `human_takeover`.
 - Para distinguir, toda mensagem que o sistema envia é registrada com o id externo. O eco que volta pelo webhook é reconhecido e ignorado, inclusive quando chega antes de o envio terminar.
 - **Ler as conversas (inbox):** pela API de gestão, `GET /conversations` lista as conversas pela última mensagem, com busca e filtro por dono; `GET /conversations/:conversationId` mostra uma conversa (contato, dono e última mensagem); `GET /conversations/:conversationId/messages` traz as mensagens da mais nova para a mais antiga, paginadas por cursor; e `GET /conversations/:conversationId/ownerships` traz o histórico de posse, da mais antiga até a do dono atual, para o inbox mostrar na thread quando o humano assumiu e quando devolveu. O "assumiu" e o "devolveu" não são mensagens: saem do histórico de posse.
+- **Conversa lida (`ConversationRead`):** por `POST /conversations/:conversationId/read`, o inbox marca a conversa como lida pelo usuário logado, com a hora atual; marcar de novo só avança a hora. Na lista, cada conversa vem com `unread`: verdadeiro se o usuário nunca a leu ou se a última mensagem (`lastMessageAt`), de qualquer autor, chegou depois da leitura. A leitura de um usuário não muda a de outro.
 - **Humano assume pelo painel:** por `POST /conversations/:conversationId/takeover` (o botão "Assumir conversa" do inbox). Também é um `HumanTakeover`: o dono da conversa passa a ser humano e o agente fica inerte. Responder pelo painel não assume sozinho, porque a mensagem sai pelo sistema e o eco dela é ignorado; por isso o inbox só mostra o composer quando o dono é humano. A resposta diz o dono e se houve troca (`takenOver`).
 - **Devolver ao agente (`Release`):** por `POST /conversations/:conversationId/release` (o botão "Devolver ao agente" do inbox). A conversa volta para o **último agente que foi dono dela**, lido do histórico de posse; assim, com vários agentes no futuro, ela volta para quem a atendia. A resposta diz o dono e se houve troca (`released`).
   - Se a conversa já é do agente, nada muda, e a resposta vem com `released: false`.
