@@ -181,7 +181,10 @@ describe('agent run started by the debounce window', () => {
 
     expect(closed).toMatchObject({
       outcome: 'agent_run_started',
-      executed: { outcome: 'replied', parts: ['Temos sim! Qual tamanho?'] },
+      executed: {
+        outcome: 'replied',
+        parts: [{ type: 'text', text: 'Temos sim! Qual tamanho?' }],
+      },
     });
     expect(llmCalls[0]?.messages.slice(1)).toEqual([
       { role: 'user', content: 'Oi' },
@@ -406,7 +409,10 @@ describe('agent run started by the debounce window', () => {
       const closed = await closeTheWindow();
 
       expect(closed).toMatchObject({
-        executed: { outcome: 'replied', parts: ['Temos sim! Qual tamanho?'] },
+        executed: {
+          outcome: 'replied',
+          parts: [{ type: 'text', text: 'Temos sim! Qual tamanho?' }],
+        },
       });
       const [conversation] = await app
         .get(DatabaseClient)
