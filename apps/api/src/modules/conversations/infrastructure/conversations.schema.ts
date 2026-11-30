@@ -16,6 +16,7 @@ import { agents } from '../../agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
 import type { ConversationOwner } from '../domain/conversation.entity.js';
 import type {
+  AttachmentFileType,
   MessageAuthor,
   MessageDirection,
   MessageStatus,
@@ -163,6 +164,7 @@ export const messages = pgTable(
       columns: [table.conversationId, table.businessId],
       foreignColumns: [conversations.id, conversations.businessId],
     }),
+    unique('messages_id_business_id_unique').on(table.id, table.businessId),
     index('messages_business_id_idx').on(table.businessId),
     uniqueIndex('messages_channel_connection_id_external_id_key').on(
       table.channelConnectionId,
@@ -174,5 +176,29 @@ export const messages = pgTable(
       table.sentAt.desc(),
       table.id.desc(),
     ),
+  ],
+);
+
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: uuid('id').primaryKey(),
+    businessId: uuid('business_id')
+      .notNull()
+      .references(() => businesses.id),
+    messageId: uuid('message_id').notNull(),
+    fileType: text('file_type').$type<AttachmentFileType>().notNull(),
+    externalUrl: text('external_url').notNull(),
+    meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'attachments_message_business_fk',
+      columns: [table.messageId, table.businessId],
+      foreignColumns: [messages.id, messages.businessId],
+    }).onDelete('cascade'),
+    index('attachments_business_id_idx').on(table.businessId),
+    index('attachments_message_id_idx').on(table.messageId),
   ],
 );

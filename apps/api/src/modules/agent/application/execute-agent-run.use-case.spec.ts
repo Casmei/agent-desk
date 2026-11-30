@@ -97,18 +97,21 @@ const history: ConversationHistoryMessage[] = [
     author: 'contact',
     content: 'Oi',
     isAudio: false,
+    isImage: false,
     sentAt: new Date(1795800000_000),
   },
   {
     author: 'human',
     content: 'Olá! Já te ajudo.',
     isAudio: false,
+    isImage: false,
     sentAt: new Date(1795800005_000),
   },
   {
     author: 'contact',
     content: 'Tem camiseta azul?',
     isAudio: false,
+    isImage: false,
     sentAt: new Date(1795800010_000),
   },
 ];
@@ -569,6 +572,7 @@ describe('ExecuteAgentRun', () => {
       author: 'contact',
       content: '[mensagem em áudio]',
       isAudio: true,
+      isImage: false,
       sentAt: new Date(1795800011_000),
     });
     const { execute, calls } = executeWith();

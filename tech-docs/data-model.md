@@ -152,7 +152,23 @@ A mensagem (`Message`) de uma conversa. Única por conexão e id externo.
 | `sent_at` | `timestamptz` | Hora do envio no canal (na Evolution, o `messageTimestamp`); numa mensagem de saída, a hora em que ela foi criada para envio. Dá a ordem da conversa. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_sent_at_id_idx` (`conversation_id, sent_at desc, id desc`), para a FK da conversa, a leitura das mensagens de uma conversa e o cursor da thread do inbox.
+Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_sent_at_id_idx` (`conversation_id, sent_at desc, id desc`), para a FK da conversa, a leitura das mensagens de uma conversa e o cursor da thread do inbox. A restrição única `messages_id_business_id_unique` (`id, business_id`) é o alvo da FK composta dos anexos.
+
+### `attachments` (módulo `conversations`, [ADR 0031](decisions/0031-message-attachments.md))
+
+O anexo (`MessageAttachment`) de uma mensagem: o arquivo enviado com ela. O texto da mensagem (`messages.content`) é a legenda.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
+| `message_id` | `uuid` | FK composta (`message_id, business_id`) para `messages`, `on delete cascade`. |
+| `file_type` | `text` | O tipo do arquivo (`AttachmentFileType`). Por enquanto, só `image`. |
+| `external_url` | `text` | A URL de onde o arquivo foi enviado. Pode expirar (URL assinada); o arquivo não é copiado. |
+| `meta` | `jsonb` | Dados próprios de cada mídia. Vazio (`{}`) por enquanto. |
+| `created_at` | `timestamptz` | Data. |
+
+Índices: `attachments_business_id_idx` e `attachments_message_id_idx`, para as duas FKs e a leitura dos anexos de uma mensagem.
 
 ### `sending_guard_settings` (módulo `sending-guards`, M2.1)
 

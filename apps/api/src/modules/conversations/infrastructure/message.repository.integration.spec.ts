@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { DatabaseModule } from '../../../shared/database/database.module.js';
@@ -13,6 +14,7 @@ import { ContactRepository } from './contact.repository.js';
 import { ConversationRepository } from './conversation.repository.js';
 import { MessageRepository } from './message.repository.js';
 import {
+  attachments,
   contacts,
   conversationOwners,
   conversations,
@@ -192,12 +194,14 @@ describe('MessageRepository', () => {
         author: 'contact',
         content: 'second',
         isAudio: false,
+        isImage: false,
         sentAt: new Date(1795800010_000),
       },
       {
         author: 'contact',
         content: 'third',
         isAudio: false,
+        isImage: false,
         sentAt: new Date(1795800020_000),
       },
     ]);
@@ -224,6 +228,41 @@ describe('MessageRepository', () => {
     );
 
     expect(audio).toMatchObject({ author: 'contact', isAudio: true });
+  });
+
+  it('stores the image of a message and tells the history it is an image', async () => {
+    const conversation = await aConversation();
+    const image = Message.send({
+      businessId,
+      channelConnectionId: conversation.channelConnectionId,
+      conversationId: conversation.id,
+      author: 'agent',
+      text: '📱 Realme C71 128gb',
+      image: { url: 'https://fotos.loja.com/realme-c71.jpeg' },
+    });
+    await repository.addIfAbsent(image);
+
+    const [stored] = await repository.historyOf(
+      businessId,
+      conversation.id,
+      image.sentAt,
+      10,
+    );
+    const [attachment] = await database.db
+      .select()
+      .from(attachments)
+      .where(eq(attachments.messageId, image.id));
+
+    expect(stored).toMatchObject({
+      author: 'agent',
+      content: '📱 Realme C71 128gb',
+      isImage: true,
+    });
+    expect(attachment).toMatchObject({
+      businessId,
+      fileType: 'image',
+      externalUrl: 'https://fotos.loja.com/realme-c71.jpeg',
+    });
   });
 
   it('counts the agent messages of the connection sent or waiting to be sent since a moment', async () => {
