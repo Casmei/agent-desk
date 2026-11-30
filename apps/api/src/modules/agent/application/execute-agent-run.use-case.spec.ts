@@ -24,6 +24,7 @@ import type { ToolOutput } from '../../tools/application/tool.port.js';
 import { Agent } from '../domain/agent.entity.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
 import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.error.js';
+import { REPLY_FORMAT_INSTRUCTION } from '../domain/reply-parts.js';
 import { Skill } from '../domain/skill.entity.js';
 import type { AgentRunPort } from './agent-run.port.js';
 import type { AgentSkillPort } from './agent-skill.port.js';
@@ -267,7 +268,8 @@ describe('ExecuteAgentRun', () => {
           {
             role: 'system',
             content:
-              'Você atende os clientes da loja.\n\n## Política de trocas\n\nTrocas em até 7 dias com nota fiscal.',
+              'Você atende os clientes da loja.\n\n## Política de trocas\n\nTrocas em até 7 dias com nota fiscal.\n\n' +
+              REPLY_FORMAT_INSTRUCTION,
           },
           { role: 'user', content: 'Oi' },
           { role: 'assistant', content: 'Olá! Já te ajudo.' },

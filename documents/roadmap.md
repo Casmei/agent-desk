@@ -27,6 +27,17 @@ Cada item tem um título e os campos que se aplicam a ele:
 - **O que é:** o agente descobre na conversa o nome de verdade do contato e o grava, por uma ferramenta padrão (`BuiltInTool`). Isso cria a coluna `name` no `Contact`.
 - **Por que ficou fora:** no MVP, o nome exibido é o nome de perfil do canal (`profileName`), que a pessoa escolhe e que nem sempre serve como nome. Criar a coluna antes de ter quem a preencha seria uma coluna sem uso.
 
+### Resposta em partes configurável
+
+- **O que é:** configurar por agente como a resposta é quebrada em partes (`ReplyPart`): ligar ou desligar, o máximo de partes e o texto da instrução de formato.
+- **Por que ficou fora:** no começo, um padrão fixo (até 4 mensagens curtas separadas por linha em branco) resolve o textão sem pedir configuração.
+- **O que já prepara:** a instrução e o limite moram num lugar só do domínio (`reply-parts.ts`), e a quebra não depende do modelo.
+
+### Limite diário contado por resposta
+
+- **O que é:** contar a resposta do agente como um envio só no limite diário, e não cada parte.
+- **Por que ficou fora:** hoje o limite conta as mensagens do agente, e cada parte é uma mensagem.
+
 ### Transcrição de áudio
 
 - **O que é:** transcrever o áudio do contato para o agente entender.

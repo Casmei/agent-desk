@@ -4,6 +4,7 @@ import { ListContactMessages } from '../../conversations/application/list-contac
 import { SendConversationMessage } from '../../conversations/application/send-conversation-message.use-case.js';
 import { ShowTyping } from '../../conversations/application/show-typing.use-case.js';
 import { CheckAutomaticSending } from '../../sending-guards/application/check-automatic-sending.use-case.js';
+import { replyParts } from '../domain/reply-parts.js';
 import { typingDelayMs } from '../domain/typing-simulation.js';
 
 export type AgentReplyDelivered =
@@ -43,36 +44,41 @@ export class DeliverAgentReply {
     if (sending === 'paused') return 'sending_paused';
     if (sending === 'daily_limit_reached') return 'daily_limit_reached';
 
-    const delay = typingDelayMs(text);
-    await this.showTyping.execute({
-      businessId,
-      conversationId,
-      durationMs: delay,
-    });
-    await new Promise((resolve) => setTimeout(resolve, delay));
-
-    if (interruptibleAfter) {
-      const newMessages = await this.listContactMessages.execute({
+    for (const [index, part] of replyParts(text).entries()) {
+      const delay = typingDelayMs(part);
+      await this.showTyping.execute({
         businessId,
         conversationId,
-        sentAfter: interruptibleAfter,
+        durationMs: delay,
       });
-      if (newMessages.length > 0) return 'superseded';
+      await new Promise((resolve) => setTimeout(resolve, delay));
+
+      // Once the first part is out, the reply is no longer superseded: the rest still goes.
+      if (index === 0 && interruptibleAfter) {
+        const newMessages = await this.listContactMessages.execute({
+          businessId,
+          conversationId,
+          sentAfter: interruptibleAfter,
+        });
+        if (newMessages.length > 0) return 'superseded';
+      }
+
+      // A human may have taken the conversation while the agent was "typing" (REQ-AG-08).
+      const owner = await this.getConversationOwner.execute({
+        businessId,
+        conversationId,
+      });
+      // With parts already out, the reply counts as sent; the human carries on from there.
+      if (owner.type !== 'agent')
+        return index === 0 ? 'owner_is_human' : 'sent';
+
+      await this.sendConversationMessage.execute({
+        businessId,
+        conversationId,
+        author: 'agent',
+        text: part,
+      });
     }
-
-    // A human may have taken the conversation while the agent was "typing" (REQ-AG-08).
-    const owner = await this.getConversationOwner.execute({
-      businessId,
-      conversationId,
-    });
-    if (owner.type !== 'agent') return 'owner_is_human';
-
-    await this.sendConversationMessage.execute({
-      businessId,
-      conversationId,
-      author: 'agent',
-      text,
-    });
     return 'sent';
   }
 }

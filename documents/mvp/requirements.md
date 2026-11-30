@@ -193,6 +193,12 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 **Critério de aceite.** Um teste de ponta a ponta do envio mostra a ordem acima. Uma mensagem barrada por uma etapa não executa as etapas seguintes.
 
+### REQ-AG-12 Resposta em partes
+
+**Enunciado.** A resposta do agente é entregue em mensagens curtas (`ReplyPart`), como uma pessoa escreve no WhatsApp, e não num textão. O agente separa as partes com uma linha em branco, e são no máximo 4 por resposta; o excedente vai junto na última. Cada parte tem a própria simulação de digitação e a conferência do dono. Depois que a primeira parte sai, uma mensagem nova do contato não interrompe mais a sequência; o humano que assume, sim.
+
+**Critério de aceite.** Uma resposta com duas partes vira duas mensagens do agente, na ordem, cada uma precedida de "digitando…". Uma resposta com seis partes vira quatro mensagens. Com o humano assumindo depois da primeira parte, as seguintes não saem, e a execução termina `completed`.
+
 ### Ferramentas (`TL`)
 
 ### REQ-TL-01 Cadastrar ferramenta por webhook

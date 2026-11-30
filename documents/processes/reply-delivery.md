@@ -36,26 +36,31 @@ flowchart TD
     F -- sim --> G["Não envia, bloqueio registrado"]
     F -- não --> H{"Limite diário atingido?"}
     H -- sim --> I["Não envia, bloqueio registrado, SendingLimitReached, handoff"]
-    H -- não --> J["3. Digitando… (se o conector suporta) e espera proporcional ao tamanho"]
-    J --> J2{"Chegou mensagem nova do contato durante a espera?"}
+    H -- não --> J["3 e 4. Para cada parte (no máximo 4): digitando… (se o conector suporta) e espera proporcional ao tamanho da parte"]
+    J --> J2{"Chegou mensagem nova do contato durante a espera? (só antes da 1ª parte)"}
     J2 -- sim, interrompível --> J3["Não envia, descarta com superseded_by_new_message, nova DebounceWindow"]
-    J2 -- não, ou máximo de interrupções atingido --> K{"4. Dono da conversa ainda é o agente?"}
-    K -- não --> L["Não envia, descarta com human_takeover"]
-    K -- sim --> M["5. Envia pelo conector"]
-    M --> N["6. Registra o id externo"]
+    J2 -- não, ou máximo de interrupções atingido --> K{"5. Dono da conversa ainda é o agente?"}
+    K -- não --> L["Não envia o resto; descarta com human_takeover se nenhuma parte saiu, senão completed"]
+    K -- sim --> M["6. Envia a parte pelo conector"]
+    M --> N["7. Registra o id externo"]
+    N --> P{"Ainda há parte?"}
+    P -- sim --> J
 ```
 
 1. **Lista negra.** O texto é conferido, sem diferenciar maiúsculas e acentos. Com termo proibido, a mensagem não sai. O agente recebe os termos violados e tem **uma** chance de reescrever (a reescrita conta como iteração). Se a reescrita ainda violar, a mensagem não sai, é feito handoff para humano e `MessageBlocked` é emitido.
 2. **Travas de envio.** Com a pausa ligada, nada sai e o bloqueio é registrado. Com o limite diário de envios atingido (contado no fuso configurado), a mensagem não sai, o bloqueio é registrado, `SendingLimitReached` é emitido e a conversa vai para humano.
-3. **Simulação de digitação.** O sistema mostra "digitando…" ao contato, quando o conector tem essa capacidade, e espera um tempo proporcional ao tamanho da mensagem, dentro do atraso mínimo e do máximo. Um conector sem a capacidade só aplica o atraso.
-4. **Rechecagem do dono.** Depois da espera, logo antes de enviar, o dono da conversa é verificado mais uma vez. Se virou humano, a resposta não sai e a execução é descartada com `human_takeover`.
-5. **Envio** pelo conector, como texto.
-6. **Registro do id externo.** A mensagem enviada é registrada com o id externo, para que o eco que volta pelo webhook seja reconhecido (ver [`human-takeover-and-release.md`](human-takeover-and-release.md)).
+3. **Quebra em partes.** A resposta é quebrada nas mensagens curtas que o agente separou com linha em branco (`ReplyPart`, no máximo 4; o excedente vai junto na última). Os passos 4 a 7 se repetem para cada parte, na ordem. As etapas 1 e 2 valem uma vez para a resposta toda.
+4. **Simulação de digitação.** O sistema mostra "digitando…" ao contato, quando o conector tem essa capacidade, e espera um tempo proporcional ao tamanho da mensagem, dentro do atraso mínimo e do máximo. Um conector sem a capacidade só aplica o atraso.
+5. **Rechecagem do dono.** Depois da espera, logo antes de enviar, o dono da conversa é verificado mais uma vez. Se virou humano antes da primeira parte, a resposta não sai e a execução é descartada com `human_takeover`. Se virou humano no meio da sequência, as partes que faltam não saem, e a execução termina `completed`.
+6. **Envio** da parte pelo conector, como texto.
+7. **Registro do id externo.** A mensagem enviada é registrada com o id externo, para que o eco que volta pelo webhook seja reconhecido (ver [`human-takeover-and-release.md`](human-takeover-and-release.md)).
 
 ## Casos de borda
 
 - **Humano assume durante a espera de digitação:** nada é enviado e a execução fica registrada como `AgentRunDiscarded` com `human_takeover`, com os tokens e o custo já gastos.
 - **Mensagem nova do contato durante a espera de digitação:** a execução ainda não enviou, então é interrompida e descartada com `superseded_by_new_message`, e uma nova `DebounceWindow` começa. Exceção: se o máximo de interrupções seguidas já foi atingido, a execução não é mais interrompida e a resposta é enviada mesmo assim.
+- **Mensagem nova do contato depois da primeira parte:** a sequência termina de ser enviada; a mensagem nova entra na próxima execução.
+- **Resposta sem linha em branco:** sai numa mensagem só.
 - **Conector sem "digitando…":** só o atraso é aplicado.
 - **Barrada por uma etapa:** as etapas seguintes não são executadas.
 - **Avisos de ouvintes:** os envios automáticos dos ouvintes (como o aviso de handoff) também passam pela lista negra e pelas travas de envio. Mensagens do humano pelo celular não passam por este processo.

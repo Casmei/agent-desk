@@ -13,12 +13,17 @@ const reply = 'Temos sim! Qual tamanho?';
 
 const batchUntil = new Date(1795800000_000);
 
+type Owner = Awaited<ReturnType<GetConversationOwner['execute']>>;
+
 function deliverWith(
-  owner: Awaited<ReturnType<GetConversationOwner['execute']>>,
-  newMessageArrives = false,
+  /** One owner per check, in order; the last one repeats. */
+  owners: Owner | Owner[],
+  newMessageArrives: boolean | 'after the first part' = false,
   sending: 'allowed' | 'paused' | 'daily_limit_reached' = 'allowed',
 ) {
   const steps: string[] = [];
+  const ownerQueue = Array.isArray(owners) ? [...owners] : [owners];
+  let sentParts = 0;
   const checkAutomaticSending = {
     execute: async () => {
       steps.push(`guards ${sending}`);
@@ -28,7 +33,11 @@ function deliverWith(
   const listContactMessages = {
     execute: async () => {
       steps.push('new messages checked');
-      return newMessageArrives
+      const arrived =
+        newMessageArrives === 'after the first part'
+          ? sentParts > 0
+          : newMessageArrives;
+      return arrived
         ? [
             {
               id: 'm9',
@@ -47,11 +56,12 @@ function deliverWith(
   const getConversationOwner = {
     execute: async () => {
       steps.push('owner checked');
-      return owner;
+      return ownerQueue.length > 1 ? ownerQueue.shift() : ownerQueue[0];
     },
   } as unknown as GetConversationOwner;
   const sendConversationMessage = {
     execute: async ({ text, author }: { text: string; author: string }) => {
+      sentParts++;
       steps.push(`sent by ${author}: ${text}`);
     },
   } as unknown as SendConversationMessage;
@@ -99,6 +109,71 @@ describe('DeliverAgentReply', () => {
       'new messages checked',
       'owner checked',
       `sent by agent: ${reply}`,
+    ]);
+  });
+
+  it('sends each part as its own message, typing and checking the owner before each one', async () => {
+    const { deliver, steps } = deliverWith({
+      type: 'agent',
+      agentId: 'agent-id',
+    });
+
+    const delivering = deliver.execute({
+      businessId,
+      conversationId,
+      text: 'Temos sim!\n\nQual tamanho?',
+      interruptibleAfter: batchUntil,
+    });
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(await delivering).toBe('sent');
+    expect(steps).toEqual([
+      'guards allowed',
+      'typing 1000',
+      'new messages checked',
+      'owner checked',
+      'sent by agent: Temos sim!',
+      'typing 1000',
+      'owner checked',
+      'sent by agent: Qual tamanho?',
+    ]);
+  });
+
+  it('finishes the sequence when the contact writes after the first part was sent', async () => {
+    const { deliver, steps } = deliverWith(
+      { type: 'agent', agentId: 'agent-id' },
+      'after the first part',
+    );
+
+    const delivering = deliver.execute({
+      businessId,
+      conversationId,
+      text: 'Temos sim!\n\nQual tamanho?',
+      interruptibleAfter: batchUntil,
+    });
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(await delivering).toBe('sent');
+    expect(steps).toContain('sent by agent: Qual tamanho?');
+  });
+
+  it('stops the remaining parts when a human takes the conversation mid-sequence', async () => {
+    const { deliver, steps } = deliverWith([
+      { type: 'agent', agentId: 'agent-id' },
+      { type: 'human' },
+    ]);
+
+    const delivering = deliver.execute({
+      businessId,
+      conversationId,
+      text: 'Temos sim!\n\nQual tamanho?\n\nE a cor?',
+      interruptibleAfter: batchUntil,
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(await delivering).toBe('sent');
+    expect(steps.filter((step) => step.startsWith('sent'))).toEqual([
+      'sent by agent: Temos sim!',
     ]);
   });
 

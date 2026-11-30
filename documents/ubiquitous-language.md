@@ -30,6 +30,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Chamada de ferramenta | `ToolCall` | Registro de uma chamada: argumentos, status, resposta, erro e duração. |
 | Execução do agente | `AgentRun` | Um ciclo do agente sobre um lote de mensagens: chamadas ao modelo, ferramentas, resposta, custo. |
 | Contexto do agente | `AgentContext` | O que o agente vê numa execução: as instruções com as skills e a conversa até o fim do lote, com as chamadas de ferramenta das execuções concluídas no meio. |
+| Parte da resposta | `ReplyPart` | Uma das mensagens curtas em que a resposta do agente é entregue. O agente separa as partes com uma linha em branco, e são no máximo 4 por resposta. |
 | Janela de debounce | `DebounceWindow` | Tempo de espera para juntar mensagens seguidas do contato. No MVP, o tempo é um padrão fixo (8 s). |
 | Handoff | `Handoff` | Troca do dono da conversa. No MVP, sempre do agente para humano. |
 | Assumir (humano) | `HumanTakeover` | Handoff para o humano: disparado porque o humano falou na conversa pelo número do negócio, ou porque ele assumiu a conversa pelo painel. |
