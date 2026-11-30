@@ -4,7 +4,6 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
-import { credentials } from '../src/modules/credentials/infrastructure/credentials.schema.js';
 import { eventSubscriptions } from '../src/modules/events/infrastructure/event-subscriptions.schema.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
 import {
@@ -17,10 +16,9 @@ describe('/event-subscriptions', () => {
   let server: Server;
   let session: BusinessSession;
 
+  // Credentials stay: other test files leave channel connections that point to theirs.
   async function clearTables() {
-    const { db } = app.get(DatabaseClient);
-    await db.delete(eventSubscriptions);
-    await db.delete(credentials);
+    await app.get(DatabaseClient).db.delete(eventSubscriptions);
   }
 
   async function aHeaderCredentialId(cookie = session.cookie): Promise<string> {
