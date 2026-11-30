@@ -39,6 +39,11 @@ import {
   createBusinessSession,
 } from './business-session.js';
 
+// The model answers in the structured format of the reply (ADR 0030).
+const reply = JSON.stringify({
+  parts: [{ type: 'text', text: 'Temos sim! Qual tamanho?' }],
+});
+
 // Takes a moment to answer, like a real model, so a second close finds the run still running.
 const llmCalls: LlmCompletionInput[] = [];
 let whileThinking: () => Promise<unknown> = async () => {};
@@ -50,9 +55,7 @@ const llm: LlmProvider = {
     llmCalls.push(input);
     await whileThinking();
     await new Promise((resolve) => setTimeout(resolve, 200));
-    return (
-      nextAnswers.shift() ?? { text: 'Temos sim! Qual tamanho?', toolCalls: [] }
-    );
+    return nextAnswers.shift() ?? { text: reply, toolCalls: [] };
   },
 };
 
@@ -178,7 +181,7 @@ describe('agent run started by the debounce window', () => {
 
     expect(closed).toMatchObject({
       outcome: 'agent_run_started',
-      executed: { outcome: 'replied', text: 'Temos sim! Qual tamanho?' },
+      executed: { outcome: 'replied', parts: ['Temos sim! Qual tamanho?'] },
     });
     expect(llmCalls[0]?.messages.slice(1)).toEqual([
       { role: 'user', content: 'Oi' },
@@ -403,7 +406,7 @@ describe('agent run started by the debounce window', () => {
       const closed = await closeTheWindow();
 
       expect(closed).toMatchObject({
-        executed: { outcome: 'replied', text: 'Temos sim! Qual tamanho?' },
+        executed: { outcome: 'replied', parts: ['Temos sim! Qual tamanho?'] },
       });
       const [conversation] = await app
         .get(DatabaseClient)
