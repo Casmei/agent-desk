@@ -52,6 +52,26 @@ describe('Message', () => {
       status: 'pending',
       externalId: null,
       content: 'Temos sim!',
+      attachment: null,
+    });
+  });
+
+  it('sends an image with the text as its caption', () => {
+    const message = Message.send({
+      businessId,
+      channelConnectionId: received.channelConnectionId,
+      conversationId: received.conversationId,
+      author: 'agent',
+      text: '📱 Realme C71 128gb',
+      image: { url: 'https://fotos.loja.com/realme-c71.jpeg' },
+    });
+
+    expect(message).toMatchObject({
+      content: '📱 Realme C71 128gb',
+      attachment: {
+        fileType: 'image',
+        externalUrl: 'https://fotos.loja.com/realme-c71.jpeg',
+      },
     });
   });
 });

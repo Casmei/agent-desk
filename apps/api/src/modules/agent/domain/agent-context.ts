@@ -3,10 +3,13 @@ import { agentInstructions } from './agent-instructions.js';
 import { AUDIO_INDICATION } from './audio-indication.js';
 import type { Skill } from './skill.entity.js';
 
+const IMAGE_NOTE = '[foto enviada]';
+
 export interface ContextMessage {
   author: 'contact' | 'agent' | 'human';
   content: string;
   isAudio: boolean;
+  isImage: boolean;
   sentAt: Date;
 }
 
@@ -73,8 +76,15 @@ function messageEntry(message: ContextMessage): AgentContextEntry {
   // The human answers from the business number, so both humans and the agent reply on the business side.
   return {
     kind: message.author === 'contact' ? 'contact_message' : 'reply',
-    text: message.isAudio ? AUDIO_INDICATION : message.content,
+    text: textOf(message),
   };
+}
+
+function textOf(message: ContextMessage): string {
+  if (message.isAudio) return AUDIO_INDICATION;
+  // The model cannot see the image, only that it went out with this caption.
+  if (message.isImage) return `${IMAGE_NOTE} ${message.content}`;
+  return message.content;
 }
 
 function toolCallEntry(call: ContextToolCall): AgentContextEntry {

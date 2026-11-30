@@ -10,6 +10,8 @@ export interface SendConversationMessageInput {
   conversationId: string;
   author: 'agent' | 'human';
   text: string;
+  /** An image that goes with the text, which becomes its caption. */
+  image?: { url: string };
 }
 
 export type MessageOutput = Pick<
@@ -45,6 +47,7 @@ export class SendConversationMessage {
       conversationId: conversation.id,
       author: input.author,
       text: input.text,
+      ...(input.image && { image: input.image }),
     });
     await this.messages.addIfAbsent(message);
     await this.conversations.touch(

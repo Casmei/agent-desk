@@ -23,6 +23,8 @@ export interface ConversationHistoryMessage {
   content: string;
   /** An audio the MVP does not store nor transcribe; its content is only a placeholder. */
   isAudio: boolean;
+  /** An image was sent with the message; its content is the caption. */
+  isImage: boolean;
   sentAt: Date;
 }
 
