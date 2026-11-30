@@ -120,14 +120,18 @@ export class MessageRepository implements MessagePort {
         contactAddress: contacts.address,
         text: messages.content,
         status: messages.status,
+        imageUrl: attachments.externalUrl,
       })
       .from(messages)
       .innerJoin(conversations, eq(conversations.id, messages.conversationId))
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))
+      .leftJoin(attachments, eq(attachments.messageId, messages.id))
       .where(
         and(eq(messages.businessId, businessId), eq(messages.id, messageId)),
       );
-    return row ?? null;
+    if (!row) return null;
+    const { imageUrl, ...delivery } = row;
+    return { ...delivery, image: imageUrl === null ? null : { url: imageUrl } };
   }
 
   async contactMessagesOf(

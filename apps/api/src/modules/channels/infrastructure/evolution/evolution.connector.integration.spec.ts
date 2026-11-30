@@ -85,6 +85,47 @@ describe('EvolutionConnector against an Evolution server', () => {
     });
   });
 
+  it('sends an image by its URL with the caption and returns the id the provider gave to the message', async () => {
+    evolution.respond('/message/sendMedia/store', 201, {
+      key: { remoteJid: '100000000000001@lid', fromMe: true, id: '3EB0IMG' },
+    });
+
+    const sent = await connector.sendImage(...accessTo(evolution.baseUrl), {
+      address: '100000000000001@lid',
+      url: 'https://fotos.loja.com/realme-c71.jpeg',
+      caption: '📱 Realme C71 128gb',
+    });
+
+    expect(sent).toEqual({ externalId: '3EB0IMG' });
+    expect(evolution.requests.at(-1)).toMatchObject({
+      method: 'POST',
+      headers: { apikey: 'evo-api-key-123' },
+      body: {
+        number: '100000000000001@lid',
+        mediatype: 'image',
+        media: 'https://fotos.loja.com/realme-c71.jpeg',
+        caption: '📱 Realme C71 128gb',
+      },
+    });
+  });
+
+  it('waits for Evolution while it downloads the image for longer than a regular request', async () => {
+    evolution.respond(
+      '/message/sendMedia/store',
+      201,
+      { key: { id: '3EB0SLOW' } },
+      5_500,
+    );
+
+    const sent = await connector.sendImage(...accessTo(evolution.baseUrl), {
+      address: '100000000000001@lid',
+      url: 'https://fotos.loja.com/realme-c71.jpeg',
+      caption: '📱 Realme C71 128gb',
+    });
+
+    expect(sent).toEqual({ externalId: '3EB0SLOW' });
+  }, 10_000);
+
   it('fails with a clear error when the provider rejects the message', async () => {
     evolution.respond('/message/sendText/store', 500, { error: 'boom' });
 

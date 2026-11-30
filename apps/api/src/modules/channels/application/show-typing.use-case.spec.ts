@@ -38,6 +38,7 @@ function connectorWith(showTyping?: ChannelConnector['showTyping']) {
     normalizeInbound: () => ({ kind: 'group' }),
     statusOf: async () => 'connected',
     sendText: async () => ({ externalId: 'unused' }),
+    sendImage: async () => ({ externalId: 'unused' }),
     ...(showTyping && { showTyping }),
   };
   return connector;

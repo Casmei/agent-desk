@@ -38,6 +38,7 @@ const pending: MessageDelivery = {
   channelConnectionId: connection.id,
   contactAddress: '100000000000001@lid',
   text: 'Temos sim!',
+  image: null,
   status: 'pending',
 };
 
@@ -49,6 +50,7 @@ function deliverWith({
   sendText: ChannelConnector['sendText'];
 }) {
   const sent: { apiKey: string | undefined; text: string }[] = [];
+  const sentImages: { address: string; url: string; caption: string }[] = [];
   const recorded: DeliveryOutcome[] = [];
   const messages: MessagePort = {
     addIfAbsent: async () => true,
@@ -83,6 +85,10 @@ function deliverWith({
       sent.push({ apiKey: access.secrets.apiKey, text: message.text });
       return sendText(target, access, message);
     },
+    sendImage: async (_target, _access, image) => {
+      sentImages.push(image);
+      return { externalId: '3EB0IMG' };
+    },
   };
   const deliver = new DeliverMessage(
     new GetMessageDelivery(messages),
@@ -91,7 +97,7 @@ function deliverWith({
     new FindCredential(credentials),
     connector,
   );
-  return { deliver, sent, recorded };
+  return { deliver, sent, sentImages, recorded };
 }
 
 describe('DeliverMessage', () => {
@@ -105,6 +111,29 @@ describe('DeliverMessage', () => {
 
     expect(sent).toEqual([{ apiKey: 'evo-api-key-123', text: 'Temos sim!' }]);
     expect(recorded).toEqual([{ status: 'sent', externalId: '3EB0ABC' }]);
+  });
+
+  it('sends the image of a pending message with its text as the caption', async () => {
+    const { deliver, sent, sentImages, recorded } = deliverWith({
+      delivery: {
+        ...pending,
+        text: '📱 Realme C71 128gb',
+        image: { url: 'https://fotos.loja.com/realme-c71.jpeg' },
+      },
+      sendText: async () => ({ externalId: '3EB0ABC' }),
+    });
+
+    await deliver.execute({ businessId, messageId: pending.messageId });
+
+    expect(sentImages).toEqual([
+      {
+        address: '100000000000001@lid',
+        url: 'https://fotos.loja.com/realme-c71.jpeg',
+        caption: '📱 Realme C71 128gb',
+      },
+    ]);
+    expect(sent).toHaveLength(0);
+    expect(recorded).toEqual([{ status: 'sent', externalId: '3EB0IMG' }]);
   });
 
   it('does not send a message that is no longer pending', async () => {

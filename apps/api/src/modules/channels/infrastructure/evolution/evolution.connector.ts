@@ -35,6 +35,8 @@ interface EvolutionMessage {
 const CALL_EVENTS = ['call', 'CALL'];
 const NEW_MESSAGE_EVENTS = ['messages.upsert', 'MESSAGES_UPSERT'];
 const REQUEST_TIMEOUT_MS = 5000;
+// Evolution downloads the image from its URL before it answers.
+const MEDIA_REQUEST_TIMEOUT_MS = 30_000;
 const STATUS_BY_STATE: Record<string, ChannelConnectionStatus> = {
   open: 'connected',
   connecting: 'connecting',
@@ -70,6 +72,27 @@ export class EvolutionConnector implements ChannelConnector {
       credential,
       `/message/sendText/${instanceName}`,
       { number: message.address, text: message.text },
+    )) as { key: { id: string } };
+    return { externalId: body.key.id };
+  }
+
+  async sendImage(
+    connection: ChannelConnection,
+    credential: CredentialWithSecrets,
+    image: { address: string; url: string; caption: string },
+  ): Promise<{ externalId: string }> {
+    const { instanceName } = settingsOf(connection);
+    const body = (await this.request(
+      connection,
+      credential,
+      `/message/sendMedia/${instanceName}`,
+      {
+        number: image.address,
+        mediatype: 'image',
+        media: image.url,
+        caption: image.caption,
+      },
+      MEDIA_REQUEST_TIMEOUT_MS,
     )) as { key: { id: string } };
     return { externalId: body.key.id };
   }

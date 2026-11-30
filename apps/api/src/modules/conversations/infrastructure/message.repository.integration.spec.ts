@@ -265,6 +265,26 @@ describe('MessageRepository', () => {
     });
   });
 
+  it('finds the image of a message to deliver, with the text as its caption', async () => {
+    const conversation = await aConversation();
+    const image = Message.send({
+      businessId,
+      channelConnectionId: conversation.channelConnectionId,
+      conversationId: conversation.id,
+      author: 'agent',
+      text: '📱 Realme C71 128gb',
+      image: { url: 'https://fotos.loja.com/realme-c71.jpeg' },
+    });
+    await repository.addIfAbsent(image);
+
+    expect(await repository.findDelivery(businessId, image.id)).toMatchObject({
+      messageId: image.id,
+      text: '📱 Realme C71 128gb',
+      image: { url: 'https://fotos.loja.com/realme-c71.jpeg' },
+      status: 'pending',
+    });
+  });
+
   it('counts the agent messages of the connection sent or waiting to be sent since a moment', async () => {
     const conversation = await aConversation();
     const send = (author: 'agent' | 'human') =>
