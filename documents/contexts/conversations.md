@@ -44,7 +44,7 @@ Entidades tracejadas pertencem a outro contexto.
 - **`MessageAuthor`**: `contact`, `agent` ou `human`.
 - **`MessageAttachment`**: o arquivo enviado com a mensagem (por enquanto, só imagem), com a URL de onde ele saiu.
 - **`ConversationOwner`**: quem está no comando agora, um agente ou humano.
-- **`ConversationOwnership`**: o período em que um dono está no comando. A posse aberta é a do dono atual; as fechadas formam o histórico de quem atendeu a conversa ([ADR 0023](../../tech-docs/decisions/0023-conversation-ownership-history.md)).
+- **`ConversationOwnership`**: o período em que um dono está no comando. A posse aberta é a do dono atual; as fechadas formam o histórico de quem atendeu a conversa ([ADR 0023](../../tech-docs/decisions/0023-conversation-ownership-history.md)). Toda posse guarda por que começou (`ConversationOwnershipReason`): `conversation_started`, `human_takeover` ou `release`.
 - **`HumanTakeover`**: handoff disparado porque o humano falou na conversa.
 - **`Release`**: o humano devolve a conversa ao agente.
 - **`ConversationRead`**: a hora em que um usuário leu a conversa pela última vez. Cada usuário tem a própria leitura.
@@ -64,7 +64,7 @@ Regras:
   - Se o dono já é humano, só a mensagem é gravada.
   - Se o humano escreve para um número que ainda não tem conversa, a conversa nasce com dono humano.
   - A `AgentRun` em andamento é descartada com `human_takeover` porque a janela de debounce e a entrega conferem o dono de novo antes de agir.
-  - O `ConversationHandedOff` e o registro do motivo do handoff entram no M6; até lá, a troca fica no log `conversation handed off`, com o motivo `human_takeover`.
+  - A nova posse grava o motivo `human_takeover`, e o contexto emite `ConversationHandedOff` com esse motivo (veja [eventos](events.md)). Isso vale também para o humano que assume pelo painel.
 - Para distinguir, toda mensagem que o sistema envia é registrada com o id externo. O eco que volta pelo webhook é reconhecido e ignorado, inclusive quando chega antes de o envio terminar.
 - **Ler as conversas (inbox):** pela API de gestão, `GET /conversations` lista as conversas pela última mensagem, com busca e filtro por dono; `GET /conversations/:conversationId` mostra uma conversa (contato, dono e última mensagem); `GET /conversations/:conversationId/messages` traz as mensagens da mais nova para a mais antiga, paginadas por cursor, cada uma com o seu anexo (`attachment`, com o tipo e a URL, ou nulo), para o inbox mostrar a foto com a legenda; e `GET /conversations/:conversationId/ownerships` traz o histórico de posse, da mais antiga até a do dono atual, para o inbox mostrar na thread quando o humano assumiu e quando devolveu. O "assumiu" e o "devolveu" não são mensagens: saem do histórico de posse.
 - **Conversa lida (`ConversationRead`):** por `POST /conversations/:conversationId/read`, o inbox marca a conversa como lida pelo usuário logado, com a hora atual; marcar de novo só avança a hora. Na lista, cada conversa vem com `unread`: verdadeiro se o usuário nunca a leu ou se a última mensagem (`lastMessageAt`), de qualquer autor, chegou depois da leitura. A leitura de um usuário não muda a de outro.

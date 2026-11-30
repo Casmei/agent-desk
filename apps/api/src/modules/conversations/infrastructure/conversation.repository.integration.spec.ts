@@ -246,7 +246,12 @@ describe('ConversationRepository', () => {
       }),
     );
 
-    await repository.changeOwner(businessId, started.id, { type: 'human' });
+    await repository.changeOwner(
+      businessId,
+      started.id,
+      { type: 'human' },
+      'human_takeover',
+    );
 
     expect((await repository.findById(businessId, started.id))?.owner).toEqual({
       type: 'human',
@@ -283,11 +288,18 @@ describe('ConversationRepository', () => {
 
     expect(await repository.lastAgentOf(businessId, started.id)).toBeNull();
 
-    await repository.changeOwner(businessId, started.id, {
-      type: 'agent',
-      agentId: agent.id,
-    });
-    await repository.changeOwner(businessId, started.id, { type: 'human' });
+    await repository.changeOwner(
+      businessId,
+      started.id,
+      { type: 'agent', agentId: agent.id },
+      'release',
+    );
+    await repository.changeOwner(
+      businessId,
+      started.id,
+      { type: 'human' },
+      'human_takeover',
+    );
 
     expect(await repository.lastAgentOf(businessId, started.id)).toBe(agent.id);
   });

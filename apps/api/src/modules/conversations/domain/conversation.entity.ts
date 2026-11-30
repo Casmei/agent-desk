@@ -3,10 +3,21 @@ import { randomUUIDv7 } from 'node:crypto';
 export type ConversationOwner =
   { type: 'agent'; agentId: string } | { type: 'human' };
 
+export const CONVERSATION_OWNERSHIP_REASONS = [
+  'conversation_started',
+  'human_takeover',
+  'release',
+] as const;
+
+/** Why an ownership started: the reason of the handoff or of the release. */
+export type ConversationOwnershipReason =
+  (typeof CONVERSATION_OWNERSHIP_REASONS)[number];
+
 /** The period in which an owner is in charge of the conversation. */
 export interface ConversationOwnership {
   id: string;
   owner: ConversationOwner;
+  reason: ConversationOwnershipReason;
   startedAt: Date;
 }
 
@@ -60,7 +71,12 @@ export class Conversation {
       businessId: input.businessId,
       channelConnectionId: input.channelConnectionId,
       contactId: input.contactId,
-      ownership: { id: randomUUIDv7(), owner: input.owner, startedAt: now },
+      ownership: {
+        id: randomUUIDv7(),
+        owner: input.owner,
+        reason: 'conversation_started',
+        startedAt: now,
+      },
       lastMessageAt: input.lastMessageAt,
       createdAt: now,
       updatedAt: now,

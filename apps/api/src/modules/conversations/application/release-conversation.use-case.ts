@@ -41,7 +41,12 @@ export class ReleaseConversation {
     if (!agentId) throw new ConversationNeverHadAgentError(conversationId);
 
     const owner: ConversationOwner = { type: 'agent', agentId };
-    await this.conversations.changeOwner(businessId, conversationId, owner);
+    await this.conversations.changeOwner(
+      businessId,
+      conversationId,
+      owner,
+      'release',
+    );
     this.logger.log('conversation released', {
       connectionId: conversation.channelConnectionId,
       conversationId,

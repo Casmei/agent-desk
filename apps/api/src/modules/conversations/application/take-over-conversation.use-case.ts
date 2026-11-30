@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { EventPublisher } from '../../../shared/events/event-publisher.port.js';
 import type { ConversationOwner } from '../domain/conversation.entity.js';
 import { ConversationNotFoundError } from '../domain/conversation-not-found.error.js';
 import { ConversationPort } from './conversation.port.js';
@@ -15,7 +16,10 @@ export interface TakenOverConversation {
 export class TakeOverConversation {
   private readonly logger = new Logger(TakeOverConversation.name);
 
-  constructor(private readonly conversations: ConversationPort) {}
+  constructor(
+    private readonly conversations: ConversationPort,
+    private readonly events: EventPublisher,
+  ) {}
 
   async execute({
     businessId,
@@ -34,8 +38,23 @@ export class TakeOverConversation {
     }
 
     const owner: ConversationOwner = { type: 'human' };
-    await this.conversations.changeOwner(businessId, conversationId, owner);
-    // ConversationHandedOff is published once events exist (M6.1).
+    await this.conversations.changeOwner(
+      businessId,
+      conversationId,
+      owner,
+      'human_takeover',
+    );
+    await this.events.publish({
+      businessId,
+      type: 'ConversationHandedOff',
+      data: {
+        conversationId,
+        channelConnectionId: conversation.channelConnectionId,
+        contactId: conversation.contactId,
+        reason: 'human_takeover',
+        summary: null,
+      },
+    });
     this.logger.log('conversation handed off', {
       connectionId: conversation.channelConnectionId,
       conversationId,

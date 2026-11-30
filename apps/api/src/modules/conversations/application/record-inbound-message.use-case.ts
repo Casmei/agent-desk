@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { EventPublisher } from '../../../shared/events/event-publisher.port.js';
 import { Contact } from '../domain/contact.entity.js';
 import {
   Conversation,
@@ -37,6 +38,7 @@ export class RecordInboundMessage {
     private readonly contacts: ContactPort,
     private readonly conversations: ConversationPort,
     private readonly messages: MessagePort,
+    private readonly events: EventPublisher,
   ) {}
 
   async execute(
@@ -83,8 +85,19 @@ export class RecordInboundMessage {
         conversation.businessId,
         conversation.id,
         { type: 'human' },
+        'human_takeover',
       );
-      // ConversationHandedOff is published once events exist (M6.1).
+      await this.events.publish({
+        businessId: conversation.businessId,
+        type: 'ConversationHandedOff',
+        data: {
+          conversationId: conversation.id,
+          channelConnectionId: conversation.channelConnectionId,
+          contactId: conversation.contactId,
+          reason: 'human_takeover',
+          summary: null,
+        },
+      });
       this.logger.log('conversation handed off', {
         businessId: conversation.businessId,
         connectionId: conversation.channelConnectionId,

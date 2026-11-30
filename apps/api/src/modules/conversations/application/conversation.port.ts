@@ -2,6 +2,7 @@ import type {
   Conversation,
   ConversationOwner,
   ConversationOwnership,
+  ConversationOwnershipReason,
 } from '../domain/conversation.entity.js';
 import type { MessageAuthor, MessageStatus } from '../domain/message.entity.js';
 
@@ -78,6 +79,7 @@ export abstract class ConversationPort {
     businessId: string,
     conversationId: string,
     owner: ConversationOwner,
+    reason: ConversationOwnershipReason,
   ): Promise<void>;
   /** Moves the conversation to the time of a new message; a message older than the last one changes nothing. */
   abstract touch(

@@ -25,6 +25,7 @@ import {
 import {
   Conversation,
   type ConversationOwner,
+  type ConversationOwnershipReason,
 } from '../domain/conversation.entity.js';
 import { AUDIO_CONTENT } from '../domain/message.entity.js';
 import {
@@ -132,6 +133,7 @@ export class ConversationRepository implements ConversationPort {
     businessId: string,
     conversationId: string,
     owner: ConversationOwner,
+    reason: ConversationOwnershipReason,
   ): Promise<void> {
     const now = new Date();
     await this.database.db.transaction(async (tx) => {
@@ -151,6 +153,7 @@ export class ConversationRepository implements ConversationPort {
         conversationId,
         ownerType: owner.type,
         agentId: owner.type === 'agent' ? owner.agentId : null,
+        reason,
         startedAt: now,
         endedAt: null,
         createdAt: now,
@@ -251,6 +254,7 @@ export class ConversationRepository implements ConversationPort {
       .orderBy(asc(conversationOwners.startedAt), asc(conversationOwners.id));
     return rows.map((row) => ({
       owner: ownerOf(row),
+      reason: row.reason,
       startedAt: row.startedAt,
       endedAt: row.endedAt,
     }));
@@ -399,6 +403,7 @@ function toFirstOwnerRow(conversation: Conversation): ConversationOwnerRow {
     conversationId: conversation.id,
     ownerType: ownership.owner.type,
     agentId: ownership.owner.type === 'agent' ? ownership.owner.agentId : null,
+    reason: ownership.reason,
     startedAt: ownership.startedAt,
     endedAt: null,
     createdAt: conversation.createdAt,
@@ -418,6 +423,7 @@ function toEntity(
     ownership: {
       id: ownerRow.id,
       owner: ownerOf(ownerRow),
+      reason: ownerRow.reason,
       startedAt: ownerRow.startedAt,
     },
     lastMessageAt: row.lastMessageAt,

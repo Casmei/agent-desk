@@ -5,7 +5,11 @@ import type {
   ConversationOwnershipEntry,
   ConversationSummary,
 } from '../application/conversation.port.js';
-import type { ConversationOwner } from '../domain/conversation.entity.js';
+import {
+  CONVERSATION_OWNERSHIP_REASONS,
+  type ConversationOwner,
+  type ConversationOwnershipReason,
+} from '../domain/conversation.entity.js';
 import type { MessageAuthor, MessageStatus } from '../domain/message.entity.js';
 import { PageQueryDto } from './page.dto.js';
 
@@ -118,6 +122,12 @@ export class ConversationListPageResponseDto {
 export class ConversationOwnershipResponseDto implements ConversationOwnershipEntry {
   @ApiProperty({ type: ConversationOwnerResponseDto })
   owner!: ConversationOwner;
+
+  @ApiProperty({
+    enum: CONVERSATION_OWNERSHIP_REASONS,
+    description: 'Por que a posse começou.',
+  })
+  reason!: ConversationOwnershipReason;
 
   @ApiProperty()
   startedAt!: Date;

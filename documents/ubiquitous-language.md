@@ -23,6 +23,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Autor                            | `MessageAuthor`           | `contact`, `agent` ou `human`.                                                                                                                                                                                           |
 | Dono da conversa                 | `ConversationOwner`       | Quem está no comando agora: um agente ou humano.                                                                                                                                                                         |
 | Posse da conversa                | `ConversationOwnership`   | O período em que um dono está no comando da conversa, do início ao fim. A posse aberta é a do dono atual; as fechadas formam o histórico.                                                                                |
+| Motivo da posse                  | `ConversationOwnershipReason` | Por que uma posse da conversa começou: o motivo do handoff ou da devolução. Fica gravado em toda posse e vai no `ConversationHandedOff`.                                                                                 |
 | Leitura da conversa              | `ConversationRead`        | A hora em que um usuário leu a conversa pela última vez. A conversa está não lida para ele se nunca foi lida ou se chegou mensagem depois da leitura.                                                                    |
 | Agente                           | `Agent`                   | Nome, modelo, instruções, skills, ferramentas e limites.                                                                                                                                                                 |
 | Skill                            | `Skill`                   | Bloco de instrução nomeado e reutilizável, associado ao agente.                                                                                                                                                          |
@@ -110,6 +111,12 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 - `newsletter`: mensagem de um Canal do WhatsApp.
 - `unsupported_content`: conteúdo que o MVP não trata (imagem, figurinha, vídeo, documento).
 - `unsupported_event`: outro evento do provedor (por exemplo, mudança de estado da conexão).
+
+### Motivo da posse (`ConversationOwnershipReason`)
+
+- `conversation_started`: a primeira posse, aberta quando a conversa nasce.
+- `human_takeover`: o humano assumiu (`HumanTakeover`), falando pelo número do negócio ou pelo painel.
+- `release`: o humano devolveu a conversa ao agente (`Release`).
 
 ### Status da execução (`AgentRunStatus`)
 
