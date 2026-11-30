@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { EventPublisherModule } from '../../shared/events/event-publisher.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { CheckAutomaticSending } from './application/check-automatic-sending.use-case.js';
+import { CheckSendingGuards } from './application/check-sending-guards.use-case.js';
 import { GetSendingGuardSettings } from './application/get-sending-guard-settings.use-case.js';
 import { SendingGuardSettingsPort } from './application/sending-guard-settings.port.js';
 import { UpdateSendingGuardSettings } from './application/update-sending-guard-settings.use-case.js';
@@ -15,11 +16,12 @@ import { SendingGuardSettingsController } from './interface/sending-guard-settin
     GetSendingGuardSettings,
     UpdateSendingGuardSettings,
     CheckAutomaticSending,
+    CheckSendingGuards,
     {
       provide: SendingGuardSettingsPort,
       useClass: SendingGuardSettingsRepository,
     },
   ],
-  exports: [CheckAutomaticSending],
+  exports: [CheckAutomaticSending, CheckSendingGuards],
 })
 export class SendingGuardsModule {}

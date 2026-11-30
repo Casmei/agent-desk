@@ -18,6 +18,7 @@ export class RemoveEventSubscription {
       subscriptionId,
     );
     if (!subscription) throw new EventSubscriptionNotFoundError(subscriptionId);
+    subscription.ensureRemovable();
 
     await this.subscriptions.remove(businessId, subscriptionId);
   }

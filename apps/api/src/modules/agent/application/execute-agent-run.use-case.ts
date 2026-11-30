@@ -310,7 +310,8 @@ export class ExecuteAgentRun {
       arguments: call.arguments,
       agentRunId: run.id,
       conversation: { id: run.conversationId },
-      contact,
+      // The documented body of a tool call carries only these fields of the contact.
+      contact: { id: contact.id, address: contact.address, name: contact.name },
     });
     return content;
   }

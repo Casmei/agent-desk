@@ -12,7 +12,11 @@ const maria = Contact.create({
   businessId,
   channelConnectionId: '00000000-0000-7000-8000-0000000000b1',
   address: '100000000000001@lid',
-  channelDetails: { channel: 'whatsapp', profileName: 'Maria' },
+  channelDetails: {
+    channel: 'whatsapp',
+    profileName: 'Maria',
+    phone: '5511988887777',
+  },
 });
 
 function getWith(found: Conversation | null) {
@@ -38,7 +42,7 @@ function getWith(found: Conversation | null) {
 }
 
 describe('GetConversationContact', () => {
-  it('returns the contact of the conversation with the profile name', async () => {
+  it('returns the contact of the conversation with the profile name and the phone', async () => {
     const conversation = Conversation.start({
       businessId,
       channelConnectionId: maria.channelConnectionId,
@@ -52,7 +56,12 @@ describe('GetConversationContact', () => {
         businessId,
         conversationId: conversation.id,
       }),
-    ).toEqual({ id: maria.id, address: '100000000000001@lid', name: 'Maria' });
+    ).toEqual({
+      id: maria.id,
+      address: '100000000000001@lid',
+      name: 'Maria',
+      phone: '5511988887777',
+    });
   });
 
   it('fails when the conversation does not exist', async () => {

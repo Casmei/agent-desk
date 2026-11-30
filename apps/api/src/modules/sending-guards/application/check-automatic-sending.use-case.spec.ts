@@ -11,6 +11,7 @@ import type {
 } from '../../../shared/events/event-publisher.port.js';
 import { SendingGuardSettings } from '../domain/sending-guard-settings.entity.js';
 import { CheckAutomaticSending } from './check-automatic-sending.use-case.js';
+import { CheckSendingGuards } from './check-sending-guards.use-case.js';
 import type { SendingGuardSettingsPort } from './sending-guard-settings.port.js';
 
 const businessId = '00000000-0000-7000-8000-00000000b001';
@@ -56,9 +57,8 @@ function checkWith({
   };
   return {
     check: new CheckAutomaticSending(
-      stored,
       getConversationDestination,
-      countAgentMessagesSince,
+      new CheckSendingGuards(stored, countAgentMessagesSince),
       handOffConversation,
       events,
     ),
