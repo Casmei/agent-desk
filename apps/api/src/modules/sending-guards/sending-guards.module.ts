@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EventPublisherModule } from '../../shared/events/event-publisher.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { CheckAutomaticSending } from './application/check-automatic-sending.use-case.js';
 import { GetSendingGuardSettings } from './application/get-sending-guard-settings.use-case.js';
@@ -8,7 +9,7 @@ import { SendingGuardSettingsRepository } from './infrastructure/sending-guard-s
 import { SendingGuardSettingsController } from './interface/sending-guard-settings.controller.js';
 
 @Module({
-  imports: [ConversationsModule],
+  imports: [ConversationsModule, EventPublisherModule],
   controllers: [SendingGuardSettingsController],
   providers: [
     GetSendingGuardSettings,

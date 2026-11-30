@@ -1,0 +1,1 @@
+ALTER TABLE "conversation_owners" ADD COLUMN "summary" text;

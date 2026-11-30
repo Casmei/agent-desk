@@ -5,19 +5,31 @@ export type ConversationOwner =
 
 export const CONVERSATION_OWNERSHIP_REASONS = [
   'conversation_started',
-  'human_takeover',
   'release',
+  'human_takeover',
+  'customer_asked_for_human',
+  'agent_cannot_help',
+  'max_iterations_reached',
+  'daily_limit_reached',
 ] as const;
 
 /** Why an ownership started: the reason of the handoff or of the release. */
 export type ConversationOwnershipReason =
   (typeof CONVERSATION_OWNERSHIP_REASONS)[number];
 
+/** The reasons that hand the conversation over from the agent to the human (REQ-TL-07). */
+export type HandoffReason = Exclude<
+  ConversationOwnershipReason,
+  'conversation_started' | 'release'
+>;
+
 /** The period in which an owner is in charge of the conversation. */
 export interface ConversationOwnership {
   id: string;
   owner: ConversationOwner;
   reason: ConversationOwnershipReason;
+  /** What the agent wrote for the human when it asked for the handoff. */
+  summary: string | null;
   startedAt: Date;
 }
 
@@ -75,6 +87,7 @@ export class Conversation {
         id: randomUUIDv7(),
         owner: input.owner,
         reason: 'conversation_started',
+        summary: null,
         startedAt: now,
       },
       lastMessageAt: input.lastMessageAt,

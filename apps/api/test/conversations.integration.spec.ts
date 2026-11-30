@@ -443,18 +443,21 @@ describe('reading conversations', () => {
       {
         owner: { type: 'human' },
         reason: 'conversation_started',
+        summary: null,
         startedAt: expect.any(String),
         endedAt: expect.any(String),
       },
       {
         owner: { type: 'agent', agentId: agent.id },
         reason: 'release',
+        summary: null,
         startedAt: expect.any(String),
         endedAt: expect.any(String),
       },
       {
         owner: { type: 'human' },
         reason: 'human_takeover',
+        summary: null,
         startedAt: expect.any(String),
         endedAt: null,
       },

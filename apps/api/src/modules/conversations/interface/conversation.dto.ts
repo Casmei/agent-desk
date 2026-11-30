@@ -129,6 +129,14 @@ export class ConversationOwnershipResponseDto implements ConversationOwnershipEn
   })
   reason!: ConversationOwnershipReason;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'O resumo que o agente deixou para o humano ao pedir o handoff; nulo nos outros motivos.',
+  })
+  summary!: string | null;
+
   @ApiProperty()
   startedAt!: Date;
 

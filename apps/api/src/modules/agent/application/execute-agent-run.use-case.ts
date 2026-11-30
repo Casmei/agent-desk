@@ -2,6 +2,16 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ListContactMessages } from '../../conversations/application/list-contact-messages.use-case.js';
 import { ListConversationHistory } from '../../conversations/application/list-conversation-history.use-case.js';
 import { GetConversationContact } from '../../conversations/application/get-conversation-contact.use-case.js';
+import {
+  HandOffConversation,
+  type HandoffReason,
+} from '../../conversations/application/hand-off-conversation.use-case.js';
+import { EventPublisher } from '../../../shared/events/event-publisher.port.js';
+import {
+  HANDOFF_REQUEST_REASONS,
+  HANDOFF_TO_HUMAN,
+  HANDOFF_TO_HUMAN_TOOL,
+} from '../../tools/application/built-in-tools.js';
 import { FindCredential } from '../../credentials/application/find-credential.use-case.js';
 import { CallTool } from '../../tools/application/call-tool.use-case.js';
 import {
@@ -44,6 +54,16 @@ import {
 } from './llm-provider.port.js';
 import { OpenDebounceWindow } from './open-debounce-window.use-case.js';
 
+/** What the model ended with: a reply, a handoff it asked for, or a tool still wanted at the last iteration. */
+type ModelOutcome =
+  | { kind: 'reply'; text: string; toolResults: string[] }
+  | {
+      kind: 'handoff';
+      reason: (typeof HANDOFF_REQUEST_REASONS)[number];
+      summary: string | null;
+    }
+  | { kind: 'max_iterations_reached' };
+
 export type AgentRunExecuted =
   | { outcome: 'replied'; parts: ReplyPart[] }
   | { outcome: 'discarded'; reason: AgentRunDiscardReason }
@@ -67,6 +87,8 @@ export class ExecuteAgentRun {
     private readonly agentRuns: AgentRunPort,
     private readonly deliverAgentReply: DeliverAgentReply,
     private readonly openDebounceWindow: OpenDebounceWindow,
+    private readonly handOffConversation: HandOffConversation,
+    private readonly events: EventPublisher,
   ) {}
 
   async execute(run: AgentRun): Promise<AgentRunExecuted> {
@@ -87,6 +109,15 @@ export class ExecuteAgentRun {
     } catch (error) {
       if (!isExpectedFailure(error)) throw error;
       await this.agentRuns.finish(run.fail());
+      await this.events.publish({
+        businessId: run.businessId,
+        type: 'AgentRunFailed',
+        data: {
+          agentRunId: run.id,
+          conversationId: run.conversationId,
+          reason: error.name,
+        },
+      });
       this.logger.warn('agent run failed', {
         businessId: run.businessId,
         agentRunId: run.id,
@@ -101,9 +132,19 @@ export class ExecuteAgentRun {
     const agent = await this.agents.findById(run.businessId, run.agentId);
     if (!agent) throw new AgentNotFoundError(run.agentId);
 
-    const reply = await this.reply(run, agent);
-    if (reply === null) return this.discard(run, 'max_iterations_reached');
-    const { parts, droppedImages } = replyParts(reply.text, reply.toolResults);
+    const outcome = await this.reply(run, agent);
+    if (outcome.kind === 'handoff') {
+      await this.handOff(run, outcome.reason, outcome.summary);
+      return this.discard(run, 'handoff_requested');
+    }
+    if (outcome.kind === 'max_iterations_reached') {
+      await this.handOff(run, 'max_iterations_reached', null);
+      return this.discard(run, 'max_iterations_reached');
+    }
+    const { parts, droppedImages } = replyParts(
+      outcome.text,
+      outcome.toolResults,
+    );
     if (droppedImages > 0) {
       this.logger.warn('agent reply images dropped', {
         businessId: run.businessId,
@@ -161,14 +202,21 @@ export class ExecuteAgentRun {
     return credential;
   }
 
-  /**
-   * The final text of the model with every tool result it saw (the images it may send come from them),
-   * or null when it still asks for a tool at the last iteration.
-   */
-  private async reply(
+  private async handOff(
     run: AgentRun,
-    agent: Agent,
-  ): Promise<{ text: string; toolResults: string[] } | null> {
+    reason: HandoffReason,
+    summary: string | null,
+  ): Promise<void> {
+    await this.handOffConversation.execute({
+      businessId: run.businessId,
+      conversationId: run.conversationId,
+      reason,
+      summary,
+    });
+  }
+
+  /** The final text of the model comes with every tool result it saw: the images it may send come from them. */
+  private async reply(run: AgentRun, agent: Agent): Promise<ModelOutcome> {
     const credential = await this.llmCredentialOf(agent);
     const skills = await this.agentSkills.skillsOf(agent.businessId, agent.id);
     const history = await this.listConversationHistory.execute({
@@ -194,11 +242,19 @@ export class ExecuteAgentRun {
         credential,
         model: agent.model,
         messages: [...messages],
-        tools: tools.map(toLlmTool),
+        tools: [...tools.map(toLlmTool), HANDOFF_TO_HUMAN_TOOL],
         replyFormat: REPLY_FORMAT,
       });
+      const handoff = completion.toolCalls.find(
+        (call) => call.name === HANDOFF_TO_HUMAN,
+      );
+      if (handoff) return handoffOf(handoff);
       if (completion.toolCalls.length === 0) {
-        return { text: completion.text, toolResults: toolResultsOf(messages) };
+        return {
+          kind: 'reply',
+          text: completion.text,
+          toolResults: toolResultsOf(messages),
+        };
       }
       if (iteration === agent.maxIterations) break;
 
@@ -215,7 +271,7 @@ export class ExecuteAgentRun {
         });
       }
     }
-    return null;
+    return { kind: 'max_iterations_reached' };
   }
 
   /** The calls of the completed runs since the oldest message of the history (ADR 0027). */
@@ -292,6 +348,18 @@ const DISCARD_REASON: Record<
   sending_paused: 'sending_paused',
   daily_limit_reached: 'daily_limit_reached',
 };
+
+// The model may send a reason outside the list or no summary; the handoff happens anyway.
+function handoffOf(call: LlmToolCall): ModelOutcome {
+  const { reason, summary } = call.arguments;
+  return {
+    kind: 'handoff',
+    reason:
+      HANDOFF_REQUEST_REASONS.find((known) => known === reason) ??
+      'agent_cannot_help',
+    summary: typeof summary === 'string' && summary ? summary : null,
+  };
+}
 
 function toolResultsOf(messages: LlmMessage[]): string[] {
   return messages.flatMap((message) =>

@@ -111,6 +111,7 @@ export const conversationOwners = pgTable(
     ownerType: text('owner_type').$type<ConversationOwner['type']>().notNull(),
     agentId: uuid('agent_id'),
     reason: text('reason').$type<ConversationOwnershipReason>().notNull(),
+    summary: text('summary'),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     endedAt: timestamp('ended_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

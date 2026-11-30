@@ -134,6 +134,7 @@ export class ConversationRepository implements ConversationPort {
     conversationId: string,
     owner: ConversationOwner,
     reason: ConversationOwnershipReason,
+    summary: string | null = null,
   ): Promise<void> {
     const now = new Date();
     await this.database.db.transaction(async (tx) => {
@@ -154,6 +155,7 @@ export class ConversationRepository implements ConversationPort {
         ownerType: owner.type,
         agentId: owner.type === 'agent' ? owner.agentId : null,
         reason,
+        summary,
         startedAt: now,
         endedAt: null,
         createdAt: now,
@@ -255,6 +257,7 @@ export class ConversationRepository implements ConversationPort {
     return rows.map((row) => ({
       owner: ownerOf(row),
       reason: row.reason,
+      summary: row.summary,
       startedAt: row.startedAt,
       endedAt: row.endedAt,
     }));
@@ -404,6 +407,7 @@ function toFirstOwnerRow(conversation: Conversation): ConversationOwnerRow {
     ownerType: ownership.owner.type,
     agentId: ownership.owner.type === 'agent' ? ownership.owner.agentId : null,
     reason: ownership.reason,
+    summary: ownership.summary,
     startedAt: ownership.startedAt,
     endedAt: null,
     createdAt: conversation.createdAt,
@@ -424,6 +428,7 @@ function toEntity(
       id: ownerRow.id,
       owner: ownerOf(ownerRow),
       reason: ownerRow.reason,
+      summary: ownerRow.summary,
       startedAt: ownerRow.startedAt,
     },
     lastMessageAt: row.lastMessageAt,
