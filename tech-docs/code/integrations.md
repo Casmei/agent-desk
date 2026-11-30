@@ -10,6 +10,7 @@ Interface (classe abstrata) que o módulo `channels` expõe. Evolution é a prim
 
 - **Normalizar a entrada:** transformar o webhook do provedor em uma mensagem do domínio, ignorando o que o MVP não trata (por exemplo, mensagens de grupo).
 - **Enviar texto** pela conexão.
+- **Enviar imagem** pela conexão, pela URL, com legenda. Na Evolution, `POST /message/sendMedia/{instância}` com `mediatype: image`; como a Evolution baixa a imagem antes de responder, essa chamada tem timeout de 30 s, e não os 5 s das outras.
 - **Status** da conexão. Na Evolution, as chamadas usam o `fetch` nativo do Node com timeout de 5 s; sem resposta, timeout ou erro HTTP viram `ChannelProviderUnavailableError`, que a API devolve como `502`.
 - **Capacidade opcional de "digitando"**, usada pela simulação de digitação quando o provedor a oferece.
 

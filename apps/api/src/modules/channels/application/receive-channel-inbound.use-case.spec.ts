@@ -73,6 +73,7 @@ function receiveWith({
     },
     statusOf: async () => 'connected',
     sendText: async () => ({ externalId: 'unused' }),
+    sendImage: async () => ({ externalId: 'unused' }),
   };
   const connections: ChannelConnectionPort = {
     save: async () => {},

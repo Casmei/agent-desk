@@ -2,7 +2,7 @@
 
 ## Propósito do contexto
 
-Isola o acesso ao WhatsApp atrás de uma interface de canal. O contexto recebe o webhook do provedor, normaliza para um formato único, descarta o que o produto ignora (grupos, ligações e status) e envia texto pela conexão. A Evolution é apenas o primeiro conector: nenhuma parte do domínio a conhece pelo nome.
+Isola o acesso ao WhatsApp atrás de uma interface de canal. O contexto recebe o webhook do provedor, normaliza para um formato único, descarta o que o produto ignora (grupos, ligações e status) e envia texto e imagem pela conexão. A Evolution é apenas o primeiro conector: nenhuma parte do domínio a conhece pelo nome.
 
 Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
@@ -48,8 +48,9 @@ Regras:
 - **A mensagem do contato é entregue às [conversas](conversations.md) dentro do próprio webhook,** pelo caso de uso `RecordInboundMessage`, que a `application` de `conversations` expõe. O webhook só responde 200 depois de gravar; se a gravação falhar, ele responde erro e o provedor tenta de novo, e a gravação idempotente cobre a repetição. A mensagem enviada pelo próprio número vai às conversas pelo caso de uso `RecognizeEcho`, que diz se ela é o eco de uma mensagem do sistema.
 - Grupos, ligações e status/broadcast são **descartados, com log**. O agente nunca responde a eles. O mesmo vale para os Canais do WhatsApp (`@newsletter`), o conteúdo que o MVP não trata (imagem, figurinha) e os outros eventos do provedor. A linha de log `channel inbound discarded` traz o motivo (`InboundDiscardReason`, no [glossário](../ubiquitous-language.md)).
 - **Status da conexão** (`ChannelConnectionStatus`): o usuário consulta pela API de gestão (`GET /channel-connections/:id/status`) o status que o provedor informa: `connected`, `connecting` ou `disconnected`. Na Evolution, `open` é `connected` e `close` é `disconnected`. Se o provedor não responde em 5 s ou responde com erro, a API devolve `502` com uma mensagem clara, sem cair.
-- O conector envia texto pela conexão e devolve o id externo do provedor. Quem chama é o consumidor da fila `message-delivery`, que entrega as mensagens de saída gravadas pelas [conversas](conversations.md) ([ADR 0022](../../tech-docs/decisions/0022-conversation-records-queue-delivers.md)): ele envia, grava `sent` com o id externo e, depois de 3 tentativas sem sucesso, grava `failed`, com log de erro. Uma mensagem que já não está `pending` não é enviada de novo. Esse id permite reconhecer o eco da mensagem depois.
+- O conector envia texto, ou imagem com legenda quando a mensagem tem um [anexo](conversations.md) de imagem, e devolve o id externo do provedor. A imagem vai pela URL do anexo, e o provedor a baixa na hora do envio. Quem chama é o consumidor da fila `message-delivery`, que entrega as mensagens de saída gravadas pelas [conversas](conversations.md) ([ADR 0022](../../tech-docs/decisions/0022-conversation-records-queue-delivers.md)): ele envia, grava `sent` com o id externo e, depois de 3 tentativas sem sucesso, grava `failed`, com log de erro. Uma mensagem que já não está `pending` não é enviada de novo. Esse id permite reconhecer o eco da mensagem depois.
 - O número do negócio é o número conectado (`ChannelConnection`). O humano "fala na conversa" quando responde pelo WhatsApp desse mesmo número (celular ou WhatsApp Web).
+- O eco de uma imagem enviada pelo sistema chega como conteúdo que o MVP não trata e é descartado na normalização, sem virar "humano assumiu".
 - O eco de uma mensagem enviada pelo sistema pode chegar antes de o envio terminar. O `RecognizeEcho` trata esse caso pela mensagem de saída ainda `pending` (ver [conversas](conversations.md)).
 - O "digitando…" é uma **capacidade opcional** do conector. Um conector sem ela só aplica o atraso da simulação de digitação.
 - O usuário consulta o status da conexão pela API de gestão.
@@ -59,7 +60,7 @@ Regras:
 ## Eventos que emite / consome
 
 - **Emite:** nenhum evento do domínio próprio. O resultado da normalização segue para o contexto de [conversas](conversations.md), que grava a mensagem.
-- **Consome:** nenhum evento. Recebe pedidos de envio de texto e de presença "digitando" dos outros contextos.
+- **Consome:** nenhum evento. Recebe pedidos de envio de texto e imagem e de presença "digitando" dos outros contextos.
 
 ## Configuráveis
 

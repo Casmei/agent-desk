@@ -50,14 +50,16 @@ export class DeliverMessage {
       throw new ConnectionCredentialNotFoundError(connection.credentialId);
     }
 
-    const { externalId } = await this.connector.sendText(
-      connection,
-      credential,
-      {
-        address: delivery.contactAddress,
-        text: delivery.text,
-      },
-    );
+    const { externalId } = delivery.image
+      ? await this.connector.sendImage(connection, credential, {
+          address: delivery.contactAddress,
+          url: delivery.image.url,
+          caption: delivery.text,
+        })
+      : await this.connector.sendText(connection, credential, {
+          address: delivery.contactAddress,
+          text: delivery.text,
+        });
     await this.recordMessageDelivery.execute({
       businessId,
       messageId,

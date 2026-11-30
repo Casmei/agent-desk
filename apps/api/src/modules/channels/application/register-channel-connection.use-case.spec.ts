@@ -51,6 +51,7 @@ function registerWith(credential: Credential) {
     normalizeInbound: () => ({ kind: 'call' }),
     statusOf: async () => 'connected',
     sendText: async () => ({ externalId: 'unused' }),
+    sendImage: async () => ({ externalId: 'unused' }),
   };
   const register = new RegisterChannelConnection(
     connections,

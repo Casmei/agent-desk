@@ -21,6 +21,12 @@ export abstract class ChannelConnector {
     credential: CredentialWithSecrets,
     message: { address: string; text: string },
   ): Promise<{ externalId: string }>;
+  /** Throws ChannelProviderUnavailableError when the provider does not take the message. */
+  abstract sendImage(
+    connection: ChannelConnection,
+    credential: CredentialWithSecrets,
+    image: { address: string; url: string; caption: string },
+  ): Promise<{ externalId: string }>;
   /** Optional capability (REQ-CH-07): shows "typing…" to the contact for a while. */
   showTyping?(
     connection: ChannelConnection,

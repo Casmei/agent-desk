@@ -8,7 +8,9 @@ export interface MessageDelivery {
   messageId: string;
   channelConnectionId: string;
   contactAddress: string;
+  /** The caption when the message carries an image. */
   text: string;
+  image: { url: string } | null;
   status: MessageStatus;
 }
 
