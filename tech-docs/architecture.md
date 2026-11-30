@@ -116,7 +116,7 @@ sequenceDiagram
 - **Síncrono:** o webhook do conector responde rápido. Ele só valida, registra e enfileira.
 - **Assíncrono (pela fila):** a janela de debounce, o `AgentRun`, os atrasos da simulação de digitação e os ouvintes de eventos.
 - Uma falha de ouvinte não afeta quem emitiu o evento. Ouvintes têm novas tentativas.
-- Eventos de domínio são emitidos pelo módulo dono do fato e entregues aos ouvintes pelo módulo `events`. Exemplo: o módulo `conversations` emite `ConversationHandedOff` em toda troca do dono da conversa do agente para o humano. Outros módulos que causam o handoff (como `agent`, `usage` e `sending-guards`) pedem a troca a `conversations` pela `application` dele, e é `conversations` quem emite o evento.
+- Eventos de domínio são emitidos pelo módulo dono do fato, pela porta `EventPublisher` de `shared/events`, e entregues aos ouvintes pelo módulo `events`, um job por ouvinte ([ADR 0032](decisions/0032-events-published-through-shared-port.md)). Quem emite não depende do `events`. Exemplo: o módulo `conversations` emite `ConversationHandedOff` em toda troca do dono da conversa do agente para o humano. Outros módulos que causam o handoff (como `agent`, `usage` e `sending-guards`) pedem a troca a `conversations` pela `application` dele, e é `conversations` quem emite o evento.
 
 ## Instalação e deploy
 

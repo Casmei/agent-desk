@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { EventPublisherModule } from '../../shared/events/event-publisher.module.js';
 import { ContactPort } from './application/contact.port.js';
 import { ConversationPort } from './application/conversation.port.js';
 import {
@@ -35,7 +36,10 @@ import { ConversationOwnerController } from './interface/conversation-owner.cont
 import { ConversationsController } from './interface/conversations.controller.js';
 
 @Module({
-  imports: [BullModule.registerQueue({ name: MESSAGE_DELIVERY_QUEUE })],
+  imports: [
+    BullModule.registerQueue({ name: MESSAGE_DELIVERY_QUEUE }),
+    EventPublisherModule,
+  ],
   controllers: [
     ConversationsController,
     ConversationMessagesController,

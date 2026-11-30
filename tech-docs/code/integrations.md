@@ -33,3 +33,12 @@ O módulo `tools` expõe o caso de uso `CallTool`, que o agente usa. O pedido sa
 - Timeout, erro HTTP ou de rede viram um resultado de erro claro para o modelo (`{"error":"..."}`), sem lançar exceção.
 - Toda chamada fica registrada em `ToolCall` (tabela `tool_calls`).
 - No `LlmProvider`, as ferramentas vão como `tools` (formato de funções da OpenAI, que o OpenRouter repassa), e a resposta traz os `toolCalls` pedidos pelo modelo.
+
+## Ouvintes por webhook
+
+O módulo `events` entrega cada evento aos ouvintes `webhook` ligados ([ADR 0032](../decisions/0032-events-published-through-shared-port.md), [design](../design/domain-events.md)). O pedido sai pelo `WebhookCaller` (porta), implementado pelo `HttpWebhookCaller` com o `fetch` nativo.
+
+- É sempre `POST`, com o JSON `{ id, type, occurredAt, data }`. O `id` é o mesmo em todas as tentativas, para quem recebe poder ignorar duplicatas.
+- O cabeçalho da credencial `http_header` do ouvinte, se houver, vai em toda chamada.
+- O timeout vem de `EVENT_WEBHOOK_TIMEOUT_MS` (padrão 10 s, validado pelo envalid).
+- Timeout, erro de rede ou status fora de 2xx são falha: o job `deliver-event` tenta de novo, até 5 vezes, com espera exponencial a partir de 10 s. Cada falha vai para o log (`event delivery failed, will retry`) e a última, como erro (`event delivery failed`).
