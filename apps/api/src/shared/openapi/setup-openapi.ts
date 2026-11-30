@@ -4,7 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 export function setupOpenApi(app: INestApplication): void {
   const config = new DocumentBuilder()
     .setTitle('agent-desk')
-    .setDescription('API de gestão, de operação e webhooks do agent-desk.')
+    .setDescription('API de gestão e webhooks do agent-desk.')
     .addCookieAuth(
       'access_token',
       { type: 'apiKey', in: 'cookie', name: 'access_token' },
