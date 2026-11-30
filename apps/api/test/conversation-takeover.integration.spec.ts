@@ -4,7 +4,15 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { Test } from '@nestjs/testing';
 import type { Queue } from 'bullmq';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { DEBOUNCE_WINDOW_QUEUE } from '../src/modules/agent/application/debounce-window.port.js';
 import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
@@ -17,11 +25,16 @@ import {
   conversations,
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
+import { eventSubscriptions } from '../src/modules/events/infrastructure/event-subscriptions.schema.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
 import {
   type BusinessSession,
   createBusinessSession,
 } from './business-session.js';
+import {
+  startWebhookReceiver,
+  type WebhookReceiver,
+} from './webhook-receiver.js';
 
 describe('POST /conversations/:conversationId/takeover', () => {
   let app: INestApplication;
@@ -30,9 +43,11 @@ describe('POST /conversations/:conversationId/takeover', () => {
   let debounceQueue: Queue;
   let webhookUrl: string;
   let webhookToken: string;
+  let receiver: WebhookReceiver;
 
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
+    await db.delete(eventSubscriptions);
     await db.delete(messages);
     await db.delete(conversationOwners);
     await db.delete(conversations);
@@ -86,6 +101,7 @@ describe('POST /conversations/:conversationId/takeover', () => {
     server = app.getHttpServer() as Server;
     session = await createBusinessSession(server);
     debounceQueue = app.get(getQueueToken(DEBOUNCE_WINDOW_QUEUE));
+    receiver = await startWebhookReceiver();
   });
 
   beforeEach(async () => {
@@ -112,6 +128,7 @@ describe('POST /conversations/:conversationId/takeover', () => {
   afterAll(async () => {
     await clearTables();
     await debounceQueue.obliterate({ force: true });
+    await receiver.close();
     await app.close();
   });
 
@@ -132,6 +149,31 @@ describe('POST /conversations/:conversationId/takeover', () => {
     next.data.key.id = 'TESTMSG00000099';
     await sendWebhook(next);
     expect(await debounceQueue.getJobs(['delayed'])).toEqual([]);
+  });
+
+  it('publishes ConversationHandedOff when the human takes over from the panel', async () => {
+    await request(server)
+      .post('/event-subscriptions')
+      .set('cookie', session.cookie)
+      .send({
+        eventType: 'ConversationHandedOff',
+        action: 'webhook',
+        url: receiver.url('/handoff'),
+      })
+      .expect(201);
+    await anAgentId();
+    await sendWebhook(contactText);
+    const conversationId = await theConversationId();
+
+    await takeOver(conversationId).expect(200);
+
+    await vi.waitFor(() => expect(receiver.requests).toHaveLength(1), {
+      timeout: 3000,
+    });
+    expect(receiver.requests[0]?.body).toMatchObject({
+      type: 'ConversationHandedOff',
+      data: { conversationId, reason: 'human_takeover', summary: null },
+    });
   });
 
   it('changes nothing and says so when the human already owns the conversation', async () => {

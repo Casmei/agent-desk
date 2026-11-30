@@ -107,6 +107,7 @@ describe('reading conversations', () => {
       conversationId: id,
       ownerType: 'human',
       agentId: null,
+      reason: 'conversation_started',
       startedAt: now,
       endedAt: null,
       createdAt: now,
@@ -423,29 +424,37 @@ describe('reading conversations', () => {
     });
     await app.get(AgentPort).save(agent);
     const conversationPort = app.get(ConversationPort);
-    await conversationPort.changeOwner(session.businessId, id, {
-      type: 'agent',
-      agentId: agent.id,
-    });
-    await conversationPort.changeOwner(session.businessId, id, {
-      type: 'human',
-    });
+    await conversationPort.changeOwner(
+      session.businessId,
+      id,
+      { type: 'agent', agentId: agent.id },
+      'release',
+    );
+    await conversationPort.changeOwner(
+      session.businessId,
+      id,
+      { type: 'human' },
+      'human_takeover',
+    );
 
     const response = await get(`/conversations/${id}/ownerships`).expect(200);
 
     expect(response.body).toEqual([
       {
         owner: { type: 'human' },
+        reason: 'conversation_started',
         startedAt: expect.any(String),
         endedAt: expect.any(String),
       },
       {
         owner: { type: 'agent', agentId: agent.id },
+        reason: 'release',
         startedAt: expect.any(String),
         endedAt: expect.any(String),
       },
       {
         owner: { type: 'human' },
+        reason: 'human_takeover',
         startedAt: expect.any(String),
         endedAt: null,
       },

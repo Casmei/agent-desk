@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { EventPublisher } from '../../../shared/events/event-publisher.port.js';
 import { Contact } from '../domain/contact.entity.js';
 import {
   Conversation,
@@ -91,8 +92,9 @@ function recordWith({
       return !alreadyRecorded;
     },
   };
+  const events: EventPublisher = { publish: async () => {} };
   return {
-    record: new RecordInboundMessage(contacts, conversations, messages),
+    record: new RecordInboundMessage(contacts, conversations, messages, events),
     added,
     touched,
   };

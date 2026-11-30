@@ -128,6 +128,7 @@ A posse da conversa (`ConversationOwnership`): uma linha por período em que um 
 | `conversation_id` | `uuid` | FK para `conversations`. |
 | `owner_type` | `text` | Tipo do dono (`ConversationOwner`): `agent` ou `human`. |
 | `agent_id` | `uuid`, anulável | FK para `agents` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). Preenchida se, e só se, `owner_type = 'agent'`. |
+| `reason` | `text` | Por que a posse começou (`ConversationOwnershipReason`): `conversation_started`, `human_takeover` ou `release`. A migration 0028 preencheu as posses antigas pela ordem: a primeira, `conversation_started`; humano depois de agente, `human_takeover`; agente depois de humano, `release`. |
 | `started_at` | `timestamptz` | Início da posse. |
 | `ended_at` | `timestamptz`, anulável | Fim da posse. Nulo enquanto for o dono atual. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
@@ -319,3 +320,20 @@ A chamada de ferramenta (`ToolCall`): uma linha por chamada feita durante uma ex
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
 Índices: `tool_calls_agent_run_id_idx` e `tool_calls_tool_id_idx`, para as FKs. Restrição: `tool_calls_status_error_check`, que amarra o erro ao status `failed`.
+
+### `event_subscriptions` (módulo `events`, M6.1)
+
+O ouvinte (`EventSubscription`): "quando ocorrer o evento X, execute a ação Y" ([ADR 0032](decisions/0032-events-published-through-shared-port.md)).
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
+| `event_type` | `text` | O evento (`DomainEvent`), por exemplo `ConversationHandedOff`. Não muda depois de criado. |
+| `action` | `text` | A ação (`SubscriptionAction`). Por enquanto, só `webhook`. Não muda depois de criada. |
+| `url` | `text` | URL que recebe o POST do evento. |
+| `credential_id` | `uuid`, anulável | FK composta para `credentials` (`credential_id, business_id`), `on delete restrict`: a credencial `http_header` enviada como cabeçalho. |
+| `enabled` | `boolean` | Ouvinte ligado ou desligado. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. |
+
+Índices: `event_subscriptions_business_id_event_type_idx`, para achar os ouvintes de um evento no negócio, e `event_subscriptions_credential_id_idx`, para a FK da credencial.

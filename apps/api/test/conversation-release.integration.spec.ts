@@ -140,6 +140,25 @@ describe('POST /conversations/:conversationId/release', () => {
     ]);
   });
 
+  it('records why each ownership started', async () => {
+    await anAgentId();
+    await sendWebhook(contactText);
+    await sendWebhook(ownMessage);
+    const conversationId = await theConversationId();
+
+    await release(conversationId).expect(200);
+
+    const ownerships = await request(server)
+      .get(`/conversations/${conversationId}/ownerships`)
+      .set('cookie', session.cookie)
+      .expect(200);
+    expect(ownerships.body).toMatchObject([
+      { owner: { type: 'agent' }, reason: 'conversation_started' },
+      { owner: { type: 'human' }, reason: 'human_takeover' },
+      { owner: { type: 'agent' }, reason: 'release' },
+    ]);
+  });
+
   it('changes nothing and says so when the agent already owns the conversation', async () => {
     const agentId = await anAgentId();
     await sendWebhook(contactText);

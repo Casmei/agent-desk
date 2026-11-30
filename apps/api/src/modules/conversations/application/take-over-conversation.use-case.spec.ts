@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { EventPublisher } from '../../../shared/events/event-publisher.port.js';
 import {
   Conversation,
   type ConversationOwner,
@@ -33,8 +34,9 @@ function takeOverWith(owner: ConversationOwner | null) {
       ownerChanges.push({ conversationId, owner: newOwner });
     },
   } as unknown as ConversationPort;
+  const events: EventPublisher = { publish: async () => {} };
   return {
-    takeOver: new TakeOverConversation(conversations),
+    takeOver: new TakeOverConversation(conversations, events),
     conversationId: conversation?.id ?? 'unknown-id',
     ownerChanges,
   };

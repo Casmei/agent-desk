@@ -15,7 +15,10 @@ import { businesses } from '../../businesses/infrastructure/businesses.schema.js
 import { agents } from '../../agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
 import { users } from '../../users/infrastructure/users.schema.js';
-import type { ConversationOwner } from '../domain/conversation.entity.js';
+import type {
+  ConversationOwner,
+  ConversationOwnershipReason,
+} from '../domain/conversation.entity.js';
 import type {
   AttachmentFileType,
   MessageAuthor,
@@ -107,6 +110,7 @@ export const conversationOwners = pgTable(
     conversationId: uuid('conversation_id').notNull(),
     ownerType: text('owner_type').$type<ConversationOwner['type']>().notNull(),
     agentId: uuid('agent_id'),
+    reason: text('reason').$type<ConversationOwnershipReason>().notNull(),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     endedAt: timestamp('ended_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

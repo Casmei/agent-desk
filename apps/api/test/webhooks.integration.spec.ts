@@ -6,7 +6,15 @@ import { Test } from '@nestjs/testing';
 import type { Queue } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import {
   call,
@@ -28,11 +36,16 @@ import {
   conversations,
   messages,
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
+import { eventSubscriptions } from '../src/modules/events/infrastructure/event-subscriptions.schema.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
 import {
   type BusinessSession,
   createBusinessSession,
 } from './business-session.js';
+import {
+  startWebhookReceiver,
+  type WebhookReceiver,
+} from './webhook-receiver.js';
 
 class CapturingLogger implements LoggerService {
   readonly entries: string[] = [];
@@ -48,10 +61,12 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   let url: string;
   let webhookToken: string;
   let debounceQueue: Queue;
+  let receiver: WebhookReceiver;
   const logger = new CapturingLogger();
 
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
+    await db.delete(eventSubscriptions);
     await db.delete(messages);
     await db.delete(conversationOwners);
     await db.delete(conversations);
@@ -79,6 +94,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     server = app.getHttpServer() as Server;
     session = await createBusinessSession(server);
     debounceQueue = app.get(getQueueToken(DEBOUNCE_WINDOW_QUEUE));
+    receiver = await startWebhookReceiver();
   });
 
   beforeEach(async () => {
@@ -105,6 +121,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
   afterAll(async () => {
     await clearTables();
     await debounceQueue.obliterate({ force: true });
+    await receiver.close();
     await app.close();
   });
 
@@ -299,6 +316,38 @@ describe('POST /webhooks/evolution/:connectionId', () => {
         content: 'Já te respondo!',
       },
     ]);
+  });
+
+  it('publishes ConversationHandedOff when the human writes from the business number', async () => {
+    await request(server)
+      .post('/event-subscriptions')
+      .set('cookie', session.cookie)
+      .send({
+        eventType: 'ConversationHandedOff',
+        action: 'webhook',
+        url: receiver.url('/handoff'),
+      })
+      .expect(201);
+    await anAgent();
+    await send(contactText);
+
+    await send(ownMessage);
+
+    await vi.waitFor(() => expect(receiver.requests).toHaveLength(1), {
+      timeout: 3000,
+    });
+    const [conversation] = await app
+      .get(DatabaseClient)
+      .db.select()
+      .from(conversations);
+    expect(receiver.requests[0]?.body).toMatchObject({
+      type: 'ConversationHandedOff',
+      data: {
+        conversationId: conversation?.id,
+        reason: 'human_takeover',
+        summary: null,
+      },
+    });
   });
 
   it('keeps the agent in charge for the echo of a message the system sent', async () => {
