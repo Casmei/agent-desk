@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { SearchIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ConversationSummaryResponseDto } from '@/api/generated/model';
+import type { ConversationListItemResponseDto } from '@/api/generated/model';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
@@ -128,7 +128,7 @@ function OwnerFilter() {
 function ConversationRow({
   conversation,
 }: {
-  conversation: ConversationSummaryResponseDto;
+  conversation: ConversationListItemResponseDto;
 }) {
   const { conversationId } = useParams({ strict: false });
   const now = useNow();
@@ -143,7 +143,8 @@ function ConversationRow({
       search={(previous) => previous}
       className={cn(
         'flex gap-3 rounded-lg p-3 hover:bg-muted/60',
-        conversationId === conversation.id && 'bg-[#F3F6FB] hover:bg-[#F3F6FB]',
+        (conversation.unread || conversationId === conversation.id) &&
+          'bg-[#F3F6FB] hover:bg-[#F3F6FB]',
       )}
     >
       <Avatar name={name} className="size-10 text-xs" />
@@ -152,12 +153,31 @@ function ConversationRow({
           <span className="truncate text-[13px] font-semibold text-foreground">
             {name}
           </span>
-          <span className="shrink-0 text-[11px] text-muted-foreground/80">
+          <span
+            className={cn(
+              'shrink-0 text-[11px]',
+              conversation.unread
+                ? 'font-semibold text-[#2563EB]'
+                : 'text-muted-foreground/80',
+            )}
+          >
             {listTime(new Date(conversation.lastMessageAt), now)}
           </span>
         </span>
-        <span className="truncate text-[13px] text-muted-foreground">
-          {preview}
+        <span className="flex items-center gap-2">
+          <span
+            className={cn(
+              'min-w-0 flex-1 truncate text-[13px]',
+              conversation.unread ? 'text-[#3F3F46]' : 'text-muted-foreground',
+            )}
+          >
+            {preview}
+          </span>
+          {conversation.unread && (
+            <span className="size-2 shrink-0 rounded-full bg-[#2F5BEA]">
+              <span className="sr-only">Não lida</span>
+            </span>
+          )}
         </span>
       </span>
     </Link>

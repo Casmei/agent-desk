@@ -448,6 +448,94 @@ export function useConversationsGet<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+export const getConversationsMarkReadUrl = (conversationId: string) => {
+  return `/conversations/${conversationId}/read`;
+};
+
+/**
+ * @summary Marca a conversa como lida pelo usuário logado, até agora
+ */
+export const conversationsMarkRead = async (
+  conversationId: string,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getConversationsMarkReadUrl(conversationId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getConversationsMarkReadMutationKey = () =>
+  ['conversationsMarkRead'] as const;
+
+export const getConversationsMarkReadMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof conversationsMarkRead>>,
+    TError,
+    ConversationsMarkReadMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof conversationsMarkRead>>,
+  TError,
+  ConversationsMarkReadMutationVariables,
+  TContext
+> => {
+  const mutationKey = getConversationsMarkReadMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof conversationsMarkRead>>,
+    ConversationsMarkReadMutationVariables
+  > = (props) => {
+    const { conversationId } = props ?? {};
+
+    return conversationsMarkRead(conversationId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConversationsMarkReadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof conversationsMarkRead>>
+>;
+
+export type ConversationsMarkReadMutationError = void;
+export type ConversationsMarkReadMutationVariables = { conversationId: string };
+
+/** @summary Marca a conversa como lida pelo usuário logado, até agora */
+export const useConversationsMarkRead = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof conversationsMarkRead>>,
+      TError,
+      ConversationsMarkReadMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof conversationsMarkRead>>,
+  TError,
+  ConversationsMarkReadMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getConversationsMarkReadMutationOptions(options),
+    queryClient,
+  );
+};
 export const getConversationsOwnershipsUrl = (conversationId: string) => {
   return `/conversations/${conversationId}/ownerships`;
 };
