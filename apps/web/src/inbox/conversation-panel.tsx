@@ -25,6 +25,7 @@ import { Composer } from './composer';
 import { Avatar } from './conversation-list';
 import {
   THREAD_REFRESH_MS,
+  useMarkReadWhileOpen,
   useRefreshConversation,
   useThreadMessages,
 } from './inbox-queries';
@@ -40,6 +41,7 @@ export function ConversationPanel({
   const conversation = useConversationsGet(conversationId, {
     query: { refetchInterval: THREAD_REFRESH_MS },
   });
+  useMarkReadWhileOpen(conversationId, conversation.data?.lastMessageAt);
 
   if (conversation.isError) {
     return (

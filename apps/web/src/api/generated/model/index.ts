@@ -18,6 +18,7 @@ export * from './channelConnectionStatusResponseDto.ts';
 export * from './channelConnectionStatusResponseDtoStatus.ts';
 export * from './contactResponseDto.ts';
 export * from './contactResponseDtoDetails.ts';
+export * from './conversationListItemResponseDto.ts';
 export * from './conversationListPageResponseDto.ts';
 export * from './conversationMessagePageResponseDto.ts';
 export * from './conversationMessageResponseDto.ts';

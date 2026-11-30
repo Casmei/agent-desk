@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import {
   conversationMessagesList,
   conversationsList,
@@ -6,6 +7,7 @@ import {
   getConversationsGetQueryKey,
   getConversationsListQueryKey,
   getConversationsOwnershipsQueryKey,
+  useConversationsMarkRead,
 } from '@/api/generated/conversations/conversations';
 import type { ConversationsListOwner } from '@/api/generated/model';
 
@@ -57,4 +59,24 @@ export function useRefreshConversation(conversationId: string) {
         getConversationsListQueryKey(),
       ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
+}
+
+/** Marks the open conversation as read when it opens and each time a message arrives while it is open. */
+export function useMarkReadWhileOpen(
+  conversationId: string,
+  lastMessageAt: string | undefined,
+) {
+  const queryClient = useQueryClient();
+  const { mutate: markRead } = useConversationsMarkRead({
+    mutation: {
+      onSuccess: () =>
+        queryClient.invalidateQueries({
+          queryKey: getConversationsListQueryKey(),
+        }),
+    },
+  });
+
+  useEffect(() => {
+    if (lastMessageAt) markRead({ conversationId });
+  }, [conversationId, lastMessageAt, markRead]);
 }

@@ -1,6 +1,7 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  ConversationListItemResponseDto,
   ConversationMessageResponseDto,
   ConversationOwnerResponseDto,
   ConversationSummaryResponseDto,
@@ -11,13 +12,16 @@ import { stubFetch } from '@/test/stub-fetch';
 const agentId = '00000000-0000-7000-8000-0000000000a1';
 const conversationId = '00000000-0000-7000-8000-0000000000c1';
 
+const otherConversationId = '00000000-0000-7000-8000-0000000000c2';
+
 function aSummary(
   owner: ConversationOwnerResponseDto,
+  lastMessageAt = '2026-11-29T14:32:00-03:00',
 ): ConversationSummaryResponseDto {
   return {
     id: conversationId,
     channelConnectionId: 'connection-1',
-    lastMessageAt: '2026-11-29T14:32:00-03:00',
+    lastMessageAt,
     contact: {
       id: 'contact-1',
       address: '100000000000001@lid',
@@ -50,8 +54,30 @@ function aMessage(
   };
 }
 
-/** The API of an open conversation; `owner` is read on every request, so a test can change it. */
-function stubInbox(state: { owner: ConversationOwnerResponseDto }) {
+/** Mariana's conversation, unread, and Carlos's, already read. */
+function theList(
+  owner: ConversationOwnerResponseDto,
+): ConversationListItemResponseDto[] {
+  return [
+    { ...aSummary(owner), unread: true },
+    {
+      ...aSummary(owner),
+      id: otherConversationId,
+      contact: {
+        id: 'contact-2',
+        address: '100000000000002@lid',
+        details: { channel: 'whatsapp', profileName: 'Carlos Lima' },
+      },
+      unread: false,
+    },
+  ];
+}
+
+/** The API of an open conversation; `owner` and `lastMessageAt` are read on every request, so a test can change them. */
+function stubInbox(state: {
+  owner: ConversationOwnerResponseDto;
+  lastMessageAt?: string;
+}) {
   return stubFetch([
     {
       method: 'GET',
@@ -86,7 +112,7 @@ function stubInbox(state: { owner: ConversationOwnerResponseDto }) {
       method: 'GET',
       path: '/conversations',
       status: 200,
-      body: () => ({ items: [aSummary(state.owner)], nextCursor: null }),
+      body: () => ({ items: theList(state.owner), nextCursor: null }),
     },
     {
       method: 'GET',
@@ -98,7 +124,7 @@ function stubInbox(state: { owner: ConversationOwnerResponseDto }) {
       method: 'GET',
       path: `/conversations/${conversationId}`,
       status: 200,
-      body: () => aSummary(state.owner),
+      body: () => aSummary(state.owner, state.lastMessageAt),
     },
     {
       method: 'GET',
@@ -144,6 +170,11 @@ function stubInbox(state: { owner: ConversationOwnerResponseDto }) {
     },
     {
       method: 'POST',
+      path: `/conversations/${conversationId}/read`,
+      status: 204,
+    },
+    {
+      method: 'POST',
       path: `/conversations/${conversationId}/takeover`,
       status: 200,
       body: () => {
@@ -175,6 +206,19 @@ function requestsTo(fetchMock: ReturnType<typeof stubFetch>, method: string) {
     .map(([url, init]) => ({ url: String(url), body: init?.body }));
 }
 
+/** What the human did in the conversation, leaving out the reads that opening it makes. */
+function actionsSent(fetchMock: ReturnType<typeof stubFetch>) {
+  return requestsTo(fetchMock, 'POST').filter(
+    (request) => !request.url.endsWith('/read'),
+  );
+}
+
+function readsSent(fetchMock: ReturnType<typeof stubFetch>) {
+  return requestsTo(fetchMock, 'POST').filter((request) =>
+    request.url.endsWith('/read'),
+  );
+}
+
 beforeEach(() => {
   vi.useFakeTimers({
     toFake: ['Date'],
@@ -191,6 +235,55 @@ describe('inbox', () => {
     const row = await screen.findByRole('link', { name: /Mariana Souza/ });
     expect(within(row).getByText('Tem o tênis 38 na cor preta?')).toBeTruthy();
     expect(within(row).getByText('14:32')).toBeTruthy();
+  });
+
+  it('highlights the unread conversations in the list', async () => {
+    stubInbox({ owner: { type: 'human' } });
+
+    renderAt('/conversations');
+
+    const unread = await screen.findByRole('link', { name: /Mariana Souza/ });
+    const read = screen.getByRole('link', { name: /Carlos Lima/ });
+    expect(within(unread).getByText('Não lida')).toBeTruthy();
+    expect(within(read).queryByText('Não lida')).toBeNull();
+  });
+
+  it('marks the conversation as read when it opens', async () => {
+    const fetchMock = stubInbox({ owner: { type: 'human' } });
+
+    renderAt(`/conversations/${conversationId}`);
+
+    await vi.waitFor(() =>
+      expect(readsSent(fetchMock).map((request) => request.url)).toEqual([
+        `/api/conversations/${conversationId}/read`,
+      ]),
+    );
+  });
+
+  it('marks the conversation as read again when a message arrives while it is open', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+      ],
+      now: new Date('2026-11-29T15:00:00-03:00'),
+      shouldAdvanceTime: true,
+    });
+    const state: {
+      owner: ConversationOwnerResponseDto;
+      lastMessageAt?: string;
+    } = { owner: { type: 'human' } };
+    const fetchMock = stubInbox(state);
+    renderAt(`/conversations/${conversationId}`);
+    await vi.waitFor(() => expect(readsSent(fetchMock)).toHaveLength(1));
+
+    state.lastMessageAt = '2026-11-29T15:01:00-03:00';
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    await vi.waitFor(() => expect(readsSent(fetchMock)).toHaveLength(2));
   });
 
   it('asks only for the conversations with a human when "Com humano" is chosen', async () => {
@@ -232,9 +325,9 @@ describe('inbox', () => {
     expect(
       await screen.findByRole('textbox', { name: 'Mensagem' }),
     ).toBeTruthy();
-    expect(requestsTo(fetchMock, 'POST').map((request) => request.url)).toEqual(
-      [`/api/conversations/${conversationId}/takeover`],
-    );
+    expect(actionsSent(fetchMock).map((request) => request.url)).toEqual([
+      `/api/conversations/${conversationId}/takeover`,
+    ]);
   });
 
   it('sends what the human writes when Enter is pressed', async () => {
@@ -246,7 +339,7 @@ describe('inbox', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     await vi.waitFor(() =>
-      expect(requestsTo(fetchMock, 'POST')).toEqual([
+      expect(actionsSent(fetchMock)).toEqual([
         {
           url: `/api/conversations/${conversationId}/messages`,
           body: JSON.stringify({ text: 'Já separei o seu.' }),
@@ -266,8 +359,8 @@ describe('inbox', () => {
     expect(
       await screen.findByText('O agente está respondendo esta conversa.'),
     ).toBeTruthy();
-    expect(requestsTo(fetchMock, 'POST').map((request) => request.url)).toEqual(
-      [`/api/conversations/${conversationId}/release`],
-    );
+    expect(actionsSent(fetchMock).map((request) => request.url)).toEqual([
+      `/api/conversations/${conversationId}/release`,
+    ]);
   });
 });

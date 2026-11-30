@@ -5,10 +5,10 @@
  * API de gestão e webhooks do agent-desk.
  * OpenAPI spec version: 1.0.0
  */
-import type { ConversationSummaryResponseDto } from './conversationSummaryResponseDto.ts';
+import type { ConversationListItemResponseDto } from './conversationListItemResponseDto.ts';
 
 export interface ConversationListPageResponseDto {
-  items: ConversationSummaryResponseDto[];
+  items: ConversationListItemResponseDto[];
   /**
    * Cursor da próxima página; nulo na última.
    * @nullable
