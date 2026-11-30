@@ -2,21 +2,25 @@ import { randomUUIDv7 } from 'node:crypto';
 
 export interface SkillProps {
   id: string;
+  businessId: string;
   name: string;
   instructions: string;
   createdAt: Date;
   updatedAt: Date;
 }
 
-export type NewSkill = Pick<SkillProps, 'name' | 'instructions'>;
+type SkillSettings = Pick<SkillProps, 'name' | 'instructions'>;
+
+export type NewSkill = Pick<SkillProps, 'businessId'> & SkillSettings;
 
 // An absent field keeps the current value, so the HTTP layer can pass optional fields through.
 export type SkillChanges = {
-  [K in keyof NewSkill]?: NewSkill[K] | undefined;
+  [K in keyof SkillSettings]?: SkillSettings[K] | undefined;
 };
 
 export class Skill {
   readonly id: string;
+  readonly businessId: string;
   readonly name: string;
   readonly instructions: string;
   readonly createdAt: Date;
@@ -24,6 +28,7 @@ export class Skill {
 
   constructor(props: SkillProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.name = props.name;
     this.instructions = props.instructions;
     this.createdAt = props.createdAt;
@@ -34,6 +39,7 @@ export class Skill {
     const now = new Date();
     return new Skill({
       id: randomUUIDv7(),
+      businessId: input.businessId,
       name: input.name,
       instructions: input.instructions,
       createdAt: now,
@@ -44,6 +50,7 @@ export class Skill {
   update(changes: SkillChanges): Skill {
     return new Skill({
       id: this.id,
+      businessId: this.businessId,
       name: changes.name ?? this.name,
       instructions: changes.instructions ?? this.instructions,
       createdAt: this.createdAt,

@@ -12,14 +12,16 @@ export class ListConversationHistory {
 
   /** The last `limit` messages of the conversation sent up to `until`, oldest first. */
   execute({
+    businessId,
     conversationId,
     until,
     limit,
   }: {
+    businessId: string;
     conversationId: string;
     until: Date;
     limit: number;
   }): Promise<ConversationHistoryMessage[]> {
-    return this.messages.historyOf(conversationId, until, limit);
+    return this.messages.historyOf(businessId, conversationId, until, limit);
   }
 }

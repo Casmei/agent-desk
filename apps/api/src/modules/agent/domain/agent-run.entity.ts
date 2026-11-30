@@ -15,6 +15,7 @@ export const AGENT_RUN_TIMEOUT_MS = 5 * 60 * 1000;
 
 export interface AgentRunProps {
   id: string;
+  businessId: string;
   conversationId: string;
   agentId: string;
   status: AgentRunStatus;
@@ -30,11 +31,12 @@ export interface AgentRunProps {
 
 export type NewAgentRun = Pick<
   AgentRunProps,
-  'conversationId' | 'agentId' | 'batchUntil'
+  'businessId' | 'conversationId' | 'agentId' | 'batchUntil'
 >;
 
 export class AgentRun {
   readonly id: string;
+  readonly businessId: string;
   readonly conversationId: string;
   readonly agentId: string;
   readonly status: AgentRunStatus;
@@ -47,6 +49,7 @@ export class AgentRun {
 
   constructor(props: AgentRunProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.conversationId = props.conversationId;
     this.agentId = props.agentId;
     this.status = props.status;
@@ -62,6 +65,7 @@ export class AgentRun {
     const now = new Date();
     return new AgentRun({
       id: randomUUIDv7(),
+      businessId: input.businessId,
       conversationId: input.conversationId,
       agentId: input.agentId,
       status: 'running',
@@ -93,6 +97,7 @@ export class AgentRun {
     const now = new Date();
     return new AgentRun({
       id: this.id,
+      businessId: this.businessId,
       conversationId: this.conversationId,
       agentId: this.agentId,
       status,

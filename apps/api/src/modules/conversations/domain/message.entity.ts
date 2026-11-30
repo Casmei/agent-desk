@@ -10,6 +10,7 @@ export const AUDIO_CONTENT = '[mensagem em áudio]';
 
 export interface MessageProps {
   id: string;
+  businessId: string;
   channelConnectionId: string;
   conversationId: string;
   externalId: string | null;
@@ -23,6 +24,7 @@ export interface MessageProps {
 }
 
 export interface OutgoingMessage {
+  businessId: string;
   channelConnectionId: string;
   conversationId: string;
   author: 'agent' | 'human';
@@ -30,6 +32,7 @@ export interface OutgoingMessage {
 }
 
 export interface ReceivedMessage {
+  businessId: string;
   channelConnectionId: string;
   conversationId: string;
   externalId: string;
@@ -39,6 +42,7 @@ export interface ReceivedMessage {
 
 export class Message {
   readonly id: string;
+  readonly businessId: string;
   readonly channelConnectionId: string;
   readonly conversationId: string;
   readonly externalId: string | null;
@@ -52,6 +56,7 @@ export class Message {
 
   constructor(props: MessageProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.channelConnectionId = props.channelConnectionId;
     this.conversationId = props.conversationId;
     this.externalId = props.externalId;
@@ -97,6 +102,7 @@ export class Message {
     const now = new Date();
     return new Message({
       id: randomUUIDv7(),
+      businessId: input.businessId,
       channelConnectionId: input.channelConnectionId,
       conversationId: input.conversationId,
       externalId: null,

@@ -7,6 +7,7 @@ import { ToolCaller, type ToolResponse } from './tool-caller.port.js';
 import { ToolPort } from './tool.port.js';
 
 export interface CallToolInput {
+  businessId: string;
   toolId: string;
   arguments: Record<string, unknown>;
   agentRunId: string;
@@ -27,7 +28,7 @@ export class CallTool {
 
   /** Returns what the model gets as the tool result: the response body or a clear error. */
   async execute(input: CallToolInput): Promise<{ content: string }> {
-    const tool = await this.tools.findById(input.toolId);
+    const tool = await this.tools.findById(input.businessId, input.toolId);
     // Removed while the run was going: the model hears it like any other failure.
     if (!tool) return { content: JSON.stringify({ error: 'tool not found' }) };
 
@@ -45,6 +46,7 @@ export class CallTool {
       },
     });
     const toolCall = ToolCall.record({
+      businessId: input.businessId,
       agentRunId: input.agentRunId,
       toolId: tool.id,
       toolName: tool.name,
@@ -55,6 +57,7 @@ export class CallTool {
     await this.toolCalls.save(toolCall);
 
     this.logger.log('tool called', {
+      businessId: input.businessId,
       toolCallId: toolCall.id,
       agentRunId: input.agentRunId,
       toolId: tool.id,
@@ -71,6 +74,7 @@ export class CallTool {
   private async headersOf(tool: Tool): Promise<Record<string, string>> {
     if (!tool.credentialId) return {};
     const credential = await this.findCredential.execute({
+      businessId: tool.businessId,
       credentialId: tool.credentialId,
       type: 'http_header',
     });

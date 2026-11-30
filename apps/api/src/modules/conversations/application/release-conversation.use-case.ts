@@ -19,21 +19,29 @@ export class ReleaseConversation {
   constructor(private readonly conversations: ConversationPort) {}
 
   async execute({
+    businessId,
     conversationId,
   }: {
+    businessId: string;
     conversationId: string;
   }): Promise<ReleasedConversation> {
-    const conversation = await this.conversations.findById(conversationId);
+    const conversation = await this.conversations.findById(
+      businessId,
+      conversationId,
+    );
     if (!conversation) throw new ConversationNotFoundError(conversationId);
     if (conversation.owner.type === 'agent') {
       return { conversationId, owner: conversation.owner, released: false };
     }
 
-    const agentId = await this.conversations.lastAgentOf(conversationId);
+    const agentId = await this.conversations.lastAgentOf(
+      businessId,
+      conversationId,
+    );
     if (!agentId) throw new ConversationNeverHadAgentError(conversationId);
 
     const owner: ConversationOwner = { type: 'agent', agentId };
-    await this.conversations.changeOwner(conversationId, owner);
+    await this.conversations.changeOwner(businessId, conversationId, owner);
     this.logger.log('conversation released', {
       connectionId: conversation.channelConnectionId,
       conversationId,

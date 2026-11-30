@@ -163,9 +163,10 @@ describe('agent run started by the debounce window', () => {
       .db.select()
       .from(conversations);
     // The test closes the window itself instead of waiting the 8 s of the queue.
-    return app
-      .get(CloseDebounceWindow)
-      .execute({ conversationId: conversation?.id ?? '' });
+    return app.get(CloseDebounceWindow).execute({
+      businessId: session.businessId,
+      conversationId: conversation?.id ?? '',
+    });
   }
 
   it('turns three messages of the same window into one agent run that replies to the three', async () => {
@@ -206,6 +207,7 @@ describe('agent run started by the debounce window', () => {
       'completed',
     ]);
     expect(jobs.map((job) => job.data)).toContainEqual({
+      businessId: session.businessId,
       messageId: reply?.id,
     });
   });

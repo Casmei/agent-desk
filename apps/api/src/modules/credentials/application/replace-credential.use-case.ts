@@ -11,6 +11,7 @@ import {
 } from './credential.port.js';
 
 export interface ReplaceCredentialInput extends CredentialContent {
+  businessId: string;
   credentialId: string;
   type: CredentialType;
 }
@@ -22,11 +23,15 @@ export class ReplaceCredential {
   constructor(private readonly credentials: CredentialPort) {}
 
   async execute({
+    businessId,
     credentialId,
     type,
     ...content
   }: ReplaceCredentialInput): Promise<CredentialOutput> {
-    const credential = await this.credentials.findById(credentialId);
+    const credential = await this.credentials.findById(
+      businessId,
+      credentialId,
+    );
     // Each type has its own route and body, so another type is not this credential.
     if (credential?.type !== type) {
       throw new CredentialNotFoundError(credentialId);
@@ -35,7 +40,7 @@ export class ReplaceCredential {
     const replaced = credential.replace(content);
     await this.credentials.save(replaced);
 
-    this.logger.log('credential replaced', { credentialId, type });
+    this.logger.log('credential replaced', { businessId, credentialId, type });
     return toCredentialOutput(replaced);
   }
 }

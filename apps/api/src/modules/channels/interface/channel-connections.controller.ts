@@ -36,6 +36,7 @@ import {
   RegisteredChannelConnectionResponseDto,
 } from './channel-connection-response.dto.js';
 import { RegisterEvolutionConnectionDto } from './register-evolution-connection.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('channel-connections')
 @ApiSecurity('access-token')
@@ -53,8 +54,10 @@ export class ChannelConnectionsController {
   @Get()
   @ApiOperation({ summary: 'Lista as conexões de canal, sem segredos' })
   @ApiOkResponse({ type: [ChannelConnectionResponseDto] })
-  list(): Promise<ChannelConnectionOutput[]> {
-    return this.listChannelConnections.execute();
+  list(
+    @CurrentBusiness() businessId: string,
+  ): Promise<ChannelConnectionOutput[]> {
+    return this.listChannelConnections.execute({ businessId });
   }
 
   @Get(':id/status')
@@ -65,10 +68,12 @@ export class ChannelConnectionsController {
     description: 'O provedor não respondeu ou respondeu com erro.',
   })
   async status(
+    @CurrentBusiness() businessId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<{ status: ChannelConnectionStatus }> {
     try {
       return await this.getChannelConnectionStatus.execute({
+        businessId,
         connectionId: id,
       });
     } catch (error) {
@@ -90,10 +95,12 @@ export class ChannelConnectionsController {
     description: 'Credencial da Evolution não encontrada.',
   })
   async registerEvolution(
+    @CurrentBusiness() businessId: string,
     @Body() dto: RegisterEvolutionConnectionDto,
   ): Promise<RegisteredChannelConnection> {
     try {
       return await this.registerChannelConnection.execute({
+        businessId,
         channel: 'whatsapp',
         connector: 'evolution',
         connectorSettings: { instanceName: dto.instanceName },

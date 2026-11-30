@@ -9,6 +9,8 @@ import { ToolNameTakenError } from '../domain/tool-name-taken.error.js';
 import { CreateTool } from './create-tool.use-case.js';
 import type { ToolPort } from './tool.port.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const headerCredential: CredentialWithSecrets = {
   id: '00000000-0000-7000-8000-0000000000d1',
   type: 'http_header',
@@ -52,6 +54,7 @@ describe('CreateTool', () => {
     const { create, saved } = createWith();
 
     const output = await create.execute({
+      businessId,
       ...stock,
       credentialId: headerCredential.id,
     });
@@ -67,7 +70,7 @@ describe('CreateTool', () => {
     const { create, saved } = createWith();
 
     await expect(
-      create.execute({ ...stock, name: 'handoff_to_human' }),
+      create.execute({ businessId, ...stock, name: 'handoff_to_human' }),
     ).rejects.toBeInstanceOf(ToolNameTakenError);
     expect(saved).toHaveLength(0);
   });
@@ -77,6 +80,7 @@ describe('CreateTool', () => {
 
     await expect(
       create.execute({
+        businessId,
         ...stock,
         credentialId: '00000000-0000-7000-8000-0000000000e1',
       }),

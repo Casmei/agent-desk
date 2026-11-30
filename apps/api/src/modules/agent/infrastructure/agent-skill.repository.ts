@@ -11,12 +11,17 @@ import { skills } from './skills.schema.js';
 export class AgentSkillRepository implements AgentSkillPort {
   constructor(private readonly database: DatabaseClient) {}
 
-  async associate(agentId: string, skillId: string): Promise<void> {
+  async associate(
+    businessId: string,
+    agentId: string,
+    skillId: string,
+  ): Promise<void> {
     const now = new Date();
     await this.database.db
       .insert(agentSkills)
       .values({
         id: randomUUIDv7(),
+        businessId,
         agentId,
         skillId,
         createdAt: now,
@@ -27,20 +32,33 @@ export class AgentSkillRepository implements AgentSkillPort {
       });
   }
 
-  async dissociate(agentId: string, skillId: string): Promise<void> {
+  async dissociate(
+    businessId: string,
+    agentId: string,
+    skillId: string,
+  ): Promise<void> {
     await this.database.db
       .delete(agentSkills)
       .where(
-        and(eq(agentSkills.agentId, agentId), eq(agentSkills.skillId, skillId)),
+        and(
+          eq(agentSkills.businessId, businessId),
+          eq(agentSkills.agentId, agentId),
+          eq(agentSkills.skillId, skillId),
+        ),
       );
   }
 
-  async skillsOf(agentId: string): Promise<Skill[]> {
+  async skillsOf(businessId: string, agentId: string): Promise<Skill[]> {
     const rows = await this.database.db
       .select({ skill: skills })
       .from(agentSkills)
       .innerJoin(skills, eq(skills.id, agentSkills.skillId))
-      .where(eq(agentSkills.agentId, agentId))
+      .where(
+        and(
+          eq(agentSkills.businessId, businessId),
+          eq(agentSkills.agentId, agentId),
+        ),
+      )
       .orderBy(asc(agentSkills.createdAt), asc(agentSkills.id));
     return rows.map(({ skill }) => new Skill(skill));
   }

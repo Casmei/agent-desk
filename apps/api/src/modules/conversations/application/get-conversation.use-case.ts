@@ -10,11 +10,16 @@ export class GetConversation {
   constructor(private readonly conversations: ConversationPort) {}
 
   async execute({
+    businessId,
     conversationId,
   }: {
+    businessId: string;
     conversationId: string;
   }): Promise<ConversationSummary> {
-    const summary = await this.conversations.findSummary(conversationId);
+    const summary = await this.conversations.findSummary(
+      businessId,
+      conversationId,
+    );
     if (!summary) throw new ConversationNotFoundError(conversationId);
     return summary;
   }

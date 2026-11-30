@@ -7,12 +7,18 @@ export class CountAgentMessagesSince {
 
   /** Agent messages of the connection sent, or waiting to be sent, since `since`. */
   execute({
+    businessId,
     channelConnectionId,
     since,
   }: {
+    businessId: string;
     channelConnectionId: string;
     since: Date;
   }): Promise<number> {
-    return this.messages.countAgentMessagesSince(channelConnectionId, since);
+    return this.messages.countAgentMessagesSince(
+      businessId,
+      channelConnectionId,
+      since,
+    );
   }
 }

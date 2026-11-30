@@ -47,39 +47,49 @@ export abstract class MessagePort {
   /** Returns false, and stores nothing, when the connection already has a message with the same external id. */
   abstract addIfAbsent(message: Message): Promise<boolean>;
   abstract hasExternalId(
+    businessId: string,
     channelConnectionId: string,
     externalId: string,
   ): Promise<boolean>;
   /** Whether an outbound message with this text still waits to be sent to the contact. */
   abstract hasPendingOutbound(input: {
+    businessId: string;
     channelConnectionId: string;
     contactAddress: string;
     text: string;
   }): Promise<boolean>;
-  abstract findDelivery(messageId: string): Promise<MessageDelivery | null>;
+  abstract findDelivery(
+    businessId: string,
+    messageId: string,
+  ): Promise<MessageDelivery | null>;
   /** The contact messages sent after `sentAfter` (all of them when it is null), oldest first. */
   abstract contactMessagesOf(
+    businessId: string,
     conversationId: string,
     sentAfter: Date | null,
   ): Promise<ContactMessage[]>;
   /** The last `limit` messages sent up to `until`, oldest first. */
   abstract historyOf(
+    businessId: string,
     conversationId: string,
     until: Date,
     limit: number,
   ): Promise<ConversationHistoryMessage[]>;
   /** A page of the thread, newest first. */
   abstract messagesOf(query: {
+    businessId: string;
     conversationId: string;
     before: MessageCursor | null;
     limit: number;
   }): Promise<ConversationMessage[]>;
   abstract recordDelivery(
+    businessId: string,
     messageId: string,
     outcome: DeliveryOutcome,
   ): Promise<void>;
   /** Agent messages of the connection sent, or waiting to be sent, since `since`. */
   abstract countAgentMessagesSince(
+    businessId: string,
     channelConnectionId: string,
     since: Date,
   ): Promise<number>;

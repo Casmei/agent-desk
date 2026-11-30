@@ -22,7 +22,8 @@ describe('/agents', () => {
   let server: Server;
   let session: BusinessSession;
 
-  const asAdmin = (test: request.Test) => test.set('cookie', session.cookie);
+  const asLoggedInUser = (test: request.Test) =>
+    test.set('cookie', session.cookie);
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -44,13 +45,15 @@ describe('/agents', () => {
   });
 
   it('creates, updates and lists the agent', async () => {
-    const created = await asAdmin(request(server).post('/agents'))
+    const created = await asLoggedInUser(request(server).post('/agents'))
       .send(store)
       .expect(201);
-    await asAdmin(request(server).patch(`/agents/${created.body.id}`))
+    await asLoggedInUser(request(server).patch(`/agents/${created.body.id}`))
       .send({ maxInterruptions: 2 })
       .expect(200);
-    const listed = await asAdmin(request(server).get('/agents')).expect(200);
+    const listed = await asLoggedInUser(request(server).get('/agents')).expect(
+      200,
+    );
 
     expect(listed.body).toMatchObject([
       {
@@ -65,19 +68,23 @@ describe('/agents', () => {
   });
 
   it('answers 409 for a second agent', async () => {
-    await asAdmin(request(server).post('/agents')).send(store).expect(201);
+    await asLoggedInUser(request(server).post('/agents'))
+      .send(store)
+      .expect(201);
 
-    await asAdmin(request(server).post('/agents')).send(store).expect(409);
+    await asLoggedInUser(request(server).post('/agents'))
+      .send(store)
+      .expect(409);
   });
 
   it('rejects a limit that is not a positive integer', async () => {
-    await asAdmin(request(server).post('/agents'))
+    await asLoggedInUser(request(server).post('/agents'))
       .send({ ...store, maxIterations: 0 })
       .expect(400);
   });
 
   it('answers 404 when updating an unknown agent', async () => {
-    await asAdmin(
+    await asLoggedInUser(
       request(server).patch('/agents/0197c4e0-0000-7000-8000-000000000000'),
     )
       .send({ name: 'Outro' })

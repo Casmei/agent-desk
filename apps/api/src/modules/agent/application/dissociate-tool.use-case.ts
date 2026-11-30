@@ -6,7 +6,11 @@ import type { AgentToolInput } from './associate-tool.use-case.js';
 export class DissociateTool {
   constructor(private readonly agentTools: AgentToolPort) {}
 
-  async execute({ agentId, toolId }: AgentToolInput): Promise<void> {
-    await this.agentTools.dissociate(agentId, toolId);
+  async execute({
+    businessId,
+    agentId,
+    toolId,
+  }: AgentToolInput): Promise<void> {
+    await this.agentTools.dissociate(businessId, agentId, toolId);
   }
 }

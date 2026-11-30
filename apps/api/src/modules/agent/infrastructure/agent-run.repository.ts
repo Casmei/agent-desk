@@ -11,11 +11,19 @@ type AgentRunRow = typeof agentRuns.$inferSelect;
 export class AgentRunRepository implements AgentRunPort {
   constructor(private readonly database: DatabaseClient) {}
 
-  async lastOf(conversationId: string): Promise<AgentRun | null> {
+  async lastOf(
+    businessId: string,
+    conversationId: string,
+  ): Promise<AgentRun | null> {
     const [row] = await this.database.db
       .select()
       .from(agentRuns)
-      .where(eq(agentRuns.conversationId, conversationId))
+      .where(
+        and(
+          eq(agentRuns.businessId, businessId),
+          eq(agentRuns.conversationId, conversationId),
+        ),
+      )
       .orderBy(desc(agentRuns.startedAt), desc(agentRuns.id))
       .limit(1);
     return row ? toEntity(row) : null;
@@ -43,16 +51,23 @@ export class AgentRunRepository implements AgentRunPort {
         discardReason: run.discardReason,
         updatedAt: run.updatedAt,
       })
-      .where(eq(agentRuns.id, run.id));
+      .where(
+        and(eq(agentRuns.businessId, run.businessId), eq(agentRuns.id, run.id)),
+      );
   }
 
-  async failStale(conversationId: string, startedBefore: Date): Promise<void> {
+  async failStale(
+    businessId: string,
+    conversationId: string,
+    startedBefore: Date,
+  ): Promise<void> {
     const now = new Date();
     await this.database.db
       .update(agentRuns)
       .set({ status: 'failed', finishedAt: now, updatedAt: now })
       .where(
         and(
+          eq(agentRuns.businessId, businessId),
           eq(agentRuns.conversationId, conversationId),
           eq(agentRuns.status, 'running'),
           lt(agentRuns.startedAt, startedBefore),
@@ -60,12 +75,16 @@ export class AgentRunRepository implements AgentRunPort {
       );
   }
 
-  async consecutiveSupersededOf(conversationId: string): Promise<number> {
+  async consecutiveSupersededOf(
+    businessId: string,
+    conversationId: string,
+  ): Promise<number> {
     const latest = await this.database.db
       .select({ discardReason: agentRuns.discardReason })
       .from(agentRuns)
       .where(
         and(
+          eq(agentRuns.businessId, businessId),
           eq(agentRuns.conversationId, conversationId),
           ne(agentRuns.status, 'running'),
         ),
@@ -79,6 +98,7 @@ export class AgentRunRepository implements AgentRunPort {
   }
 
   async findCompletedSince(
+    businessId: string,
     conversationId: string,
     since: Date,
   ): Promise<AgentRun[]> {
@@ -87,6 +107,7 @@ export class AgentRunRepository implements AgentRunPort {
       .from(agentRuns)
       .where(
         and(
+          eq(agentRuns.businessId, businessId),
           eq(agentRuns.conversationId, conversationId),
           eq(agentRuns.status, 'completed'),
           gte(agentRuns.startedAt, since),
@@ -103,6 +124,7 @@ const MAX_COUNTED_RUNS = 10;
 function toRow(run: AgentRun): AgentRunRow {
   return {
     id: run.id,
+    businessId: run.businessId,
     conversationId: run.conversationId,
     agentId: run.agentId,
     status: run.status,

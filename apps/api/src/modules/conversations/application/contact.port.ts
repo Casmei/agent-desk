@@ -1,8 +1,9 @@
 import type { Contact } from '../domain/contact.entity.js';
 
 export abstract class ContactPort {
-  abstract findById(id: string): Promise<Contact | null>;
+  abstract findById(businessId: string, id: string): Promise<Contact | null>;
   abstract findByAddress(
+    businessId: string,
     channelConnectionId: string,
     address: string,
   ): Promise<Contact | null>;

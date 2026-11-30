@@ -43,6 +43,7 @@ export class MessageRepository implements MessagePort {
   }
 
   async hasExternalId(
+    businessId: string,
     channelConnectionId: string,
     externalId: string,
   ): Promise<boolean> {
@@ -51,6 +52,7 @@ export class MessageRepository implements MessagePort {
       .from(messages)
       .where(
         and(
+          eq(messages.businessId, businessId),
           eq(messages.channelConnectionId, channelConnectionId),
           eq(messages.externalId, externalId),
         ),
@@ -60,10 +62,12 @@ export class MessageRepository implements MessagePort {
   }
 
   async hasPendingOutbound({
+    businessId,
     channelConnectionId,
     contactAddress,
     text,
   }: {
+    businessId: string;
     channelConnectionId: string;
     contactAddress: string;
     text: string;
@@ -75,6 +79,7 @@ export class MessageRepository implements MessagePort {
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))
       .where(
         and(
+          eq(messages.businessId, businessId),
           eq(messages.channelConnectionId, channelConnectionId),
           eq(contacts.address, contactAddress),
           eq(messages.status, 'pending'),
@@ -85,7 +90,10 @@ export class MessageRepository implements MessagePort {
     return row !== undefined;
   }
 
-  async findDelivery(messageId: string): Promise<MessageDelivery | null> {
+  async findDelivery(
+    businessId: string,
+    messageId: string,
+  ): Promise<MessageDelivery | null> {
     const [row] = await this.database.db
       .select({
         messageId: messages.id,
@@ -97,11 +105,14 @@ export class MessageRepository implements MessagePort {
       .from(messages)
       .innerJoin(conversations, eq(conversations.id, messages.conversationId))
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))
-      .where(eq(messages.id, messageId));
+      .where(
+        and(eq(messages.businessId, businessId), eq(messages.id, messageId)),
+      );
     return row ?? null;
   }
 
   async contactMessagesOf(
+    businessId: string,
     conversationId: string,
     sentAfter: Date | null,
   ): Promise<ContactMessage[]> {
@@ -114,6 +125,7 @@ export class MessageRepository implements MessagePort {
       .from(messages)
       .where(
         and(
+          eq(messages.businessId, businessId),
           eq(messages.conversationId, conversationId),
           eq(messages.author, 'contact'),
           sentAfter ? gt(messages.sentAt, sentAfter) : undefined,
@@ -123,6 +135,7 @@ export class MessageRepository implements MessagePort {
   }
 
   async historyOf(
+    businessId: string,
     conversationId: string,
     until: Date,
     limit: number,
@@ -136,6 +149,7 @@ export class MessageRepository implements MessagePort {
       .from(messages)
       .where(
         and(
+          eq(messages.businessId, businessId),
           eq(messages.conversationId, conversationId),
           lte(messages.sentAt, until),
         ),
@@ -149,10 +163,12 @@ export class MessageRepository implements MessagePort {
   }
 
   async messagesOf({
+    businessId,
     conversationId,
     before,
     limit,
   }: {
+    businessId: string;
     conversationId: string;
     before: MessageCursor | null;
     limit: number;
@@ -169,6 +185,7 @@ export class MessageRepository implements MessagePort {
       .from(messages)
       .where(
         and(
+          eq(messages.businessId, businessId),
           eq(messages.conversationId, conversationId),
           before
             ? or(
@@ -190,6 +207,7 @@ export class MessageRepository implements MessagePort {
   }
 
   async countAgentMessagesSince(
+    businessId: string,
     channelConnectionId: string,
     since: Date,
   ): Promise<number> {
@@ -198,6 +216,7 @@ export class MessageRepository implements MessagePort {
       .from(messages)
       .where(
         and(
+          eq(messages.businessId, businessId),
           eq(messages.channelConnectionId, channelConnectionId),
           eq(messages.author, 'agent'),
           inArray(messages.status, ['pending', 'sent']),
@@ -208,6 +227,7 @@ export class MessageRepository implements MessagePort {
   }
 
   async recordDelivery(
+    businessId: string,
     messageId: string,
     outcome: DeliveryOutcome,
   ): Promise<void> {
@@ -218,13 +238,16 @@ export class MessageRepository implements MessagePort {
         ...(outcome.status === 'sent' && { externalId: outcome.externalId }),
         updatedAt: new Date(),
       })
-      .where(eq(messages.id, messageId));
+      .where(
+        and(eq(messages.businessId, businessId), eq(messages.id, messageId)),
+      );
   }
 }
 
 function toRow(message: Message): MessageRow {
   return {
     id: message.id,
+    businessId: message.businessId,
     channelConnectionId: message.channelConnectionId,
     conversationId: message.conversationId,
     externalId: message.externalId,

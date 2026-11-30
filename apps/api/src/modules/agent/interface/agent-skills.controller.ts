@@ -24,6 +24,7 @@ import type { SkillOutput } from '../application/skill.port.js';
 import { AgentNotFoundError } from '../domain/agent-not-found.error.js';
 import { SkillNotFoundError } from '../domain/skill-not-found.error.js';
 import { SkillResponseDto } from './skill.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('agents')
 @ApiSecurity('access-token')
@@ -45,10 +46,11 @@ export class AgentSkillsController {
   @ApiOkResponse({ type: [SkillResponseDto] })
   @ApiNotFoundResponse({ description: 'Agente não encontrado.' })
   async list(
+    @CurrentBusiness() businessId: string,
     @Param('agentId', ParseUUIDPipe) agentId: string,
   ): Promise<SkillOutput[]> {
     try {
-      return await this.listAgentSkills.execute({ agentId });
+      return await this.listAgentSkills.execute({ businessId, agentId });
     } catch (error) {
       throw toHttpError(error);
     }
@@ -60,11 +62,12 @@ export class AgentSkillsController {
   @ApiNoContentResponse({ description: 'Skill associada.' })
   @ApiNotFoundResponse({ description: 'Agente ou skill não encontrados.' })
   async associate(
+    @CurrentBusiness() businessId: string,
     @Param('agentId', ParseUUIDPipe) agentId: string,
     @Param('skillId', ParseUUIDPipe) skillId: string,
   ): Promise<void> {
     try {
-      await this.associateSkill.execute({ agentId, skillId });
+      await this.associateSkill.execute({ businessId, agentId, skillId });
     } catch (error) {
       throw toHttpError(error);
     }
@@ -77,10 +80,11 @@ export class AgentSkillsController {
   })
   @ApiNoContentResponse({ description: 'Skill desassociada.' })
   async dissociate(
+    @CurrentBusiness() businessId: string,
     @Param('agentId', ParseUUIDPipe) agentId: string,
     @Param('skillId', ParseUUIDPipe) skillId: string,
   ): Promise<void> {
-    await this.dissociateSkill.execute({ agentId, skillId });
+    await this.dissociateSkill.execute({ businessId, agentId, skillId });
   }
 }
 

@@ -18,18 +18,23 @@ export class TakeOverConversation {
   constructor(private readonly conversations: ConversationPort) {}
 
   async execute({
+    businessId,
     conversationId,
   }: {
+    businessId: string;
     conversationId: string;
   }): Promise<TakenOverConversation> {
-    const conversation = await this.conversations.findById(conversationId);
+    const conversation = await this.conversations.findById(
+      businessId,
+      conversationId,
+    );
     if (!conversation) throw new ConversationNotFoundError(conversationId);
     if (conversation.owner.type === 'human') {
       return { conversationId, owner: conversation.owner, takenOver: false };
     }
 
     const owner: ConversationOwner = { type: 'human' };
-    await this.conversations.changeOwner(conversationId, owner);
+    await this.conversations.changeOwner(businessId, conversationId, owner);
     // ConversationHandedOff is published once events exist (M6.1).
     this.logger.log('conversation handed off', {
       connectionId: conversation.channelConnectionId,

@@ -6,6 +6,7 @@ import { MessageDeliveryPort } from './message-delivery.port.js';
 import { MessagePort } from './message.port.js';
 
 export interface SendConversationMessageInput {
+  businessId: string;
   conversationId: string;
   author: 'agent' | 'human';
   text: string;
@@ -32,20 +33,29 @@ export class SendConversationMessage {
 
   async execute(input: SendConversationMessageInput): Promise<MessageOutput> {
     const conversation = await this.conversations.findById(
+      input.businessId,
       input.conversationId,
     );
     if (!conversation)
       throw new ConversationNotFoundError(input.conversationId);
 
     const message = Message.send({
+      businessId: input.businessId,
       channelConnectionId: conversation.channelConnectionId,
       conversationId: conversation.id,
       author: input.author,
       text: input.text,
     });
     await this.messages.addIfAbsent(message);
-    await this.conversations.touch(conversation.id, message.sentAt);
-    await this.delivery.schedule({ messageId: message.id });
+    await this.conversations.touch(
+      input.businessId,
+      conversation.id,
+      message.sentAt,
+    );
+    await this.delivery.schedule({
+      businessId: input.businessId,
+      messageId: message.id,
+    });
 
     return {
       id: message.id,

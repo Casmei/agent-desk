@@ -6,7 +6,11 @@ import type { AgentSkillInput } from './associate-skill.use-case.js';
 export class DissociateSkill {
   constructor(private readonly agentSkills: AgentSkillPort) {}
 
-  async execute({ agentId, skillId }: AgentSkillInput): Promise<void> {
-    await this.agentSkills.dissociate(agentId, skillId);
+  async execute({
+    businessId,
+    agentId,
+    skillId,
+  }: AgentSkillInput): Promise<void> {
+    await this.agentSkills.dissociate(businessId, agentId, skillId);
   }
 }

@@ -5,6 +5,8 @@ import { SendingGuardSettings } from '../domain/sending-guard-settings.entity.js
 import { CheckAutomaticSending } from './check-automatic-sending.use-case.js';
 import type { SendingGuardSettingsPort } from './sending-guard-settings.port.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const channelConnectionId = '00000000-0000-7000-8000-000000000001';
 
 function checkWith({
@@ -45,29 +47,39 @@ describe('CheckAutomaticSending', () => {
   it('allows the send under the default guards', async () => {
     const { check } = checkWith({ settings: null });
 
-    expect(await check.execute({ conversationId: 'c1' })).toBe('allowed');
+    expect(await check.execute({ businessId, conversationId: 'c1' })).toBe(
+      'allowed',
+    );
   });
 
   it('blocks every automatic send while the pause is on', async () => {
     const { check } = checkWith({
-      settings: SendingGuardSettings.defaults(channelConnectionId).update({
+      settings: SendingGuardSettings.defaults({
+        businessId,
+        channelConnectionId: channelConnectionId,
+      }).update({
         automaticSendingPaused: true,
       }),
     });
 
-    expect(await check.execute({ conversationId: 'c1' })).toBe('paused');
+    expect(await check.execute({ businessId, conversationId: 'c1' })).toBe(
+      'paused',
+    );
   });
 
   it('blocks the send once the daily limit of the connection is reached', async () => {
     const { check, counted } = checkWith({
-      settings: SendingGuardSettings.defaults(channelConnectionId).update({
+      settings: SendingGuardSettings.defaults({
+        businessId,
+        channelConnectionId: channelConnectionId,
+      }).update({
         dailyLimit: 2,
         timeZone: 'America/Manaus',
       }),
       sentToday: 2,
     });
 
-    expect(await check.execute({ conversationId: 'c1' })).toBe(
+    expect(await check.execute({ businessId, conversationId: 'c1' })).toBe(
       'daily_limit_reached',
     );
     expect(counted[0]?.channelConnectionId).toBe(channelConnectionId);
@@ -78,12 +90,17 @@ describe('CheckAutomaticSending', () => {
 
   it('allows the send below the daily limit', async () => {
     const { check } = checkWith({
-      settings: SendingGuardSettings.defaults(channelConnectionId).update({
+      settings: SendingGuardSettings.defaults({
+        businessId,
+        channelConnectionId: channelConnectionId,
+      }).update({
         dailyLimit: 2,
       }),
       sentToday: 1,
     });
 
-    expect(await check.execute({ conversationId: 'c1' })).toBe('allowed');
+    expect(await check.execute({ businessId, conversationId: 'c1' })).toBe(
+      'allowed',
+    );
   });
 });

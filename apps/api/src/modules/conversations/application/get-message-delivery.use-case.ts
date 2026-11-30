@@ -6,10 +6,12 @@ export class GetMessageDelivery {
   constructor(private readonly messages: MessagePort) {}
 
   execute({
+    businessId,
     messageId,
   }: {
+    businessId: string;
     messageId: string;
   }): Promise<MessageDelivery | null> {
-    return this.messages.findDelivery(messageId);
+    return this.messages.findDelivery(businessId, messageId);
   }
 }

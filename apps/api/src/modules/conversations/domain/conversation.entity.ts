@@ -12,6 +12,7 @@ export interface ConversationOwnership {
 
 export interface ConversationProps {
   id: string;
+  businessId: string;
   channelConnectionId: string;
   contactId: string;
   ownership: ConversationOwnership;
@@ -24,11 +25,12 @@ export interface ConversationProps {
 /** A conversation always starts from a message, so it is born with that message's time. */
 export type NewConversation = Pick<
   ConversationProps,
-  'channelConnectionId' | 'contactId' | 'lastMessageAt'
+  'businessId' | 'channelConnectionId' | 'contactId' | 'lastMessageAt'
 > & { owner: ConversationOwner };
 
 export class Conversation {
   readonly id: string;
+  readonly businessId: string;
   readonly channelConnectionId: string;
   readonly contactId: string;
   readonly ownership: ConversationOwnership;
@@ -38,6 +40,7 @@ export class Conversation {
 
   constructor(props: ConversationProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.channelConnectionId = props.channelConnectionId;
     this.contactId = props.contactId;
     this.ownership = props.ownership;
@@ -54,6 +57,7 @@ export class Conversation {
     const now = new Date();
     return new Conversation({
       id: randomUUIDv7(),
+      businessId: input.businessId,
       channelConnectionId: input.channelConnectionId,
       contactId: input.contactId,
       ownership: { id: randomUUIDv7(), owner: input.owner, startedAt: now },

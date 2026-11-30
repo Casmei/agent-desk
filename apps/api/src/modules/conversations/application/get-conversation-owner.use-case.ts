@@ -8,11 +8,16 @@ export class GetConversationOwner {
   constructor(private readonly conversations: ConversationPort) {}
 
   async execute({
+    businessId,
     conversationId,
   }: {
+    businessId: string;
     conversationId: string;
   }): Promise<ConversationOwner> {
-    const conversation = await this.conversations.findById(conversationId);
+    const conversation = await this.conversations.findById(
+      businessId,
+      conversationId,
+    );
     if (!conversation) throw new ConversationNotFoundError(conversationId);
     return conversation.owner;
   }

@@ -1,11 +1,11 @@
 import type { Credential } from '../domain/credential.entity.js';
 
 export abstract class CredentialPort {
-  abstract list(): Promise<Credential[]>;
-  abstract findById(id: string): Promise<Credential | null>;
+  abstract list(businessId: string): Promise<Credential[]>;
+  abstract findById(businessId: string, id: string): Promise<Credential | null>;
   abstract save(credential: Credential): Promise<void>;
   /** Fails with CredentialInUseError when a connection, an agent or a tool points to it. */
-  abstract remove(id: string): Promise<void>;
+  abstract remove(businessId: string, id: string): Promise<void>;
 }
 
 /** What the API shows of a credential: never the secrets. */

@@ -11,15 +11,16 @@ type ContactRow = typeof contacts.$inferSelect;
 export class ContactRepository implements ContactPort {
   constructor(private readonly database: DatabaseClient) {}
 
-  async findById(id: string): Promise<Contact | null> {
+  async findById(businessId: string, id: string): Promise<Contact | null> {
     const [row] = await this.database.db
       .select()
       .from(contacts)
-      .where(eq(contacts.id, id));
+      .where(and(eq(contacts.businessId, businessId), eq(contacts.id, id)));
     return row ? toEntity(row) : null;
   }
 
   async findByAddress(
+    businessId: string,
     channelConnectionId: string,
     address: string,
   ): Promise<Contact | null> {
@@ -28,6 +29,7 @@ export class ContactRepository implements ContactPort {
       .from(contacts)
       .where(
         and(
+          eq(contacts.businessId, businessId),
           eq(contacts.channelConnectionId, channelConnectionId),
           eq(contacts.address, address),
         ),
@@ -47,6 +49,7 @@ export class ContactRepository implements ContactPort {
 
     // The insert only skips when the row exists, so the lookup always finds it.
     return (await this.findByAddress(
+      contact.businessId,
       contact.channelConnectionId,
       contact.address,
     )) as Contact;
@@ -56,6 +59,7 @@ export class ContactRepository implements ContactPort {
 function toRow(contact: Contact): ContactRow {
   return {
     id: contact.id,
+    businessId: contact.businessId,
     channelConnectionId: contact.channelConnectionId,
     address: contact.address,
     channelDetails: contact.channelDetails,

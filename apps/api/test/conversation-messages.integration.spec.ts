@@ -112,6 +112,7 @@ describe('POST /conversations/:conversationId/messages', () => {
       'completed',
     ]);
     expect(jobs.map((job) => job.data)).toContainEqual({
+      businessId: session.businessId,
       messageId: response.body.id,
     });
   });

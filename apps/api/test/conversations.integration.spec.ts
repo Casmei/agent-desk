@@ -45,6 +45,7 @@ describe('reading conversations', () => {
     const now = new Date();
     const credentialId = randomUUIDv7();
     await database.db.insert(credentials).values({
+      businessId: session.businessId,
       id: credentialId,
       type: 'evolution',
       name: 'Evolution da loja',
@@ -55,6 +56,7 @@ describe('reading conversations', () => {
     });
     const id = randomUUIDv7();
     await database.db.insert(channelConnections).values({
+      businessId: session.businessId,
       id,
       channel: 'whatsapp',
       connector: 'evolution',
@@ -80,6 +82,7 @@ describe('reading conversations', () => {
     const now = new Date();
     const contactId = randomUUIDv7();
     await database.db.insert(contacts).values({
+      businessId: session.businessId,
       id: contactId,
       channelConnectionId,
       address: `${contactId}@lid`,
@@ -89,6 +92,7 @@ describe('reading conversations', () => {
     });
     const id = randomUUIDv7();
     await database.db.insert(conversations).values({
+      businessId: session.businessId,
       id,
       channelConnectionId,
       contactId,
@@ -97,6 +101,7 @@ describe('reading conversations', () => {
       updatedAt: now,
     });
     await database.db.insert(conversationOwners).values({
+      businessId: session.businessId,
       id: randomUUIDv7(),
       conversationId: id,
       ownerType: 'human',
@@ -110,6 +115,7 @@ describe('reading conversations', () => {
     await database.db.insert(messages).values(
       texts.map((text, index) => ({
         id: randomUUIDv7(),
+        businessId: session.businessId,
         channelConnectionId,
         conversationId: id,
         externalId: randomUUIDv7(),
@@ -383,17 +389,20 @@ describe('reading conversations', () => {
       lastMessageAt: '2026-11-29T14:32:00Z',
     });
     const agent = Agent.create({
+      businessId: session.businessId,
       name: 'Agente de vendas',
       model: 'openai/gpt-4o-mini',
       instructions: 'Você atende os clientes da loja.',
     });
     await app.get(AgentPort).save(agent);
     const conversationPort = app.get(ConversationPort);
-    await conversationPort.changeOwner(id, {
+    await conversationPort.changeOwner(session.businessId, id, {
       type: 'agent',
       agentId: agent.id,
     });
-    await conversationPort.changeOwner(id, { type: 'human' });
+    await conversationPort.changeOwner(session.businessId, id, {
+      type: 'human',
+    });
 
     const response = await get(`/conversations/${id}/ownerships`).expect(200);
 

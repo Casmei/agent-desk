@@ -3,6 +3,8 @@ import { SendingGuardSettings } from '../domain/sending-guard-settings.entity.js
 import type { SendingGuardSettingsPort } from './sending-guard-settings.port.js';
 import { UpdateSendingGuardSettings } from './update-sending-guard-settings.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const channelConnectionId = '00000000-0000-7000-8000-000000000001';
 
 function updateWith(stored: SendingGuardSettings | null) {
@@ -21,6 +23,7 @@ describe('UpdateSendingGuardSettings', () => {
     const { update, saved } = updateWith(null);
 
     const output = await update.execute({
+      businessId,
       channelConnectionId,
       automaticSendingPaused: true,
     });
@@ -35,13 +38,17 @@ describe('UpdateSendingGuardSettings', () => {
   });
 
   it('changes only the given fields and keeps the stored ones', async () => {
-    const stored = SendingGuardSettings.defaults(channelConnectionId).update({
+    const stored = SendingGuardSettings.defaults({
+      businessId,
+      channelConnectionId: channelConnectionId,
+    }).update({
       automaticSendingPaused: true,
       timeZone: 'America/Manaus',
     });
     const { update, saved } = updateWith(stored);
 
     const output = await update.execute({
+      businessId,
       channelConnectionId,
       dailyLimit: 50,
     });

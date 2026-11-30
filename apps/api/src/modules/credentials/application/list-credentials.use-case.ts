@@ -9,8 +9,12 @@ import {
 export class ListCredentials {
   constructor(private readonly credentials: CredentialPort) {}
 
-  async execute(): Promise<CredentialOutput[]> {
-    const credentials = await this.credentials.list();
+  async execute({
+    businessId,
+  }: {
+    businessId: string;
+  }): Promise<CredentialOutput[]> {
+    const credentials = await this.credentials.list(businessId);
     return credentials.map(toCredentialOutput);
   }
 }

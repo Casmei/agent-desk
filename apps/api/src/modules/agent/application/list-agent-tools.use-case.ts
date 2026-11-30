@@ -14,11 +14,17 @@ export class ListAgentTools {
   ) {}
 
   /** The tools associated with the agent, in the order they were associated. */
-  async execute({ agentId }: { agentId: string }): Promise<ToolOutput[]> {
-    if (!(await this.agents.findById(agentId))) {
+  async execute({
+    businessId,
+    agentId,
+  }: {
+    businessId: string;
+    agentId: string;
+  }): Promise<ToolOutput[]> {
+    if (!(await this.agents.findById(businessId, agentId))) {
       throw new AgentNotFoundError(agentId);
     }
-    const toolIds = await this.agentTools.toolIdsOf(agentId);
-    return this.listToolsByIds.execute({ toolIds });
+    const toolIds = await this.agentTools.toolIdsOf(businessId, agentId);
+    return this.listToolsByIds.execute({ businessId, toolIds });
   }
 }

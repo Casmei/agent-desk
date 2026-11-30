@@ -11,14 +11,23 @@ export class ShowTyping {
   ) {}
 
   async execute({
+    businessId,
     conversationId,
     durationMs,
   }: {
+    businessId: string;
     conversationId: string;
     durationMs: number;
   }): Promise<void> {
-    const destination = await this.conversations.destinationOf(conversationId);
+    const destination = await this.conversations.destinationOf(
+      businessId,
+      conversationId,
+    );
     if (!destination) throw new ConversationNotFoundError(conversationId);
-    await this.delivery.showTyping({ ...destination, durationMs });
+    await this.delivery.showTyping({
+      businessId,
+      ...destination,
+      durationMs,
+    });
   }
 }

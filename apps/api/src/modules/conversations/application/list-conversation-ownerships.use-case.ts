@@ -11,12 +11,17 @@ export class ListConversationOwnerships {
   constructor(private readonly conversations: ConversationPort) {}
 
   async execute({
+    businessId,
     conversationId,
   }: {
+    businessId: string;
     conversationId: string;
   }): Promise<ConversationOwnershipEntry[]> {
-    const conversation = await this.conversations.findById(conversationId);
+    const conversation = await this.conversations.findById(
+      businessId,
+      conversationId,
+    );
     if (!conversation) throw new ConversationNotFoundError(conversationId);
-    return this.conversations.ownershipsOf(conversationId);
+    return this.conversations.ownershipsOf(businessId, conversationId);
   }
 }

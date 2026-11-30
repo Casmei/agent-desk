@@ -8,6 +8,7 @@ export type ToolCallOutcome =
 
 export interface ToolCallProps {
   id: string;
+  businessId: string;
   agentRunId: string;
   /** Null when the tool was removed after the call. */
   toolId: string | null;
@@ -24,13 +25,19 @@ export interface ToolCallProps {
 
 export interface NewToolCall extends Pick<
   ToolCallProps,
-  'agentRunId' | 'toolId' | 'toolName' | 'arguments' | 'durationMs'
+  | 'businessId'
+  | 'agentRunId'
+  | 'toolId'
+  | 'toolName'
+  | 'arguments'
+  | 'durationMs'
 > {
   outcome: ToolCallOutcome;
 }
 
 export class ToolCall {
   readonly id: string;
+  readonly businessId: string;
   readonly agentRunId: string;
   readonly toolId: string | null;
   readonly toolName: string;
@@ -44,6 +51,7 @@ export class ToolCall {
 
   constructor(props: ToolCallProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.agentRunId = props.agentRunId;
     this.toolId = props.toolId;
     this.toolName = props.toolName;

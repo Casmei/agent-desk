@@ -2,6 +2,7 @@ import { randomUUIDv7 } from 'node:crypto';
 
 export interface SendingGuardSettingsProps {
   id: string;
+  businessId: string;
   channelConnectionId: string;
   automaticSendingPaused: boolean;
   dailyLimit: number;
@@ -19,6 +20,7 @@ export interface SendingGuardSettingsChanges {
 
 export class SendingGuardSettings {
   readonly id: string;
+  readonly businessId: string;
   readonly channelConnectionId: string;
   readonly automaticSendingPaused: boolean;
   readonly dailyLimit: number;
@@ -28,6 +30,7 @@ export class SendingGuardSettings {
 
   constructor(props: SendingGuardSettingsProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.channelConnectionId = props.channelConnectionId;
     this.automaticSendingPaused = props.automaticSendingPaused;
     this.dailyLimit = props.dailyLimit;
@@ -36,10 +39,17 @@ export class SendingGuardSettings {
     this.updatedAt = props.updatedAt;
   }
 
-  static defaults(channelConnectionId: string): SendingGuardSettings {
+  static defaults({
+    businessId,
+    channelConnectionId,
+  }: {
+    businessId: string;
+    channelConnectionId: string;
+  }): SendingGuardSettings {
     const now = new Date();
     return new SendingGuardSettings({
       id: randomUUIDv7(),
+      businessId,
       channelConnectionId,
       automaticSendingPaused: false,
       dailyLimit: 200,
@@ -52,6 +62,7 @@ export class SendingGuardSettings {
   update(changes: SendingGuardSettingsChanges): SendingGuardSettings {
     return new SendingGuardSettings({
       id: this.id,
+      businessId: this.businessId,
       channelConnectionId: this.channelConnectionId,
       createdAt: this.createdAt,
       automaticSendingPaused:

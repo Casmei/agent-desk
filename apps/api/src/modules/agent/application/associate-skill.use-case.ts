@@ -6,6 +6,7 @@ import { AgentPort } from './agent.port.js';
 import { SkillPort } from './skill.port.js';
 
 export interface AgentSkillInput {
+  businessId: string;
   agentId: string;
   skillId: string;
 }
@@ -18,13 +19,17 @@ export class AssociateSkill {
     private readonly agentSkills: AgentSkillPort,
   ) {}
 
-  async execute({ agentId, skillId }: AgentSkillInput): Promise<void> {
-    if (!(await this.agents.findById(agentId))) {
+  async execute({
+    businessId,
+    agentId,
+    skillId,
+  }: AgentSkillInput): Promise<void> {
+    if (!(await this.agents.findById(businessId, agentId))) {
       throw new AgentNotFoundError(agentId);
     }
-    if (!(await this.skills.findById(skillId))) {
+    if (!(await this.skills.findById(businessId, skillId))) {
       throw new SkillNotFoundError(skillId);
     }
-    await this.agentSkills.associate(agentId, skillId);
+    await this.agentSkills.associate(businessId, agentId, skillId);
   }
 }

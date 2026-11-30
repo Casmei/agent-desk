@@ -6,6 +6,8 @@ import type { ShowTyping } from '../../conversations/application/show-typing.use
 import type { CheckAutomaticSending } from '../../sending-guards/application/check-automatic-sending.use-case.js';
 import { DeliverAgentReply } from './deliver-agent-reply.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const conversationId = '00000000-0000-7000-8000-0000000000c1';
 const reply = 'Temos sim! Qual tamanho?';
 
@@ -81,6 +83,7 @@ describe('DeliverAgentReply', () => {
     });
 
     const delivering = deliver.execute({
+      businessId,
       conversationId,
       text: reply,
       interruptibleAfter: batchUntil,
@@ -103,6 +106,7 @@ describe('DeliverAgentReply', () => {
     const { deliver, steps } = deliverWith({ type: 'human' });
 
     const delivering = deliver.execute({
+      businessId,
       conversationId,
       text: reply,
       interruptibleAfter: batchUntil,
@@ -125,6 +129,7 @@ describe('DeliverAgentReply', () => {
     );
 
     const delivering = deliver.execute({
+      businessId,
       conversationId,
       text: reply,
       interruptibleAfter: batchUntil,
@@ -146,6 +151,7 @@ describe('DeliverAgentReply', () => {
     );
 
     const delivering = deliver.execute({
+      businessId,
       conversationId,
       text: reply,
       interruptibleAfter: null,
@@ -165,6 +171,7 @@ describe('DeliverAgentReply', () => {
 
     expect(
       await deliver.execute({
+        businessId,
         conversationId,
         text: reply,
         interruptibleAfter: batchUntil,
@@ -182,6 +189,7 @@ describe('DeliverAgentReply', () => {
 
     expect(
       await deliver.execute({
+        businessId,
         conversationId,
         text: reply,
         interruptibleAfter: batchUntil,

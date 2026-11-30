@@ -2,6 +2,7 @@ import { randomUUIDv7 } from 'node:crypto';
 
 export interface ContactProps {
   id: string;
+  businessId: string;
   channelConnectionId: string;
   address: string;
   channelDetails: Record<string, unknown>;
@@ -11,11 +12,12 @@ export interface ContactProps {
 
 export type NewContact = Pick<
   ContactProps,
-  'channelConnectionId' | 'address' | 'channelDetails'
+  'businessId' | 'channelConnectionId' | 'address' | 'channelDetails'
 >;
 
 export class Contact {
   readonly id: string;
+  readonly businessId: string;
   readonly channelConnectionId: string;
   readonly address: string;
   readonly channelDetails: Record<string, unknown>;
@@ -24,6 +26,7 @@ export class Contact {
 
   constructor(props: ContactProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.channelConnectionId = props.channelConnectionId;
     this.address = props.address;
     this.channelDetails = props.channelDetails;

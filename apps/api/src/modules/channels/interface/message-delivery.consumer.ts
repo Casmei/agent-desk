@@ -40,10 +40,12 @@ export class MessageDeliveryConsumer extends WorkerHost {
     if (!job || job.attemptsMade < (job.opts.attempts ?? 1)) return;
 
     await this.recordMessageDelivery.execute({
+      businessId: job.data.businessId,
       messageId: job.data.messageId,
       outcome: { status: 'failed' },
     });
     this.logger.error('message delivery failed', {
+      businessId: job.data.businessId,
       messageId: job.data.messageId,
       attempts: job.attemptsMade,
       reason: error.message,

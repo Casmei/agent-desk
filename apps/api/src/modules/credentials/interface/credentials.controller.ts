@@ -36,6 +36,7 @@ import {
   HttpHeaderCredentialDto,
   OpenRouterCredentialDto,
 } from './credential.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('credentials')
 @ApiSecurity('access-token')
@@ -54,8 +55,8 @@ export class CredentialsController {
   @Get()
   @ApiOperation({ summary: 'Lista as credenciais, sem os segredos' })
   @ApiOkResponse({ type: [CredentialResponseDto] })
-  list(): Promise<CredentialOutput[]> {
-    return this.listCredentials.execute();
+  list(@CurrentBusiness() businessId: string): Promise<CredentialOutput[]> {
+    return this.listCredentials.execute({ businessId });
   }
 
   @Post('evolution')
@@ -63,9 +64,11 @@ export class CredentialsController {
   @ApiCreatedResponse({ type: CredentialResponseDto })
   @ApiBadRequestResponse({ description: 'Corpo inválido.' })
   createEvolution(
+    @CurrentBusiness() businessId: string,
     @Body() dto: EvolutionCredentialDto,
   ): Promise<CredentialOutput> {
     return this.createCredential.execute({
+      businessId,
       type: 'evolution',
       ...evolutionContent(dto),
     });
@@ -76,9 +79,11 @@ export class CredentialsController {
   @ApiCreatedResponse({ type: CredentialResponseDto })
   @ApiBadRequestResponse({ description: 'Corpo inválido.' })
   createOpenRouter(
+    @CurrentBusiness() businessId: string,
     @Body() dto: OpenRouterCredentialDto,
   ): Promise<CredentialOutput> {
     return this.createCredential.execute({
+      businessId,
       type: 'openrouter',
       ...openRouterContent(dto),
     });
@@ -89,9 +94,11 @@ export class CredentialsController {
   @ApiCreatedResponse({ type: CredentialResponseDto })
   @ApiBadRequestResponse({ description: 'Corpo inválido.' })
   createHttpHeader(
+    @CurrentBusiness() businessId: string,
     @Body() dto: HttpHeaderCredentialDto,
   ): Promise<CredentialOutput> {
     return this.createCredential.execute({
+      businessId,
       type: 'http_header',
       ...httpHeaderContent(dto),
     });
@@ -105,11 +112,13 @@ export class CredentialsController {
     description: 'Credencial da Evolution não encontrada.',
   })
   async replaceEvolution(
+    @CurrentBusiness() businessId: string,
     @Param('credentialId', ParseUUIDPipe) credentialId: string,
     @Body() dto: EvolutionCredentialDto,
   ): Promise<CredentialOutput> {
     try {
       return await this.replaceCredential.execute({
+        businessId,
         credentialId,
         type: 'evolution',
         ...evolutionContent(dto),
@@ -127,11 +136,13 @@ export class CredentialsController {
     description: 'Credencial do OpenRouter não encontrada.',
   })
   async replaceOpenRouter(
+    @CurrentBusiness() businessId: string,
     @Param('credentialId', ParseUUIDPipe) credentialId: string,
     @Body() dto: OpenRouterCredentialDto,
   ): Promise<CredentialOutput> {
     try {
       return await this.replaceCredential.execute({
+        businessId,
         credentialId,
         type: 'openrouter',
         ...openRouterContent(dto),
@@ -151,11 +162,13 @@ export class CredentialsController {
     description: 'Credencial de cabeçalho HTTP não encontrada.',
   })
   async replaceHttpHeader(
+    @CurrentBusiness() businessId: string,
     @Param('credentialId', ParseUUIDPipe) credentialId: string,
     @Body() dto: HttpHeaderCredentialDto,
   ): Promise<CredentialOutput> {
     try {
       return await this.replaceCredential.execute({
+        businessId,
         credentialId,
         type: 'http_header',
         ...httpHeaderContent(dto),
@@ -175,10 +188,11 @@ export class CredentialsController {
       'A credencial está em uso por uma conexão, um agente ou uma ferramenta.',
   })
   async remove(
+    @CurrentBusiness() businessId: string,
     @Param('credentialId', ParseUUIDPipe) credentialId: string,
   ): Promise<void> {
     try {
-      await this.removeCredential.execute({ credentialId });
+      await this.removeCredential.execute({ businessId, credentialId });
     } catch (error) {
       throw toHttpError(error);
     }

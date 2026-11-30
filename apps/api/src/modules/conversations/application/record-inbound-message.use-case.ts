@@ -10,6 +10,7 @@ import { ConversationPort } from './conversation.port.js';
 import { MessagePort } from './message.port.js';
 
 export interface RecordInboundMessageInput {
+  businessId: string;
   connectionId: string;
   contactAddress: string;
   contactDetails: Record<string, unknown>;
@@ -54,6 +55,7 @@ export class RecordInboundMessage {
         ? await this.takeOver(conversation)
         : conversation.owner.type;
     const received = {
+      businessId: input.businessId,
       channelConnectionId: input.connectionId,
       conversationId: conversation.id,
       externalId: input.externalId,
@@ -65,16 +67,26 @@ export class RecordInboundMessage {
         ? Message.receiveOwn(received)
         : Message.receive(received),
     );
-    if (isNew) await this.conversations.touch(conversation.id, input.sentAt);
+    if (isNew)
+      await this.conversations.touch(
+        input.businessId,
+        conversation.id,
+        input.sentAt,
+      );
     return { conversationId: conversation.id, ownerType, isNew };
   }
 
   /** HumanTakeover (REQ-CV-03): the human wrote, so the human owns the conversation. */
   private async takeOver(conversation: Conversation): Promise<'human'> {
     if (conversation.owner.type === 'agent') {
-      await this.conversations.changeOwner(conversation.id, { type: 'human' });
+      await this.conversations.changeOwner(
+        conversation.businessId,
+        conversation.id,
+        { type: 'human' },
+      );
       // ConversationHandedOff is published once events exist (M6.1).
       this.logger.log('conversation handed off', {
+        businessId: conversation.businessId,
         connectionId: conversation.channelConnectionId,
         conversationId: conversation.id,
         reason: 'human_takeover',
@@ -85,6 +97,7 @@ export class RecordInboundMessage {
 
   private async contactOf(input: RecordInboundMessageInput): Promise<Contact> {
     const known = await this.contacts.findByAddress(
+      input.businessId,
       input.connectionId,
       input.contactAddress,
     );
@@ -97,6 +110,7 @@ export class RecordInboundMessage {
     }
 
     const created = Contact.create({
+      businessId: input.businessId,
       channelConnectionId: input.connectionId,
       address: input.contactAddress,
       channelDetails: input.contactDetails,
@@ -115,13 +129,17 @@ export class RecordInboundMessage {
     owner: ConversationOwner,
     firstMessageAt: Date,
   ): Promise<Conversation> {
-    const known = await this.conversations.findByContact(contact.id);
+    const known = await this.conversations.findByContact(
+      contact.businessId,
+      contact.id,
+    );
     if (known) {
       this.logDebugOf('conversation found', known);
       return known;
     }
 
     const started = Conversation.start({
+      businessId: contact.businessId,
       channelConnectionId: contact.channelConnectionId,
       contactId: contact.id,
       owner,

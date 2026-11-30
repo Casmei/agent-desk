@@ -8,6 +8,8 @@ import {
   startFakeEvolution,
 } from './fake-evolution-server.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 // The base URL and the API key come from the credential, the instance from the connection.
 function accessTo(baseUrl: string): [ChannelConnection, CredentialWithSecrets] {
   const credential: CredentialWithSecrets = {
@@ -17,6 +19,7 @@ function accessTo(baseUrl: string): [ChannelConnection, CredentialWithSecrets] {
     secrets: { apiKey: 'evo-api-key-123' },
   };
   const { connection } = ChannelConnection.register({
+    businessId,
     channel: 'whatsapp',
     connector: 'evolution',
     connectorSettings: { instanceName: 'store' },

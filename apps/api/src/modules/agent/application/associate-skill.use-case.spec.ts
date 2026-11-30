@@ -8,12 +8,16 @@ import type { AgentPort } from './agent.port.js';
 import { AssociateSkill } from './associate-skill.use-case.js';
 import type { SkillPort } from './skill.port.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const agent = Agent.create({
+  businessId,
   name: 'Atendente da loja',
   model: 'openai/gpt-4o-mini',
   instructions: 'Você atende os clientes da loja.',
 });
 const skill = Skill.create({
+  businessId,
   name: 'Política de trocas',
   instructions: 'Trocas em até 7 dias com nota fiscal.',
 });
@@ -38,7 +42,7 @@ function associateWith({
     remove: async () => {},
   };
   const agentSkills: AgentSkillPort = {
-    associate: async (agentId, skillId) => {
+    associate: async (_businessId, agentId, skillId) => {
       associated.push({ agentId, skillId });
     },
     dissociate: async () => {},
@@ -57,7 +61,11 @@ describe('AssociateSkill', () => {
       foundSkill: skill,
     });
 
-    await associate.execute({ agentId: agent.id, skillId: skill.id });
+    await associate.execute({
+      businessId,
+      agentId: agent.id,
+      skillId: skill.id,
+    });
 
     expect(associated).toEqual([{ agentId: agent.id, skillId: skill.id }]);
   });
@@ -69,7 +77,7 @@ describe('AssociateSkill', () => {
     });
 
     await expect(
-      associate.execute({ agentId: agent.id, skillId: skill.id }),
+      associate.execute({ businessId, agentId: agent.id, skillId: skill.id }),
     ).rejects.toBeInstanceOf(AgentNotFoundError);
     expect(associated).toHaveLength(0);
   });
@@ -81,7 +89,7 @@ describe('AssociateSkill', () => {
     });
 
     await expect(
-      associate.execute({ agentId: agent.id, skillId: skill.id }),
+      associate.execute({ businessId, agentId: agent.id, skillId: skill.id }),
     ).rejects.toBeInstanceOf(SkillNotFoundError);
     expect(associated).toHaveLength(0);
   });

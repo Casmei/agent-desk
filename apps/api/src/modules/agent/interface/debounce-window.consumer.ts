@@ -22,6 +22,7 @@ export class DebounceWindowConsumer extends WorkerHost {
   @OnWorkerEvent('failed')
   onFailed(job: Job<CloseDebounceWindowJob> | undefined, error: Error) {
     this.logger.error('debounce window failed', {
+      businessId: job?.data.businessId,
       conversationId: job?.data.conversationId,
       reason: error.message,
     });

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DrizzleQueryError, eq } from 'drizzle-orm';
+import { and, DrizzleQueryError, eq } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { SecretCipher } from '../../../shared/secret-encryption/secret-cipher.js';
@@ -20,19 +20,22 @@ export class CredentialRepository implements CredentialPort {
     private readonly cipher: SecretCipher,
   ) {}
 
-  async list(): Promise<Credential[]> {
+  async list(businessId: string): Promise<Credential[]> {
     const rows = await this.database.db
       .select()
       .from(credentials)
+      .where(eq(credentials.businessId, businessId))
       .orderBy(credentials.createdAt);
     return rows.map((row) => this.toEntity(row));
   }
 
-  async findById(id: string): Promise<Credential | null> {
+  async findById(businessId: string, id: string): Promise<Credential | null> {
     const [row] = await this.database.db
       .select()
       .from(credentials)
-      .where(eq(credentials.id, id));
+      .where(
+        and(eq(credentials.businessId, businessId), eq(credentials.id, id)),
+      );
     return row ? this.toEntity(row) : null;
   }
 
@@ -44,9 +47,13 @@ export class CredentialRepository implements CredentialPort {
       .onConflictDoUpdate({ target: credentials.id, set: changes });
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(businessId: string, id: string): Promise<void> {
     try {
-      await this.database.db.delete(credentials).where(eq(credentials.id, id));
+      await this.database.db
+        .delete(credentials)
+        .where(
+          and(eq(credentials.businessId, businessId), eq(credentials.id, id)),
+        );
     } catch (error) {
       if (
         error instanceof DrizzleQueryError &&
@@ -62,6 +69,7 @@ export class CredentialRepository implements CredentialPort {
   private toRow(credential: Credential): CredentialRow {
     return {
       id: credential.id,
+      businessId: credential.businessId,
       type: credential.type,
       name: credential.name,
       settings: credential.settings,
@@ -74,6 +82,7 @@ export class CredentialRepository implements CredentialPort {
   private toEntity(row: CredentialRow): Credential {
     return new Credential({
       id: row.id,
+      businessId: row.businessId,
       type: row.type,
       name: row.name,
       settings: row.settings,

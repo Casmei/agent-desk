@@ -8,11 +8,16 @@ export class GetConversationDestination {
 
   /** Where the messages of the conversation go: its connection and the contact address. */
   async execute({
+    businessId,
     conversationId,
   }: {
+    businessId: string;
     conversationId: string;
   }): Promise<{ channelConnectionId: string; contactAddress: string }> {
-    const destination = await this.conversations.destinationOf(conversationId);
+    const destination = await this.conversations.destinationOf(
+      businessId,
+      conversationId,
+    );
     if (!destination) throw new ConversationNotFoundError(conversationId);
     return destination;
   }

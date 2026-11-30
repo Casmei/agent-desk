@@ -10,9 +10,25 @@ import type {
   RecognizeEcho,
   RecognizeEchoInput,
 } from '../../conversations/application/recognize-echo.use-case.js';
+import { ChannelConnection } from '../domain/channel-connection.entity.js';
 import type { ChannelInbound } from '../domain/channel-inbound.js';
+import type { ChannelConnectionPort } from './channel-connection.port.js';
 import type { ChannelConnector } from './channel-connector.port.js';
 import { ReceiveChannelInbound } from './receive-channel-inbound.use-case.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
+const connection = new ChannelConnection({
+  id: 'connection-id',
+  businessId,
+  channel: 'whatsapp',
+  connector: 'evolution',
+  connectorSettings: {},
+  credentialId: 'credential-id',
+  webhookTokenHash: 'unused',
+  createdAt: new Date(),
+  updatedAt: new Date(),
+});
 
 const contactMessage: ChannelInbound = {
   kind: 'contact_message',
@@ -58,6 +74,12 @@ function receiveWith({
     statusOf: async () => 'connected',
     sendText: async () => ({ externalId: 'unused' }),
   };
+  const connections: ChannelConnectionPort = {
+    save: async () => {},
+    list: async () => [],
+    findById: async () => null,
+    findForWebhook: async () => connection,
+  };
   const recordInboundMessage = {
     execute: async (input: RecordInboundMessageInput) => {
       recorded.push(input);
@@ -80,6 +102,7 @@ function receiveWith({
   } as unknown as RecognizeEcho;
   return {
     receive: new ReceiveChannelInbound(
+      connections,
       connector,
       recordInboundMessage,
       findAgentForNewConversations,
@@ -104,6 +127,17 @@ describe('ReceiveChannelInbound', () => {
     await receive.execute({ connectionId: 'connection-id', payload });
 
     expect(normalized).toEqual([payload]);
+  });
+
+  it('records the message in the business of the connection', async () => {
+    const { receive, recorded } = receiveWith({
+      inbound: contactMessage,
+      agent: null,
+    });
+
+    await receive.execute({ connectionId: 'connection-id', payload: {} });
+
+    expect(recorded[0]?.businessId).toBe(businessId);
   });
 
   it('gives a new conversation to the agent that takes new conversations', async () => {
@@ -189,6 +223,7 @@ describe('ReceiveChannelInbound', () => {
 
     expect(echoChecks).toEqual([
       {
+        businessId,
         channelConnectionId: 'connection-id',
         contactAddress: '100000000000001@lid',
         externalId: 'SENTMSG00000001',

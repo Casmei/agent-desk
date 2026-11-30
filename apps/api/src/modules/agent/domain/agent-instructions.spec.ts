@@ -3,7 +3,10 @@ import { agentInstructions } from './agent-instructions.js';
 import { Agent } from './agent.entity.js';
 import { Skill } from './skill.entity.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const agent = Agent.create({
+  businessId,
   name: 'Atendente da loja',
   model: 'openai/gpt-4o-mini',
   instructions: 'Você atende os clientes da loja.',
@@ -12,10 +15,12 @@ const agent = Agent.create({
 describe('agentInstructions', () => {
   it('puts each skill after the agent instructions, as a titled section', () => {
     const exchanges = Skill.create({
+      businessId,
       name: 'Política de trocas',
       instructions: 'Trocas em até 7 dias com nota fiscal.',
     });
     const hours = Skill.create({
+      businessId,
       name: 'Horário',
       instructions: 'Abrimos de segunda a sábado, das 9h às 18h.',
     });

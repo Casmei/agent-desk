@@ -9,12 +9,18 @@ export class ListContactMessages {
 
   /** The contact messages sent after `sentAfter` (all of them when it is null), oldest first. */
   execute({
+    businessId,
     conversationId,
     sentAfter,
   }: {
+    businessId: string;
     conversationId: string;
     sentAfter: Date | null;
   }): Promise<ContactMessage[]> {
-    return this.messages.contactMessagesOf(conversationId, sentAfter);
+    return this.messages.contactMessagesOf(
+      businessId,
+      conversationId,
+      sentAfter,
+    );
   }
 }

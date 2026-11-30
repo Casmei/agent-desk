@@ -3,7 +3,10 @@ import { ChannelConnection } from '../domain/channel-connection.entity.js';
 import type { ChannelConnectionPort } from './channel-connection.port.js';
 import { VerifyWebhookToken } from './verify-webhook-token.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const { connection, webhookToken: token } = ChannelConnection.register({
+  businessId,
   channel: 'whatsapp',
   connector: 'evolution',
   connectorSettings: {},
@@ -12,7 +15,8 @@ const { connection, webhookToken: token } = ChannelConnection.register({
 const connections: ChannelConnectionPort = {
   save: async () => {},
   list: async () => [],
-  findById: async (id) => (id === connection.id ? connection : null),
+  findById: async () => null,
+  findForWebhook: async (id) => (id === connection.id ? connection : null),
 };
 const verify = new VerifyWebhookToken(connections);
 

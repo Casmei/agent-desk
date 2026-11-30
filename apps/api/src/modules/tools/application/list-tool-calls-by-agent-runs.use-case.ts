@@ -20,12 +20,17 @@ export class ListToolCallsByAgentRuns {
 
   /** The calls made by the given runs, in call order. */
   async execute({
+    businessId,
     agentRunIds,
   }: {
+    businessId: string;
     agentRunIds: string[];
   }): Promise<ToolCallOutput[]> {
     if (agentRunIds.length === 0) return [];
-    const calls = await this.toolCalls.findByAgentRunIds(agentRunIds);
+    const calls = await this.toolCalls.findByAgentRunIds(
+      businessId,
+      agentRunIds,
+    );
     return calls.map((call) => ({
       id: call.id,
       agentRunId: call.agentRunId,

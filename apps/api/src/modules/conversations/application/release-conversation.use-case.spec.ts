@@ -8,6 +8,8 @@ import { ConversationNotFoundError } from '../domain/conversation-not-found.erro
 import type { ConversationPort } from './conversation.port.js';
 import { ReleaseConversation } from './release-conversation.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const agentId = '00000000-0000-7000-8000-0000000000a1';
 
 function releaseWith({
@@ -20,6 +22,7 @@ function releaseWith({
   const conversation =
     owner &&
     Conversation.start({
+      businessId,
       channelConnectionId: 'connection-id',
       contactId: 'contact-id',
       owner,
@@ -31,6 +34,7 @@ function releaseWith({
     findById: async () => conversation,
     lastAgentOf: async () => lastAgentId,
     changeOwner: async (
+      _businessId: string,
       conversationId: string,
       newOwner: ConversationOwner,
     ) => {
@@ -50,7 +54,7 @@ describe('ReleaseConversation', () => {
       owner: { type: 'human' },
     });
 
-    const released = await release.execute({ conversationId });
+    const released = await release.execute({ businessId, conversationId });
 
     expect(ownerChanges).toEqual([
       { conversationId, owner: { type: 'agent', agentId } },
@@ -67,7 +71,7 @@ describe('ReleaseConversation', () => {
       owner: { type: 'agent', agentId },
     });
 
-    const released = await release.execute({ conversationId });
+    const released = await release.execute({ businessId, conversationId });
 
     expect(ownerChanges).toEqual([]);
     expect(released).toEqual({
@@ -83,16 +87,16 @@ describe('ReleaseConversation', () => {
       lastAgentId: null,
     });
 
-    await expect(release.execute({ conversationId })).rejects.toBeInstanceOf(
-      ConversationNeverHadAgentError,
-    );
+    await expect(
+      release.execute({ businessId, conversationId }),
+    ).rejects.toBeInstanceOf(ConversationNeverHadAgentError);
   });
 
   it('refuses an unknown conversation', async () => {
     const { release } = releaseWith({ owner: null });
 
     await expect(
-      release.execute({ conversationId: 'unknown-id' }),
+      release.execute({ businessId, conversationId: 'unknown-id' }),
     ).rejects.toBeInstanceOf(ConversationNotFoundError);
   });
 });

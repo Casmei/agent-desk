@@ -28,6 +28,7 @@ import { ConversationNotFoundError } from '../domain/conversation-not-found.erro
 import { ConversationMessagePageResponseDto } from './conversation-message.dto.js';
 import { encodeCursor, PageQueryDto, positionOf } from './page.dto.js';
 import { MessageResponseDto, SendMessageDto } from './send-message.dto.js';
+import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 
 @ApiTags('conversations')
 @ApiSecurity('access-token')
@@ -49,12 +50,14 @@ export class ConversationMessagesController {
   @ApiBadRequestResponse({ description: 'Limite ou cursor inválido.' })
   @ApiNotFoundResponse({ description: 'Conversa não encontrada.' })
   async list(
+    @CurrentBusiness() businessId: string,
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
     @Query() query: PageQueryDto,
   ): Promise<ConversationMessagePageResponseDto> {
     const before = positionOf(query.cursor);
     try {
       const page = await this.listConversationMessages.execute({
+        businessId,
         conversationId,
         before: before && { sentAt: before.at, id: before.id },
         limit: query.limit,
@@ -81,11 +84,13 @@ export class ConversationMessagesController {
   @ApiBadRequestResponse({ description: 'Texto vazio ou inválido.' })
   @ApiNotFoundResponse({ description: 'Conversa não encontrada.' })
   async send(
+    @CurrentBusiness() businessId: string,
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
     @Body() dto: SendMessageDto,
   ): Promise<MessageOutput> {
     try {
       return await this.sendConversationMessage.execute({
+        businessId,
         conversationId,
         author: 'human',
         text: dto.text,

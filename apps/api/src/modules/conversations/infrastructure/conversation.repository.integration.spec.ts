@@ -18,6 +18,9 @@ import {
   conversationOwners,
   conversations,
 } from './conversations.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 describe('ConversationRepository', () => {
   let app: INestApplication;
@@ -39,6 +42,7 @@ describe('ConversationRepository', () => {
     const now = new Date();
     const credentialId = randomUUIDv7();
     await database.db.insert(credentials).values({
+      businessId,
       id: credentialId,
       type: 'evolution',
       name: 'Evolution da loja',
@@ -48,6 +52,7 @@ describe('ConversationRepository', () => {
       updatedAt: now,
     });
     await database.db.insert(channelConnections).values({
+      businessId,
       id: channelConnectionId,
       channel: 'whatsapp',
       connector: 'evolution',
@@ -59,6 +64,7 @@ describe('ConversationRepository', () => {
     });
     return contactRepository.addIfAbsent(
       Contact.create({
+        businessId,
         channelConnectionId,
         address: '100000000000001@lid',
         channelDetails: { channel: 'whatsapp' },
@@ -76,6 +82,15 @@ describe('ConversationRepository', () => {
     repository = app.get(ConversationRepository);
     contactRepository = app.get(ContactRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(clearTables);
@@ -89,6 +104,7 @@ describe('ConversationRepository', () => {
     const contact = await aContact();
     const start = () =>
       Conversation.start({
+        businessId,
         channelConnectionId: contact.channelConnectionId,
         contactId: contact.id,
         owner: { type: 'human' },
@@ -108,6 +124,7 @@ describe('ConversationRepository', () => {
   it('opens the first ownership with the owner the conversation started with', async () => {
     const contact = await aContact();
     const agent = Agent.create({
+      businessId,
       name: 'Atendente da loja',
       model: 'openai/gpt-4o-mini',
       instructions: 'Você atende os clientes da loja.',
@@ -116,6 +133,7 @@ describe('ConversationRepository', () => {
 
     const started = await repository.addIfAbsent(
       Conversation.start({
+        businessId,
         channelConnectionId: contact.channelConnectionId,
         contactId: contact.id,
         owner: { type: 'agent', agentId: agent.id },
@@ -123,7 +141,7 @@ describe('ConversationRepository', () => {
       }),
     );
 
-    expect((await repository.findById(started.id))?.owner).toEqual({
+    expect((await repository.findById(businessId, started.id))?.owner).toEqual({
       type: 'agent',
       agentId: agent.id,
     });
@@ -139,6 +157,7 @@ describe('ConversationRepository', () => {
   it('closes the open ownership and opens one for the new owner', async () => {
     const contact = await aContact();
     const agent = Agent.create({
+      businessId,
       name: 'Atendente da loja',
       model: 'openai/gpt-4o-mini',
       instructions: 'Você atende os clientes da loja.',
@@ -146,6 +165,7 @@ describe('ConversationRepository', () => {
     await app.get(AgentRepository).save(agent);
     const started = await repository.addIfAbsent(
       Conversation.start({
+        businessId,
         channelConnectionId: contact.channelConnectionId,
         contactId: contact.id,
         owner: { type: 'agent', agentId: agent.id },
@@ -153,9 +173,9 @@ describe('ConversationRepository', () => {
       }),
     );
 
-    await repository.changeOwner(started.id, { type: 'human' });
+    await repository.changeOwner(businessId, started.id, { type: 'human' });
 
-    expect((await repository.findById(started.id))?.owner).toEqual({
+    expect((await repository.findById(businessId, started.id))?.owner).toEqual({
       type: 'human',
     });
     const ownerships = await database.db
@@ -172,6 +192,7 @@ describe('ConversationRepository', () => {
   it('finds the last agent that owned the conversation', async () => {
     const contact = await aContact();
     const agent = Agent.create({
+      businessId,
       name: 'Atendente da loja',
       model: 'openai/gpt-4o-mini',
       instructions: 'Você atende os clientes da loja.',
@@ -179,6 +200,7 @@ describe('ConversationRepository', () => {
     await app.get(AgentRepository).save(agent);
     const started = await repository.addIfAbsent(
       Conversation.start({
+        businessId,
         channelConnectionId: contact.channelConnectionId,
         contactId: contact.id,
         owner: { type: 'human' },
@@ -186,15 +208,15 @@ describe('ConversationRepository', () => {
       }),
     );
 
-    expect(await repository.lastAgentOf(started.id)).toBeNull();
+    expect(await repository.lastAgentOf(businessId, started.id)).toBeNull();
 
-    await repository.changeOwner(started.id, {
+    await repository.changeOwner(businessId, started.id, {
       type: 'agent',
       agentId: agent.id,
     });
-    await repository.changeOwner(started.id, { type: 'human' });
+    await repository.changeOwner(businessId, started.id, { type: 'human' });
 
-    expect(await repository.lastAgentOf(started.id)).toBe(agent.id);
+    expect(await repository.lastAgentOf(businessId, started.id)).toBe(agent.id);
   });
 
   it('keeps the latest time when an older message arrives late', async () => {
@@ -202,6 +224,7 @@ describe('ConversationRepository', () => {
     const latest = new Date('2026-11-29T14:32:00Z');
     const started = await repository.addIfAbsent(
       Conversation.start({
+        businessId,
         channelConnectionId: contact.channelConnectionId,
         contactId: contact.id,
         owner: { type: 'human' },
@@ -209,7 +232,11 @@ describe('ConversationRepository', () => {
       }),
     );
 
-    await repository.touch(started.id, new Date('2026-11-29T14:20:00Z'));
+    await repository.touch(
+      businessId,
+      started.id,
+      new Date('2026-11-29T14:20:00Z'),
+    );
 
     const [row] = await database.db.select().from(conversations);
     expect(row?.lastMessageAt).toEqual(latest);

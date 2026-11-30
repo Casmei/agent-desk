@@ -10,6 +10,8 @@ import type { AgentPort } from './agent.port.js';
 import type { LlmProvider } from './llm-provider.port.js';
 import { UpdateAgent } from './update-agent.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const openRouterCredential: CredentialWithSecrets = {
   id: '00000000-0000-7000-8000-0000000000c9',
   type: 'openrouter',
@@ -39,6 +41,7 @@ function updateWith(found: Agent | null) {
 }
 
 const agent = Agent.create({
+  businessId,
   name: 'Atendente da loja',
   model: 'openai/gpt-4o-mini',
   instructions: 'Você atende os clientes da loja.',
@@ -50,6 +53,7 @@ describe('UpdateAgent', () => {
     const { update, saved } = updateWith(agent);
 
     const output = await update.execute({
+      businessId,
       agentId: agent.id,
       model: 'anthropic/claude-haiku-4.5',
     });
@@ -67,6 +71,7 @@ describe('UpdateAgent', () => {
     const { update } = updateWith(agent);
 
     const output = await update.execute({
+      businessId,
       agentId: agent.id,
       credentialId: openRouterCredential.id,
     });
@@ -79,6 +84,7 @@ describe('UpdateAgent', () => {
 
     await expect(
       update.execute({
+        businessId,
         agentId: agent.id,
         credentialId: '00000000-0000-7000-8000-0000000000e1',
       }),
@@ -90,7 +96,7 @@ describe('UpdateAgent', () => {
     const { update, saved } = updateWith(null);
 
     await expect(
-      update.execute({ agentId: agent.id, name: 'Outro' }),
+      update.execute({ businessId, agentId: agent.id, name: 'Outro' }),
     ).rejects.toBeInstanceOf(AgentNotFoundError);
     expect(saved).toHaveLength(0);
   });

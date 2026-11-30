@@ -6,10 +6,16 @@ import { ToolPort } from './tool.port.js';
 export class RemoveTool {
   constructor(private readonly tools: ToolPort) {}
 
-  async execute({ toolId }: { toolId: string }): Promise<void> {
-    const tool = await this.tools.findById(toolId);
+  async execute({
+    businessId,
+    toolId,
+  }: {
+    businessId: string;
+    toolId: string;
+  }): Promise<void> {
+    const tool = await this.tools.findById(businessId, toolId);
     if (!tool) throw new ToolNotFoundError(toolId);
 
-    await this.tools.remove(toolId);
+    await this.tools.remove(businessId, toolId);
   }
 }

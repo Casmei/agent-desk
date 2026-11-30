@@ -15,15 +15,23 @@ export class CreateTool {
 
   async execute(input: NewTool): Promise<ToolOutput> {
     const tool = Tool.create(input);
-    if (tool.credentialId) await this.ensureHeaderCredential(tool.credentialId);
+    if (tool.credentialId) await this.ensureHeaderCredential(tool);
 
     await this.tools.save(tool);
-    this.logger.log('tool created', { toolId: tool.id });
+    this.logger.log('tool created', {
+      businessId: tool.businessId,
+      toolId: tool.id,
+    });
     return toToolOutput(tool);
   }
 
-  private async ensureHeaderCredential(credentialId: string): Promise<void> {
+  private async ensureHeaderCredential({
+    businessId,
+    credentialId,
+  }: Tool): Promise<void> {
+    if (!credentialId) return;
     const credential = await this.findCredential.execute({
+      businessId,
       credentialId,
       type: 'http_header',
     });

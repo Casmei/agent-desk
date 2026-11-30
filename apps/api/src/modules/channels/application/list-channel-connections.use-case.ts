@@ -9,8 +9,12 @@ import {
 export class ListChannelConnections {
   constructor(private readonly connections: ChannelConnectionPort) {}
 
-  async execute(): Promise<ChannelConnectionOutput[]> {
-    const connections = await this.connections.list();
+  async execute({
+    businessId,
+  }: {
+    businessId: string;
+  }): Promise<ChannelConnectionOutput[]> {
+    const connections = await this.connections.list(businessId);
     return connections.map(toChannelConnectionOutput);
   }
 }

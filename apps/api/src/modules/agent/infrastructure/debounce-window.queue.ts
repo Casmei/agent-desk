@@ -15,13 +15,12 @@ export class DebounceWindowQueue implements DebounceWindowPort {
     @InjectQueue(DEBOUNCE_WINDOW_QUEUE) private readonly queue: Queue,
   ) {}
 
-  async open(conversationId: string): Promise<void> {
-    const job: CloseDebounceWindowJob = { conversationId };
+  async open(job: CloseDebounceWindowJob): Promise<void> {
     // BullMQ debounce mode: a new add for the same id replaces the delayed job and restarts the delay.
     await this.queue.add(CLOSE_DEBOUNCE_WINDOW_JOB, job, {
       delay: DEBOUNCE_WINDOW_MS,
       deduplication: {
-        id: conversationId,
+        id: job.conversationId,
         ttl: DEBOUNCE_WINDOW_MS,
         extend: true,
         replace: true,

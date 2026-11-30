@@ -204,4 +204,42 @@ describe('/credentials', () => {
       .set('cookie', session.cookie)
       .expect(409);
   });
+
+  describe('between businesses', () => {
+    let other: BusinessSession;
+
+    beforeAll(async () => {
+      other = await createBusinessSession(server);
+    });
+
+    it('does not list the credentials of another business', async () => {
+      await createEvolution();
+
+      const response = await request(server)
+        .get('/credentials')
+        .set('cookie', other.cookie)
+        .expect(200);
+
+      expect(response.body).toEqual([]);
+    });
+
+    it('answers 404 when replacing a credential of another business', async () => {
+      const id = await createEvolution();
+
+      await request(server)
+        .put(`/credentials/evolution/${id}`)
+        .set('cookie', other.cookie)
+        .send(evolutionCredential)
+        .expect(404);
+    });
+
+    it('answers 404 when removing a credential of another business', async () => {
+      const id = await createEvolution();
+
+      await request(server)
+        .delete(`/credentials/${id}`)
+        .set('cookie', other.cookie)
+        .expect(404);
+    });
+  });
 });

@@ -9,12 +9,17 @@ import { agentTools } from './agent-tools.schema.js';
 export class AgentToolRepository implements AgentToolPort {
   constructor(private readonly database: DatabaseClient) {}
 
-  async associate(agentId: string, toolId: string): Promise<void> {
+  async associate(
+    businessId: string,
+    agentId: string,
+    toolId: string,
+  ): Promise<void> {
     const now = new Date();
     await this.database.db
       .insert(agentTools)
       .values({
         id: randomUUIDv7(),
+        businessId,
         agentId,
         toolId,
         createdAt: now,
@@ -23,19 +28,32 @@ export class AgentToolRepository implements AgentToolPort {
       .onConflictDoNothing({ target: [agentTools.agentId, agentTools.toolId] });
   }
 
-  async dissociate(agentId: string, toolId: string): Promise<void> {
+  async dissociate(
+    businessId: string,
+    agentId: string,
+    toolId: string,
+  ): Promise<void> {
     await this.database.db
       .delete(agentTools)
       .where(
-        and(eq(agentTools.agentId, agentId), eq(agentTools.toolId, toolId)),
+        and(
+          eq(agentTools.businessId, businessId),
+          eq(agentTools.agentId, agentId),
+          eq(agentTools.toolId, toolId),
+        ),
       );
   }
 
-  async toolIdsOf(agentId: string): Promise<string[]> {
+  async toolIdsOf(businessId: string, agentId: string): Promise<string[]> {
     const rows = await this.database.db
       .select({ toolId: agentTools.toolId })
       .from(agentTools)
-      .where(eq(agentTools.agentId, agentId))
+      .where(
+        and(
+          eq(agentTools.businessId, businessId),
+          eq(agentTools.agentId, agentId),
+        ),
+      )
       .orderBy(asc(agentTools.createdAt), asc(agentTools.id));
     return rows.map(({ toolId }) => toolId);
   }

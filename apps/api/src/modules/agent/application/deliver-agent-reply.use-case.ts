@@ -24,10 +24,12 @@ export class DeliverAgentReply {
   ) {}
 
   async execute({
+    businessId,
     conversationId,
     text,
     interruptibleAfter,
   }: {
+    businessId: string;
     conversationId: string;
     text: string;
     /** Contact messages sent after this moment stop the reply; null once the run can no longer be interrupted. */
@@ -35,17 +37,23 @@ export class DeliverAgentReply {
   }): Promise<AgentReplyDelivered> {
     // Order of an automatic send (REQ-AG-11): sending guards, typing, then the owner right before sending.
     const sending = await this.checkAutomaticSending.execute({
+      businessId,
       conversationId,
     });
     if (sending === 'paused') return 'sending_paused';
     if (sending === 'daily_limit_reached') return 'daily_limit_reached';
 
     const delay = typingDelayMs(text);
-    await this.showTyping.execute({ conversationId, durationMs: delay });
+    await this.showTyping.execute({
+      businessId,
+      conversationId,
+      durationMs: delay,
+    });
     await new Promise((resolve) => setTimeout(resolve, delay));
 
     if (interruptibleAfter) {
       const newMessages = await this.listContactMessages.execute({
+        businessId,
         conversationId,
         sentAfter: interruptibleAfter,
       });
@@ -53,10 +61,14 @@ export class DeliverAgentReply {
     }
 
     // A human may have taken the conversation while the agent was "typing" (REQ-AG-08).
-    const owner = await this.getConversationOwner.execute({ conversationId });
+    const owner = await this.getConversationOwner.execute({
+      businessId,
+      conversationId,
+    });
     if (owner.type !== 'agent') return 'owner_is_human';
 
     await this.sendConversationMessage.execute({
+      businessId,
       conversationId,
       author: 'agent',
       text,

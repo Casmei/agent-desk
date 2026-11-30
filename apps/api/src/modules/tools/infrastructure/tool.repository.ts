@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DrizzleQueryError, eq, inArray } from 'drizzle-orm';
+import { and, DrizzleQueryError, eq, inArray } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { ToolPort } from '../application/tool.port.js';
@@ -15,28 +15,29 @@ const UNIQUE_VIOLATION = '23505';
 export class ToolRepository implements ToolPort {
   constructor(private readonly database: DatabaseClient) {}
 
-  async list(): Promise<Tool[]> {
+  async list(businessId: string): Promise<Tool[]> {
     const rows = await this.database.db
       .select()
       .from(tools)
+      .where(eq(tools.businessId, businessId))
       .orderBy(tools.name);
     return rows.map(toEntity);
   }
 
-  async findById(id: string): Promise<Tool | null> {
+  async findById(businessId: string, id: string): Promise<Tool | null> {
     const [row] = await this.database.db
       .select()
       .from(tools)
-      .where(eq(tools.id, id));
+      .where(and(eq(tools.businessId, businessId), eq(tools.id, id)));
     return row ? toEntity(row) : null;
   }
 
-  async findByIds(ids: string[]): Promise<Tool[]> {
+  async findByIds(businessId: string, ids: string[]): Promise<Tool[]> {
     if (ids.length === 0) return [];
     const rows = await this.database.db
       .select()
       .from(tools)
-      .where(inArray(tools.id, ids));
+      .where(and(eq(tools.businessId, businessId), inArray(tools.id, ids)));
     return rows.map(toEntity);
   }
 
@@ -59,14 +60,17 @@ export class ToolRepository implements ToolPort {
     }
   }
 
-  async remove(id: string): Promise<void> {
-    await this.database.db.delete(tools).where(eq(tools.id, id));
+  async remove(businessId: string, id: string): Promise<void> {
+    await this.database.db
+      .delete(tools)
+      .where(and(eq(tools.businessId, businessId), eq(tools.id, id)));
   }
 }
 
 function toRow(tool: Tool): ToolRow {
   return {
     id: tool.id,
+    businessId: tool.businessId,
     name: tool.name,
     description: tool.description,
     parameters: tool.parameters,

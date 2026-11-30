@@ -31,12 +31,15 @@ export class CloseDebounceWindow {
   ) {}
 
   async execute({
+    businessId,
     conversationId,
   }: {
+    businessId: string;
     conversationId: string;
   }): Promise<DebounceWindowClosed> {
-    const closed = await this.close(conversationId);
+    const closed = await this.close(businessId, conversationId);
     this.logger.log('debounce window closed', {
+      businessId,
       conversationId,
       outcome: closed.outcome,
       ...(closed.outcome === 'agent_run_started' && {
@@ -47,13 +50,20 @@ export class CloseDebounceWindow {
     return closed;
   }
 
-  private async close(conversationId: string): Promise<DebounceWindowClosed> {
+  private async close(
+    businessId: string,
+    conversationId: string,
+  ): Promise<DebounceWindowClosed> {
     // The owner may have changed while the window was open (REQ-AG-04).
-    const owner = await this.getConversationOwner.execute({ conversationId });
+    const owner = await this.getConversationOwner.execute({
+      businessId,
+      conversationId,
+    });
     if (owner.type !== 'agent') return { outcome: 'owner_is_human' };
 
-    const lastRun = await this.agentRuns.lastOf(conversationId);
+    const lastRun = await this.agentRuns.lastOf(businessId, conversationId);
     const batch = await this.listContactMessages.execute({
+      businessId,
       conversationId,
       sentAfter: lastRun?.batchUntil ?? null,
     });
@@ -61,10 +71,12 @@ export class CloseDebounceWindow {
     if (!last) return { outcome: 'no_new_message' };
 
     await this.agentRuns.failStale(
+      businessId,
       conversationId,
       new Date(Date.now() - AGENT_RUN_TIMEOUT_MS),
     );
     const run = AgentRun.start({
+      businessId,
       conversationId,
       agentId: owner.agentId,
       batchUntil: last.sentAt,

@@ -6,6 +6,7 @@ import { ToolNotFoundError } from '../domain/tool-not-found.error.js';
 import { type ToolOutput, ToolPort, toToolOutput } from './tool.port.js';
 
 export interface UpdateToolInput extends ToolChanges {
+  businessId: string;
   toolId: string;
 }
 
@@ -16,21 +17,29 @@ export class UpdateTool {
     private readonly findCredential: FindCredential,
   ) {}
 
-  async execute({ toolId, ...changes }: UpdateToolInput): Promise<ToolOutput> {
-    const tool = await this.tools.findById(toolId);
+  async execute({
+    businessId,
+    toolId,
+    ...changes
+  }: UpdateToolInput): Promise<ToolOutput> {
+    const tool = await this.tools.findById(businessId, toolId);
     if (!tool) throw new ToolNotFoundError(toolId);
 
     const updated = tool.update(changes);
     if (changes.credentialId) {
-      await this.ensureHeaderCredential(changes.credentialId);
+      await this.ensureHeaderCredential(businessId, changes.credentialId);
     }
 
     await this.tools.save(updated);
     return toToolOutput(updated);
   }
 
-  private async ensureHeaderCredential(credentialId: string): Promise<void> {
+  private async ensureHeaderCredential(
+    businessId: string,
+    credentialId: string,
+  ): Promise<void> {
     const credential = await this.findCredential.execute({
+      businessId,
       credentialId,
       type: 'http_header',
     });

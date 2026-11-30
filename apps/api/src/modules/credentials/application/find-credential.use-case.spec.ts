@@ -3,7 +3,10 @@ import { Credential } from '../domain/credential.entity.js';
 import type { CredentialPort } from './credential.port.js';
 import { FindCredential } from './find-credential.use-case.js';
 
+const businessId = '00000000-0000-7000-8000-00000000b001';
+
 const evolution = Credential.register({
+  businessId,
   type: 'evolution',
   name: 'Evolution da loja',
   settings: { baseUrl: 'http://evolution:8080' },
@@ -25,7 +28,11 @@ describe('FindCredential', () => {
     const find = findWith(evolution);
 
     expect(
-      await find.execute({ credentialId: evolution.id, type: 'evolution' }),
+      await find.execute({
+        businessId,
+        credentialId: evolution.id,
+        type: 'evolution',
+      }),
     ).toEqual({
       id: evolution.id,
       type: 'evolution',
@@ -38,7 +45,11 @@ describe('FindCredential', () => {
     const find = findWith(evolution);
 
     expect(
-      await find.execute({ credentialId: evolution.id, type: 'openrouter' }),
+      await find.execute({
+        businessId,
+        credentialId: evolution.id,
+        type: 'openrouter',
+      }),
     ).toBeNull();
   });
 });

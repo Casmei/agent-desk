@@ -4,6 +4,7 @@ import { SkillNotFoundError } from '../domain/skill-not-found.error.js';
 import { type SkillOutput, SkillPort, toSkillOutput } from './skill.port.js';
 
 export interface UpdateSkillInput extends SkillChanges {
+  businessId: string;
   skillId: string;
 }
 
@@ -12,10 +13,11 @@ export class UpdateSkill {
   constructor(private readonly skills: SkillPort) {}
 
   async execute({
+    businessId,
     skillId,
     ...changes
   }: UpdateSkillInput): Promise<SkillOutput> {
-    const skill = await this.skills.findById(skillId);
+    const skill = await this.skills.findById(businessId, skillId);
     if (!skill) throw new SkillNotFoundError(skillId);
 
     const updated = skill.update(changes);

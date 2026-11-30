@@ -10,6 +10,9 @@ import { ChannelConnectionNotFoundError } from '../domain/channel-connection-not
 import { SendingGuardSettings } from '../domain/sending-guard-settings.entity.js';
 import { SendingGuardSettingsRepository } from './sending-guard-settings.repository.js';
 import { sendingGuardSettings } from './sending-guard-settings.schema.js';
+import { businesses } from '../../businesses/infrastructure/businesses.schema.js';
+
+const businessId = '00000000-0000-7000-8000-00000000b001';
 
 describe('SendingGuardSettingsRepository', () => {
   let app: INestApplication;
@@ -27,6 +30,7 @@ describe('SendingGuardSettingsRepository', () => {
     const now = new Date();
     const credentialId = randomUUIDv7();
     await database.db.insert(credentials).values({
+      businessId,
       id: credentialId,
       type: 'evolution',
       name: 'Evolution da loja',
@@ -36,6 +40,7 @@ describe('SendingGuardSettingsRepository', () => {
       updatedAt: now,
     });
     await database.db.insert(channelConnections).values({
+      businessId,
       id,
       channel: 'whatsapp',
       connector: 'evolution',
@@ -57,6 +62,15 @@ describe('SendingGuardSettingsRepository', () => {
     await app.init();
     repository = app.get(SendingGuardSettingsRepository);
     database = app.get(DatabaseClient);
+    await database.db
+      .insert(businesses)
+      .values({
+        id: businessId,
+        name: 'Loja',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
   });
 
   beforeEach(clearTables);
@@ -68,12 +82,18 @@ describe('SendingGuardSettingsRepository', () => {
 
   it('keeps one settings row per connection with the last saved values', async () => {
     const channelConnectionId = await aChannelConnection();
-    const first = SendingGuardSettings.defaults(channelConnectionId);
+    const first = SendingGuardSettings.defaults({
+      businessId,
+      channelConnectionId: channelConnectionId,
+    });
     await repository.save(first);
 
     await repository.save(first.update({ dailyLimit: 50 }));
     await repository.save(
-      SendingGuardSettings.defaults(channelConnectionId).update({
+      SendingGuardSettings.defaults({
+        businessId,
+        channelConnectionId: channelConnectionId,
+      }).update({
         timeZone: 'America/Manaus',
       }),
     );
@@ -81,7 +101,7 @@ describe('SendingGuardSettingsRepository', () => {
     const rows = await database.db.select().from(sendingGuardSettings);
     expect(rows).toHaveLength(1);
     expect(
-      await repository.findByChannelConnection(channelConnectionId),
+      await repository.findByChannelConnection(businessId, channelConnectionId),
     ).toMatchObject({
       id: first.id,
       automaticSendingPaused: false,
@@ -92,7 +112,12 @@ describe('SendingGuardSettingsRepository', () => {
 
   it('fails when the connection does not exist', async () => {
     await expect(
-      repository.save(SendingGuardSettings.defaults(randomUUIDv7())),
+      repository.save(
+        SendingGuardSettings.defaults({
+          businessId,
+          channelConnectionId: randomUUIDv7(),
+        }),
+      ),
     ).rejects.toBeInstanceOf(ChannelConnectionNotFoundError);
   });
 });

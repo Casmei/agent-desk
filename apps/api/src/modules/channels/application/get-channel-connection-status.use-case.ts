@@ -15,14 +15,20 @@ export class GetChannelConnectionStatus {
   ) {}
 
   async execute({
+    businessId,
     connectionId,
   }: {
+    businessId: string;
     connectionId: string;
   }): Promise<{ status: ChannelConnectionStatus }> {
-    const connection = await this.connections.findById(connectionId);
+    const connection = await this.connections.findById(
+      businessId,
+      connectionId,
+    );
     if (!connection) throw new ChannelConnectionNotFoundError(connectionId);
 
     const credential = await this.findCredential.execute({
+      businessId,
       credentialId: connection.credentialId,
       type: this.connector.credentialType,
     });

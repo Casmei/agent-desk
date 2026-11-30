@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import { ChannelConnectionPort } from '../application/channel-connection.port.js';
 import { ChannelConnection } from '../domain/channel-connection.entity.js';
@@ -15,15 +15,32 @@ export class ChannelConnectionRepository implements ChannelConnectionPort {
     await this.database.db.insert(channelConnections).values(toRow(connection));
   }
 
-  async list(): Promise<ChannelConnection[]> {
+  async list(businessId: string): Promise<ChannelConnection[]> {
     const rows = await this.database.db
       .select()
       .from(channelConnections)
+      .where(eq(channelConnections.businessId, businessId))
       .orderBy(channelConnections.createdAt);
     return rows.map(toEntity);
   }
 
-  async findById(id: string): Promise<ChannelConnection | null> {
+  async findById(
+    businessId: string,
+    id: string,
+  ): Promise<ChannelConnection | null> {
+    const [row] = await this.database.db
+      .select()
+      .from(channelConnections)
+      .where(
+        and(
+          eq(channelConnections.businessId, businessId),
+          eq(channelConnections.id, id),
+        ),
+      );
+    return row ? toEntity(row) : null;
+  }
+
+  async findForWebhook(id: string): Promise<ChannelConnection | null> {
     const [row] = await this.database.db
       .select()
       .from(channelConnections)
@@ -35,6 +52,7 @@ export class ChannelConnectionRepository implements ChannelConnectionPort {
 function toRow(connection: ChannelConnection): ChannelConnectionRow {
   return {
     id: connection.id,
+    businessId: connection.businessId,
     channel: connection.channel,
     connector: connection.connector,
     connectorSettings: connection.connectorSettings,

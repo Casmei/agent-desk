@@ -311,6 +311,7 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     const now = new Date();
     await db.insert(messages).values({
       id: randomUUIDv7(),
+      businessId: conversation.businessId,
       channelConnectionId: conversation.channelConnectionId,
       conversationId: conversation.id,
       externalId: 'TESTMSG00000003',

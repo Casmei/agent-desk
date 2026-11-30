@@ -27,11 +27,13 @@ function createWith(existing: Agent[]) {
   return { create: new CreateAgent(agents, findCredential, llm), saved };
 }
 
-const store = {
+const businessId = '00000000-0000-7000-8000-00000000b001';
+const settings = {
   name: 'Atendente da loja',
   model: 'openai/gpt-4o-mini',
   instructions: 'Você atende os clientes da loja.',
 };
+const store = { businessId, ...settings };
 
 describe('CreateAgent', () => {
   it('creates the agent with the documented defaults for the missing limits', async () => {
@@ -42,7 +44,7 @@ describe('CreateAgent', () => {
     expect(saved).toHaveLength(1);
     expect(output).toMatchObject({
       id: saved[0]?.id,
-      ...store,
+      ...settings,
       historyMessageCount: 20,
       maxIterations: 5,
       maxInterruptions: 3,

@@ -8,6 +8,7 @@ export type ToolMethod = (typeof TOOL_METHODS)[number];
 
 export interface ToolProps {
   id: string;
+  businessId: string;
   name: string;
   description: string;
   /** JSON Schema of the arguments the model fills in. */
@@ -20,18 +21,23 @@ export interface ToolProps {
   updatedAt: Date;
 }
 
-type ToolSettings = Omit<ToolProps, 'id' | 'createdAt' | 'updatedAt'>;
+type ToolSettings = Omit<
+  ToolProps,
+  'id' | 'businessId' | 'createdAt' | 'updatedAt'
+>;
 
 // An absent field keeps the current value, so the HTTP layer can pass optional fields through.
 export type ToolChanges = {
   [K in keyof ToolSettings]?: ToolSettings[K] | undefined;
 };
 
-export type NewTool = Omit<ToolSettings, 'credentialId'> &
+export type NewTool = Pick<ToolProps, 'businessId'> &
+  Omit<ToolSettings, 'credentialId'> &
   Pick<ToolChanges, 'credentialId'>;
 
 export class Tool {
   readonly id: string;
+  readonly businessId: string;
   readonly name: string;
   readonly description: string;
   readonly parameters: Record<string, unknown>;
@@ -43,6 +49,7 @@ export class Tool {
 
   constructor(props: ToolProps) {
     this.id = props.id;
+    this.businessId = props.businessId;
     this.name = props.name;
     this.description = props.description;
     this.parameters = props.parameters;
@@ -69,6 +76,7 @@ export class Tool {
     ensureNotBuiltIn(changes.name);
     return new Tool({
       id: this.id,
+      businessId: this.businessId,
       name: changes.name ?? this.name,
       description: changes.description ?? this.description,
       parameters: changes.parameters ?? this.parameters,

@@ -155,6 +155,27 @@
       "when": 1796008266438,
       "tag": "0021_create_businesses_and_users",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796008632596,
+      "tag": "0022_clear_business_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796009424634,
+      "tag": "0023_add_business_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796009449656,
+      "tag": "0024_add_business_foreign_keys",
+      "breakpoints": true
     }
   ]
 }
