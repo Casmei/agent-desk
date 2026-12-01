@@ -3,6 +3,7 @@ import { FindAgentForNewConversations } from '../../agent/application/find-agent
 import { OpenDebounceWindow } from '../../agent/application/open-debounce-window.use-case.js';
 import { RecognizeEcho } from '../../conversations/application/recognize-echo.use-case.js';
 import { RecordInboundMessage } from '../../conversations/application/record-inbound-message.use-case.js';
+import type { ChannelInbound } from '../domain/channel-inbound.js';
 import { discardReasonOf } from '../domain/inbound-discard-reason.js';
 import { ChannelConnectionPort } from './channel-connection.port.js';
 import { ChannelConnector } from './channel-connector.port.js';
@@ -53,54 +54,67 @@ export class ReceiveChannelInbound {
     });
 
     if (inbound.kind === 'own_message') {
-      const isEcho = await this.recognizeEcho.execute({
-        businessId,
-        channelConnectionId: connectionId,
-        contactAddress: inbound.contactAddress,
-        externalId: inbound.externalId,
-        content: inbound.content,
-      });
-      if (isEcho) {
-        this.logger.log('own message is an echo', { connectionId });
-        return;
-      }
-      await this.recordInboundMessage.execute({
-        businessId,
-        connectionId,
-        contactAddress: inbound.contactAddress,
-        contactDetails: inbound.contactDetails,
-        externalId: inbound.externalId,
-        content: inbound.content,
-        sentAt: inbound.sentAt,
-        author: 'human',
-        ownerOfNewConversation: { type: 'human' },
-      });
+      await this.receiveOwnMessage(businessId, connectionId, inbound);
+    } else if (inbound.kind === 'contact_message') {
+      await this.receiveContactMessage(businessId, connectionId, inbound);
+    }
+  }
+
+  private async receiveOwnMessage(
+    businessId: string,
+    connectionId: string,
+    inbound: Extract<ChannelInbound, { kind: 'own_message' }>,
+  ): Promise<void> {
+    const isEcho = await this.recognizeEcho.execute({
+      businessId,
+      channelConnectionId: connectionId,
+      contactAddress: inbound.contactAddress,
+      externalId: inbound.externalId,
+      content: inbound.content,
+    });
+    if (isEcho) {
+      this.logger.log('own message is an echo', { connectionId });
       return;
     }
+    await this.recordInboundMessage.execute({
+      businessId,
+      connectionId,
+      contactAddress: inbound.contactAddress,
+      contactDetails: inbound.contactDetails,
+      externalId: inbound.externalId,
+      content: inbound.content,
+      sentAt: inbound.sentAt,
+      author: 'human',
+      ownerOfNewConversation: { type: 'human' },
+    });
+  }
 
-    if (inbound.kind === 'contact_message') {
-      const agent = await this.findAgentForNewConversations.execute({
+  private async receiveContactMessage(
+    businessId: string,
+    connectionId: string,
+    inbound: Extract<ChannelInbound, { kind: 'contact_message' }>,
+  ): Promise<void> {
+    const agent = await this.findAgentForNewConversations.execute({
+      businessId,
+    });
+    const recorded = await this.recordInboundMessage.execute({
+      businessId,
+      connectionId,
+      contactAddress: inbound.contactAddress,
+      contactDetails: inbound.contactDetails,
+      externalId: inbound.externalId,
+      content: inbound.content,
+      sentAt: inbound.sentAt,
+      author: 'contact',
+      ownerOfNewConversation: agent
+        ? { type: 'agent', agentId: agent.agentId }
+        : { type: 'human' },
+    });
+    if (recorded.isNew && recorded.ownerType === 'agent') {
+      await this.openDebounceWindow.execute({
         businessId,
+        conversationId: recorded.conversationId,
       });
-      const recorded = await this.recordInboundMessage.execute({
-        businessId,
-        connectionId,
-        contactAddress: inbound.contactAddress,
-        contactDetails: inbound.contactDetails,
-        externalId: inbound.externalId,
-        content: inbound.content,
-        sentAt: inbound.sentAt,
-        author: 'contact',
-        ownerOfNewConversation: agent
-          ? { type: 'agent', agentId: agent.agentId }
-          : { type: 'human' },
-      });
-      if (recorded.isNew && recorded.ownerType === 'agent') {
-        await this.openDebounceWindow.execute({
-          businessId,
-          conversationId: recorded.conversationId,
-        });
-      }
     }
   }
 }
