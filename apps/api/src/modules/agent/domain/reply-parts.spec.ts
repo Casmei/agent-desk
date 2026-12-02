@@ -52,7 +52,46 @@ describe('replyParts', () => {
         ),
         [stockResult],
       ),
-    ).toEqual({ parts: [{ type: 'text', text: 'Olha' }], droppedImages: 1 });
+    ).toEqual({
+      parts: [{ type: 'text', text: 'Olha' }],
+      droppedImages: ['https://outro.site/foto.jpeg'],
+    });
+  });
+
+  it('sends the URL of the tool when the model changed the token of a signed URL', () => {
+    const signed =
+      'https://loja.supabase.co/storage/v1/object/sign/fotos/c71.jpeg?token=eyJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJmb3Rvcy9jNzEuanBlZyJ9.Ab1-Cd2_Ef3';
+    const result = JSON.stringify({ aparelhos: [{ fotos: [signed] }] });
+    const changedToken =
+      'https://loja.supabase.co/storage/v1/object/sign/fotos/c71.jpeg?token=eyJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJmb3Rvcy9jNzEuanBlZyJ9.Ab1-Cd2Ef3';
+
+    expect(
+      replyParts(structured(image(changedToken, 'Realme C71')), [result]),
+    ).toEqual({
+      parts: [{ type: 'image', url: signed, caption: 'Realme C71' }],
+      droppedImages: [],
+    });
+  });
+
+  it('sends the URL of the tool when the model left out the query of a signed URL', () => {
+    expect(
+      replyParts(
+        structured(image('https://fotos.loja.com/realme-c71.jpeg', 'C71')),
+        [stockResult],
+      ).parts,
+    ).toEqual([{ type: 'image', url: photo, caption: 'C71' }]);
+  });
+
+  it('drops an image whose path did not come from a tool result, even on the same site', () => {
+    expect(
+      replyParts(
+        structured(
+          text('Olha'),
+          image('https://fotos.loja.com/outro.jpeg?token=abc', 'Outro'),
+        ),
+        [stockResult],
+      ).droppedImages,
+    ).toEqual(['https://fotos.loja.com/outro.jpeg']);
   });
 
   it('keeps at most three images', () => {
