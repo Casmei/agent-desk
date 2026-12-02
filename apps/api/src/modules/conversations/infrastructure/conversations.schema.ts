@@ -195,6 +195,7 @@ export const attachments = pgTable(
     messageId: uuid('message_id').notNull(),
     fileType: text('file_type').$type<AttachmentFileType>().notNull(),
     externalUrl: text('external_url').notNull(),
+    storageKey: text('storage_key'),
     meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },

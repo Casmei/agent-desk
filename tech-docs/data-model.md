@@ -166,7 +166,8 @@ O anexo (`MessageAttachment`) de uma mensagem: o arquivo enviado com ela. O text
 | `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `message_id` | `uuid` | FK composta (`message_id, business_id`) para `messages`, `on delete cascade`. |
 | `file_type` | `text` | O tipo do arquivo (`AttachmentFileType`). Por enquanto, só `image`. |
-| `external_url` | `text` | A URL de onde o arquivo foi enviado. Pode expirar (URL assinada); o arquivo não é copiado. |
+| `external_url` | `text` | A URL de onde o arquivo foi enviado. Pode expirar (URL assinada). |
+| `storage_key` | `text` | A chave da cópia do arquivo no storage S3 (`<business_id>/<uuid>`), [ADR 0033](decisions/0033-attachment-storage.md). Nula quando a cópia falhou, e nos anexos anteriores à cópia: o painel usa o `external_url`. |
 | `meta` | `jsonb` | Dados próprios de cada mídia. Vazio (`{}`) por enquanto. |
 | `created_at` | `timestamptz` | Data. |
 

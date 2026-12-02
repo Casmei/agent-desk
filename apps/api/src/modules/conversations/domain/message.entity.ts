@@ -10,7 +10,10 @@ export type AttachmentFileType = 'image';
 export interface MessageAttachment {
   id: string;
   fileType: AttachmentFileType;
+  /** Where the file was sent from; it may expire. */
   externalUrl: string;
+  /** Where our copy of the file is stored; null when it could not be copied. */
+  storageKey: string | null;
 }
 
 // No audio is stored or transcribed in the MVP; the agent and the inbox read this text.
@@ -39,7 +42,7 @@ export interface OutgoingMessage {
   author: 'agent' | 'human';
   text: string;
   /** An image that goes with the text, which becomes its caption. */
-  image?: { url: string };
+  image?: { url: string; storageKey: string | null };
 }
 
 export interface ReceivedMessage {
@@ -130,6 +133,7 @@ export class Message {
             id: randomUUIDv7(),
             fileType: 'image',
             externalUrl: input.image.url,
+            storageKey: input.image.storageKey,
           }
         : null,
       sentAt: now,

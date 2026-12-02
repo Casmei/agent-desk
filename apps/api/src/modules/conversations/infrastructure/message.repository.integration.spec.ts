@@ -238,7 +238,10 @@ describe('MessageRepository', () => {
       conversationId: conversation.id,
       author: 'agent',
       text: '📱 Realme C71 128gb',
-      image: { url: 'https://fotos.loja.com/realme-c71.jpeg' },
+      image: {
+        url: 'https://fotos.loja.com/realme-c71.jpeg',
+        storageKey: `${businessId}/realme-c71`,
+      },
     });
     await repository.addIfAbsent(image);
 
@@ -262,6 +265,7 @@ describe('MessageRepository', () => {
       businessId,
       fileType: 'image',
       externalUrl: 'https://fotos.loja.com/realme-c71.jpeg',
+      storageKey: `${businessId}/realme-c71`,
     });
   });
 
@@ -273,7 +277,10 @@ describe('MessageRepository', () => {
       conversationId: conversation.id,
       author: 'agent',
       text: '📱 Realme C71 128gb',
-      image: { url: 'https://fotos.loja.com/realme-c71.jpeg' },
+      image: {
+        url: 'https://fotos.loja.com/realme-c71.jpeg',
+        storageKey: null,
+      },
     });
     await repository.addIfAbsent(image);
 

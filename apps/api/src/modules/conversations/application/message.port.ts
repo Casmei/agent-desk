@@ -1,6 +1,7 @@
 import type {
   AttachmentFileType,
   Message,
+  MessageAttachment,
   MessageAuthor,
   MessageStatus,
 } from '../domain/message.entity.js';
@@ -47,6 +48,14 @@ export type ConversationMessage = Pick<
   attachment: { fileType: AttachmentFileType; url: string } | null;
 };
 
+/** A message of the thread as stored: its attachment says where the file is, not how to read it. */
+export type StoredConversationMessage = Omit<
+  ConversationMessage,
+  'attachment'
+> & {
+  attachment: Omit<MessageAttachment, 'id'> | null;
+};
+
 export type DeliveryOutcome =
   { status: 'sent'; externalId: string } | { status: 'failed' };
 
@@ -88,7 +97,7 @@ export abstract class MessagePort {
     conversationId: string;
     before: MessageCursor | null;
     limit: number;
-  }): Promise<ConversationMessage[]>;
+  }): Promise<StoredConversationMessage[]>;
   abstract recordDelivery(
     businessId: string,
     messageId: string,

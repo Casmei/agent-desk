@@ -44,12 +44,6 @@ Cada item tem um título e os campos que se aplicam a ele:
 - **Por que ficou fora:** no MVP, o agente só recebe a indicação de que há um áudio que ele não consegue ouvir.
 - **O que já prepara:** a mensagem de áudio é gravada com o conteúdo fixo `[mensagem em áudio]`. O desenho combinado, no padrão do Chatwoot, é: o arquivo vai para um storage, e uma tabela `attachments` (uma linha por arquivo, ligada à mensagem) guarda o tipo (`audio`), a URL e um `meta` (`jsonb`) com os dados próprios da mídia, como a duração e a transcrição. O `content` da mensagem continua sendo só o que foi escrito. As mensagens antigas de áudio são encontradas por `content = '[mensagem em áudio]'`.
 
-### Copiar os anexos para um storage próprio
-
-- **O que é:** baixar o arquivo de cada anexo para um storage do agent-desk e guardar a URL dele, para o painel mostrar a foto a qualquer momento.
-- **Por que ficou fora:** hoje o anexo guarda só a URL de onde a foto foi enviada. Nas URLs assinadas (como as do Supabase da loja), ela expira em pouco tempo, mas o envio não depende disso, porque o provedor baixa a foto na hora.
-- **O que já prepara:** a tabela `attachments` ([ADR 0031](../tech-docs/decisions/0031-message-attachments.md)) separa o arquivo da mensagem, e o `meta` (`jsonb`) comporta os dados próprios de cada mídia.
-
 ### Skill que melhora instruções
 
 - **O que é:** uma skill que ajuda quem não é programador a escrever boas instruções para o agente.

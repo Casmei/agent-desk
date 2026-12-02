@@ -11,7 +11,7 @@ Em construção (M0, fundação): documentos, boilerplate e CI. Ainda não há f
 ```bash
 cp .env.example .env
 pnpm install
-docker compose up -d postgres redis
+docker compose up -d postgres redis storage
 pnpm dev
 ```
 
@@ -20,6 +20,8 @@ Depois do `cp`, preencha o `ADMIN_TOKEN`, o `JWT_SECRET` e a `SECRET_ENCRYPTION_
 ```bash
 openssl rand -hex 32
 ```
+
+O `storage` é o S3 local (SeaweedFS) onde ficam as cópias dos anexos ([ADR 0033](tech-docs/decisions/0033-attachment-storage.md)). Ele usa o `S3_ACCESS_KEY_ID` e o `S3_SECRET_ACCESS_KEY` do `.env`, e a API cria o bucket ao subir.
 
 Guarde a `SECRET_ENCRYPTION_KEY`: ela cifra os segredos gravados no banco, e perdê-la ou trocá-la obriga a cadastrar todos de novo (veja a [ADR 0016](tech-docs/decisions/0016-secret-encryption.md)).
 

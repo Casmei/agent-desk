@@ -30,4 +30,9 @@ export const env = cleanEnv(process.env, {
   TOOL_WEBHOOK_TIMEOUT_MS: num({ default: 10000 }),
   EVENT_WEBHOOK_TIMEOUT_MS: num({ default: 10000 }),
   OPENROUTER_BASE_URL: url({ default: 'https://openrouter.ai/api/v1' }),
+  S3_ENDPOINT: url(),
+  S3_REGION: str({ default: 'us-east-1' }),
+  S3_BUCKET: str({ default: 'attachments' }),
+  S3_ACCESS_KEY_ID: str(),
+  S3_SECRET_ACCESS_KEY: str(),
 });
