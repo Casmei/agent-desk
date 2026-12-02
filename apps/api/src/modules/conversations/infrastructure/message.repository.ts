@@ -15,12 +15,12 @@ import {
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import {
   type ContactMessage,
-  type ConversationMessage,
   type MessageCursor,
   type ConversationHistoryMessage,
   type DeliveryOutcome,
   type MessageDelivery,
   MessagePort,
+  type StoredConversationMessage,
 } from '../application/message.port.js';
 import { AUDIO_CONTENT, type Message } from '../domain/message.entity.js';
 import {
@@ -54,6 +54,7 @@ export class MessageRepository implements MessagePort {
           messageId: message.id,
           fileType: message.attachment.fileType,
           externalUrl: message.attachment.externalUrl,
+          storageKey: message.attachment.storageKey,
           createdAt: message.createdAt,
         });
       }
@@ -199,7 +200,7 @@ export class MessageRepository implements MessagePort {
     conversationId: string;
     before: MessageCursor | null;
     limit: number;
-  }): Promise<ConversationMessage[]> {
+  }): Promise<StoredConversationMessage[]> {
     const rows = await this.database.db
       .select({
         id: messages.id,
@@ -209,7 +210,8 @@ export class MessageRepository implements MessagePort {
         status: messages.status,
         sentAt: messages.sentAt,
         attachmentFileType: attachments.fileType,
-        attachmentUrl: attachments.externalUrl,
+        attachmentExternalUrl: attachments.externalUrl,
+        attachmentStorageKey: attachments.storageKey,
       })
       .from(messages)
       .leftJoin(attachments, eq(attachments.messageId, messages.id))
@@ -230,14 +232,25 @@ export class MessageRepository implements MessagePort {
       )
       .orderBy(desc(messages.sentAt), desc(messages.id))
       .limit(limit);
-    return rows.map(({ attachmentFileType, attachmentUrl, ...row }) => ({
-      ...row,
-      isAudio: row.content === AUDIO_CONTENT,
-      attachment:
-        attachmentFileType && attachmentUrl
-          ? { fileType: attachmentFileType, url: attachmentUrl }
-          : null,
-    }));
+    return rows.map(
+      ({
+        attachmentFileType,
+        attachmentExternalUrl,
+        attachmentStorageKey,
+        ...row
+      }) => ({
+        ...row,
+        isAudio: row.content === AUDIO_CONTENT,
+        attachment:
+          attachmentFileType && attachmentExternalUrl
+            ? {
+                fileType: attachmentFileType,
+                externalUrl: attachmentExternalUrl,
+                storageKey: attachmentStorageKey,
+              }
+            : null,
+      }),
+    );
   }
 
   async countAgentMessagesSince(

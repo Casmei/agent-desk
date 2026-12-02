@@ -1,6 +1,8 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { env } from '../../shared/config/env.js';
 import { EventPublisherModule } from '../../shared/events/event-publisher.module.js';
+import { AttachmentStoragePort } from './application/attachment-storage.port.js';
 import { ContactPort } from './application/contact.port.js';
 import { ConversationPort } from './application/conversation.port.js';
 import {
@@ -33,6 +35,7 @@ import { ContactRepository } from './infrastructure/contact.repository.js';
 import { ConversationRepository } from './infrastructure/conversation.repository.js';
 import { MessageDeliveryQueue } from './infrastructure/message-delivery.queue.js';
 import { MessageRepository } from './infrastructure/message.repository.js';
+import { S3AttachmentStorage } from './infrastructure/s3-attachment.storage.js';
 import { ConversationMessagesController } from './interface/conversation-messages.controller.js';
 import { ConversationOwnerController } from './interface/conversation-owner.controller.js';
 import { ConversationsController } from './interface/conversations.controller.js';
@@ -73,6 +76,17 @@ import { ConversationsController } from './interface/conversations.controller.js
     { provide: ConversationPort, useClass: ConversationRepository },
     { provide: MessagePort, useClass: MessageRepository },
     { provide: MessageDeliveryPort, useClass: MessageDeliveryQueue },
+    {
+      provide: AttachmentStoragePort,
+      useFactory: () =>
+        new S3AttachmentStorage({
+          endpoint: env.S3_ENDPOINT,
+          region: env.S3_REGION,
+          bucket: env.S3_BUCKET,
+          accessKeyId: env.S3_ACCESS_KEY_ID,
+          secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+        }),
+    },
   ],
   exports: [
     RecordInboundMessage,

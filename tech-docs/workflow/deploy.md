@@ -57,6 +57,8 @@ Em **Environment Variables** da aplicação:
 | `ADMIN_TOKEN` | `openssl rand -hex 32`. Abre só as rotas de operação (criar negócio e usuário). |
 | `JWT_SECRET` | `openssl rand -hex 32`. Assina o login; trocar derruba todas as sessões ([ADR 0029](../decisions/0029-login-with-jwt-cookie.md)). |
 | `SECRET_ENCRYPTION_KEY` | `openssl rand -hex 32`. **Guarde num cofre:** perder ou trocar invalida os segredos gravados ([ADR 0016](../decisions/0016-secret-encryption.md)). |
+| `S3_ENDPOINT` | a URL pública do storage dos anexos (`https://agent-desk-storage.byal.com.br`). Precisa ser pública, porque o painel abre as fotos por URL assinada nela ([ADR 0033](../decisions/0033-attachment-storage.md)). |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | as credenciais do storage: o `SERVICE_USER_S3` e o `SERVICE_PASSWORD_64_S3` do serviço `agent-desk-storage` no Coolify. |
 
 Para enviar traces, métricas e logs ao OpenObserve ([ADR 0019](../decisions/0019-observability-opentelemetry-openobserve.md)), acrescente:
 
