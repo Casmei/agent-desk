@@ -145,12 +145,13 @@ export class ExecuteAgentRun {
       outcome.text,
       outcome.toolResults,
     );
-    if (droppedImages > 0) {
+    if (droppedImages.length > 0) {
       this.logger.warn('agent reply images dropped', {
         businessId: run.businessId,
         agentRunId: run.id,
         conversationId: run.conversationId,
-        droppedImages,
+        droppedImages: droppedImages.length,
+        droppedImageUrls: droppedImages,
       });
     }
 
