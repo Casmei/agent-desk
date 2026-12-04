@@ -578,7 +578,24 @@ describe('ExecuteAgentRun', () => {
         },
       },
     ]);
-    expect(handOffs).toEqual([]);
+  });
+
+  it('hands the conversation over when the run fails, so the contact is not left without an answer', async () => {
+    const { execute, handOffs } = executeWith({
+      complete: async () => ({ text: 'Temos sim!', toolCalls: [] }),
+    });
+
+    await execute.execute(run);
+
+    expect(handOffs).toEqual([
+      {
+        businessId,
+        conversationId: run.conversationId,
+        reason: 'agent_run_failed',
+        summary:
+          'O agente não conseguiu responder e o cliente está sem resposta.',
+      },
+    ]);
   });
 
   it('fails the run when the agent has no credential', async () => {

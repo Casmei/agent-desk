@@ -13,6 +13,7 @@ Qualquer situação em que o dono da conversa muda de agente para humano. Os gat
 - um limite de gasto é atingido (por conversa ou por agente por dia);
 - o limite diário de envios é atingido;
 - a mensagem é bloqueada pela lista negra depois da reescrita;
+- a execução do agente falha (`agent_run_failed`), com um resumo fixo avisando que o cliente está sem resposta;
 - o humano fala na conversa (`HumanTakeover`).
 
 ## Entradas
@@ -47,7 +48,7 @@ flowchart TD
    - o **ouvinte do sistema** envia o aviso por WhatsApp ao número de notificação, com o resumo (`send_channel_message`). Ele já vem cadastrado, pode ter número e texto editados e pode ser **desligado**, mas não apagado;
    - qualquer outro ouvinte cadastrado no evento é executado (por exemplo, um webhook para o n8n). Um mesmo evento pode ter vários ouvintes.
 
-Alguns gatilhos emitem também o próprio evento, além de `ConversationHandedOff`: `SpendingLimitReached` (com o `scope` `conversation` ou `agent_daily`), `SendingLimitReached` e `MessageBlocked`.
+Alguns gatilhos emitem também o próprio evento, além de `ConversationHandedOff`: `SpendingLimitReached` (com o `scope` `conversation` ou `agent_daily`), `SendingLimitReached`, `MessageBlocked` e `AgentRunFailed`.
 
 ## Casos de borda
 
