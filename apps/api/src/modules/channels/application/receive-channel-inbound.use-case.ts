@@ -83,6 +83,7 @@ export class ReceiveChannelInbound {
       contactDetails: inbound.contactDetails,
       externalId: inbound.externalId,
       content: inbound.content,
+      inReplyToExternalId: inbound.inReplyToExternalId,
       sentAt: inbound.sentAt,
       author: 'human',
       ownerOfNewConversation: { type: 'human' },
@@ -104,6 +105,7 @@ export class ReceiveChannelInbound {
       contactDetails: inbound.contactDetails,
       externalId: inbound.externalId,
       content: inbound.content,
+      inReplyToExternalId: inbound.inReplyToExternalId,
       sentAt: inbound.sentAt,
       author: 'contact',
       ownerOfNewConversation: agent

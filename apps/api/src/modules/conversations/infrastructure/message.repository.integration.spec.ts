@@ -195,6 +195,7 @@ describe('MessageRepository', () => {
         content: 'second',
         isAudio: false,
         isImage: false,
+        inReplyTo: null,
         sentAt: new Date(1795800010_000),
       },
       {
@@ -202,6 +203,7 @@ describe('MessageRepository', () => {
         content: 'third',
         isAudio: false,
         isImage: false,
+        inReplyTo: null,
         sentAt: new Date(1795800020_000),
       },
     ]);
@@ -238,7 +240,10 @@ describe('MessageRepository', () => {
       conversationId: conversation.id,
       author: 'agent',
       text: '📱 Realme C71 128gb',
-      image: { url: 'https://fotos.loja.com/realme-c71.jpeg' },
+      image: {
+        url: 'https://fotos.loja.com/realme-c71.jpeg',
+        storageKey: `${businessId}/realme-c71`,
+      },
     });
     await repository.addIfAbsent(image);
 
@@ -262,6 +267,7 @@ describe('MessageRepository', () => {
       businessId,
       fileType: 'image',
       externalUrl: 'https://fotos.loja.com/realme-c71.jpeg',
+      storageKey: `${businessId}/realme-c71`,
     });
   });
 
@@ -273,7 +279,10 @@ describe('MessageRepository', () => {
       conversationId: conversation.id,
       author: 'agent',
       text: '📱 Realme C71 128gb',
-      image: { url: 'https://fotos.loja.com/realme-c71.jpeg' },
+      image: {
+        url: 'https://fotos.loja.com/realme-c71.jpeg',
+        storageKey: null,
+      },
     });
     await repository.addIfAbsent(image);
 
@@ -390,5 +399,95 @@ describe('MessageRepository', () => {
     });
 
     expect(await pendingOutbound('Temos sim!')).toBe(false);
+  });
+
+  describe('a reply to an earlier message', () => {
+    async function aPhotoAndItsReply() {
+      const conversation = await aConversation();
+      const photo = Message.send({
+        businessId,
+        channelConnectionId: conversation.channelConnectionId,
+        conversationId: conversation.id,
+        author: 'agent',
+        text: 'iPhone 12 Pro Max 128gb',
+        image: {
+          url: 'https://fotos.loja.com/iphone-12.jpeg',
+          storageKey: null,
+        },
+      });
+      await repository.addIfAbsent(photo);
+      await repository.recordDelivery(businessId, photo.id, {
+        status: 'sent',
+        externalId: '3EB0AGENTPHOTO01',
+      });
+      const reply = Message.receive({
+        businessId,
+        channelConnectionId: conversation.channelConnectionId,
+        conversationId: conversation.id,
+        externalId: 'TESTMSG00000010',
+        content: { type: 'text', text: 'Gostei desse aqui' },
+        inReplyToMessageId: photo.id,
+        sentAt: new Date(photo.sentAt.getTime() + 60_000),
+      });
+      await repository.addIfAbsent(reply);
+      return { conversation, photo, reply };
+    }
+
+    it('finds the message of the conversation by its external id', async () => {
+      const { conversation, photo } = await aPhotoAndItsReply();
+
+      expect(
+        await repository.findIdByExternalId(
+          businessId,
+          conversation.id,
+          '3EB0AGENTPHOTO01',
+        ),
+      ).toBe(photo.id);
+      expect(
+        await repository.findIdByExternalId(
+          businessId,
+          randomUUIDv7(),
+          '3EB0AGENTPHOTO01',
+        ),
+      ).toBeNull();
+    });
+
+    it('tells the history which earlier message a message replies to', async () => {
+      const { conversation, photo, reply } = await aPhotoAndItsReply();
+
+      const history = await repository.historyOf(
+        businessId,
+        conversation.id,
+        reply.sentAt,
+        10,
+      );
+
+      expect(history.at(-1)?.inReplyTo).toEqual({
+        id: photo.id,
+        author: 'agent',
+        content: 'iPhone 12 Pro Max 128gb',
+        isAudio: false,
+        isImage: true,
+        sentAt: photo.sentAt,
+      });
+      expect(history[0]?.inReplyTo).toBeNull();
+    });
+
+    it('reads the replied message with the reply in the thread', async () => {
+      const { conversation, photo } = await aPhotoAndItsReply();
+
+      const [reply] = await repository.messagesOf({
+        businessId,
+        conversationId: conversation.id,
+        before: null,
+        limit: 1,
+      });
+
+      expect(reply?.inReplyTo).toMatchObject({
+        id: photo.id,
+        author: 'agent',
+        isImage: true,
+      });
+    });
   });
 });

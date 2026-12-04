@@ -51,27 +51,26 @@ export const REPLY_FORMAT = {
 
 /**
  * The messages a reply goes out as. An image only goes out when its URL came in
- * one of `toolResults`, so the model cannot make up or change a link.
+ * one of `toolResults`, so the model cannot make up a link. `droppedImages` has
+ * the URLs, without their query, of the images left out.
  */
 export function replyParts(
   reply: string,
   toolResults: string[],
-): { parts: ReplyPart[]; droppedImages: number } {
+): { parts: ReplyPart[]; droppedImages: string[] } {
   const parts: ReplyPart[] = [];
   let texts = 0;
   let images = 0;
-  let droppedImages = 0;
+  const droppedImages: string[] = [];
   for (const part of partsOf(reply)) {
     if (part.type === 'image') {
-      const fromTool =
-        part.url.length > 0 &&
-        toolResults.some((result) => result.includes(part.url));
-      if (!fromTool || images === MAX_IMAGE_PARTS) {
-        droppedImages++;
+      const url = toolUrlOf(part.url, toolResults);
+      if (!url || images === MAX_IMAGE_PARTS) {
+        droppedImages.push(withoutQuery(part.url));
         continue;
       }
       images++;
-      parts.push(part);
+      parts.push({ ...part, url });
       continue;
     }
     const text = part.text.trim();
@@ -85,6 +84,26 @@ export function replyParts(
   }
   if (parts.length === 0) throw new InvalidAgentReplyError();
   return { parts, droppedImages };
+}
+
+const URL_PATTERN = /https?:\/\/[^\s"'<>\\]+/g;
+
+/**
+ * The URL, as the tool returned it, of the image the model pointed to. Models
+ * often miscopy the long token of a signed URL, so a URL whose address (without
+ * the query) came from a tool goes out with the query of the tool.
+ */
+function toolUrlOf(url: string, toolResults: string[]): string | null {
+  const toolUrls = toolResults.flatMap(
+    (result) => result.match(URL_PATTERN) ?? [],
+  );
+  if (toolUrls.includes(url)) return url;
+  const address = withoutQuery(url);
+  return toolUrls.find((toolUrl) => withoutQuery(toolUrl) === address) ?? null;
+}
+
+function withoutQuery(url: string): string {
+  return url.split(/[?#]/)[0] ?? url;
 }
 
 function joinIntoLastText(parts: ReplyPart[], text: string): void {

@@ -21,6 +21,7 @@ import {
   connectionUpdate,
   contactAudio,
   contactImage,
+  contactReply,
   contactText,
   groupMessage,
   ownMessage,
@@ -201,6 +202,31 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     expect(await db.select().from(conversationOwners)).toMatchObject([
       { conversationId: conversation?.id, ownerType: 'human', agentId: null },
     ]);
+  });
+
+  it('links a reply to the earlier message of the conversation it replies to', async () => {
+    await send(contactText);
+    await send({
+      ...contactReply,
+      data: {
+        ...contactReply.data,
+        contextInfo: {
+          ...contactReply.data.contextInfo,
+          stanzaId: contactText.data.key.id,
+        },
+      },
+    });
+
+    const { db } = app.get(DatabaseClient);
+    const [replied] = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.externalId, contactText.data.key.id));
+    const [reply] = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.externalId, contactReply.data.key.id));
+    expect(reply?.inReplyToMessageId).toBe(replied?.id);
   });
 
   it('gives a new conversation to the agent once the agent exists', async () => {

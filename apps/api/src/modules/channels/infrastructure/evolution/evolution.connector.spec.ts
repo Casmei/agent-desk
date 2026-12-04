@@ -5,6 +5,7 @@ import {
   connectionUpdate,
   contactAudio,
   contactImage,
+  contactReply,
   contactText,
   groupMessage,
   newsletterMessage,
@@ -78,6 +79,14 @@ describe('EvolutionConnector', () => {
       contactDetails: { channel: 'whatsapp', phone: '+5511900000001' },
       content: { type: 'text', text: 'Já te respondo!' },
       sentAt: new Date(1795800000 * 1000),
+    });
+  });
+
+  it('tells which earlier message the contact replied to', () => {
+    expect(connector.normalizeInbound(contactReply)).toMatchObject({
+      kind: 'contact_message',
+      content: { type: 'text', text: 'Gostei desse aqui' },
+      inReplyToExternalId: '3EB0AGENTPHOTO01',
     });
   });
 

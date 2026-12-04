@@ -18,6 +18,7 @@ flowchart LR
         API["API NestJS (monólito modular)"]
         Postgres[("PostgreSQL")]
         Redis[("Redis + BullMQ")]
+        Storage[("Storage S3 (SeaweedFS)")]
     end
 
     Contact --> Evolution
@@ -26,6 +27,7 @@ flowchart LR
     API -->|envio| Evolution
     API --> Postgres
     API <--> Redis
+    API -->|cópia dos anexos| Storage
     API -->|chamadas ao modelo| OpenRouter
     API -->|ferramentas e ouvintes webhook| ExternalSystems
     ExternalSystems -.->|chamam a API| API
@@ -36,6 +38,7 @@ flowchart LR
 | API NestJS | Único processo de aplicação. Recebe webhooks, executa casos de uso e consome a fila. |
 | PostgreSQL | Fonte da verdade: conversas, mensagens, execuções, configuração. |
 | Redis + BullMQ | Fila e agendamento: debounce, `AgentRun`, ouvintes de eventos, atrasos de digitação. |
+| Storage S3 | Cópia dos arquivos dos anexos, para o painel mostrar a foto depois que a URL de origem expira ([ADR 0033](decisions/0033-attachment-storage.md)). |
 | Evolution | Conector do WhatsApp (primeira implementação de `ChannelConnector`). |
 | OpenRouter | Provedor de modelo (primeira implementação de `LlmProvider`), com a chave cadastrada pelo usuário. |
 | Webhooks externos | Ferramentas do agente e ouvintes de eventos que chamam sistemas de fora. |

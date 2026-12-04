@@ -10,7 +10,10 @@ export type AttachmentFileType = 'image';
 export interface MessageAttachment {
   id: string;
   fileType: AttachmentFileType;
+  /** Where the file was sent from; it may expire. */
   externalUrl: string;
+  /** Where our copy of the file is stored; null when it could not be copied. */
+  storageKey: string | null;
 }
 
 // No audio is stored or transcribed in the MVP; the agent and the inbox read this text.
@@ -27,6 +30,8 @@ export interface MessageProps {
   status: MessageStatus;
   content: string;
   attachment: MessageAttachment | null;
+  /** The earlier message of the conversation this one replies to. */
+  inReplyToMessageId: string | null;
   sentAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -39,7 +44,7 @@ export interface OutgoingMessage {
   author: 'agent' | 'human';
   text: string;
   /** An image that goes with the text, which becomes its caption. */
-  image?: { url: string };
+  image?: { url: string; storageKey: string | null };
 }
 
 export interface ReceivedMessage {
@@ -48,6 +53,7 @@ export interface ReceivedMessage {
   conversationId: string;
   externalId: string;
   content: MessageContent;
+  inReplyToMessageId?: string | null;
   sentAt: Date;
 }
 
@@ -62,6 +68,7 @@ export class Message {
   readonly status: MessageStatus;
   readonly content: string;
   readonly attachment: MessageAttachment | null;
+  readonly inReplyToMessageId: string | null;
   readonly sentAt: Date;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -77,6 +84,7 @@ export class Message {
     this.status = props.status;
     this.content = props.content;
     this.attachment = props.attachment;
+    this.inReplyToMessageId = props.inReplyToMessageId;
     this.sentAt = props.sentAt;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
@@ -92,6 +100,7 @@ export class Message {
       status: 'received',
       content: textOf(input.content),
       attachment: null,
+      inReplyToMessageId: input.inReplyToMessageId ?? null,
       createdAt: now,
       updatedAt: now,
     });
@@ -108,6 +117,7 @@ export class Message {
       status: 'sent',
       content: textOf(input.content),
       attachment: null,
+      inReplyToMessageId: input.inReplyToMessageId ?? null,
       createdAt: now,
       updatedAt: now,
     });
@@ -130,8 +140,10 @@ export class Message {
             id: randomUUIDv7(),
             fileType: 'image',
             externalUrl: input.image.url,
+            storageKey: input.image.storageKey,
           }
         : null,
+      inReplyToMessageId: null,
       sentAt: now,
       createdAt: now,
       updatedAt: now,

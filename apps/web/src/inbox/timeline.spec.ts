@@ -19,6 +19,7 @@ function aMessage(
     content: 'Oi',
     isAudio: false,
     attachment: null,
+    inReplyTo: null,
     status: author === 'contact' ? 'received' : 'sent',
     sentAt,
   };
@@ -83,6 +84,31 @@ describe('buildTimeline', () => {
 
     expect(items.find((item) => item.kind === 'message')).toMatchObject({
       agentName: 'Agente de vendas',
+    });
+  });
+
+  it('names the agent that wrote the message a contact replied to', () => {
+    const items = buildTimeline({
+      messages: [
+        {
+          ...aMessage('contact', '2026-11-29T14:40:00-03:00'),
+          inReplyTo: {
+            id: 'agent-photo',
+            author: 'agent',
+            content: 'iPhone 12 Pro Max 128gb',
+            isAudio: false,
+            isImage: true,
+            sentAt: '2026-11-29T14:22:00-03:00',
+          },
+        },
+      ],
+      ownerships,
+      agentNames: new Map([[agentId, 'Agente de vendas']]),
+      now,
+    });
+
+    expect(items.find((item) => item.kind === 'message')).toMatchObject({
+      inReplyToAgentName: 'Agente de vendas',
     });
   });
 

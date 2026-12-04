@@ -151,10 +151,11 @@ A mensagem (`Message`) de uma conversa. Única por conexão e id externo.
 | `author` | `text` | `contact`, `agent` ou `human` (`MessageAuthor`). |
 | `status` | `text` | `received`, `pending`, `sent` ou `failed` (`MessageStatus`). Padrão `received`. |
 | `content` | `text` | O texto que foi escrito. No áudio, o texto fixo `[mensagem em áudio]`. |
+| `in_reply_to_message_id` | `uuid`, anulável | A mensagem respondida (`RepliedMessage`), da mesma conversa. FK composta (`in_reply_to_message_id, business_id`) para `messages`. Nula quando a mensagem não responde outra ou quando a respondida não está na conversa ([ADR 0034](decisions/0034-replied-message.md)). |
 | `sent_at` | `timestamptz` | Hora do envio no canal (na Evolution, o `messageTimestamp`); numa mensagem de saída, a hora em que ela foi criada para envio. Dá a ordem da conversa. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_sent_at_id_idx` (`conversation_id, sent_at desc, id desc`), para a FK da conversa, a leitura das mensagens de uma conversa e o cursor da thread do inbox. A restrição única `messages_id_business_id_unique` (`id, business_id`) é o alvo da FK composta dos anexos.
+Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_sent_at_id_idx` (`conversation_id, sent_at desc, id desc`), para a FK da conversa, a leitura das mensagens de uma conversa e o cursor da thread do inbox, e `messages_in_reply_to_message_id_idx`, para a FK da mensagem respondida. A restrição única `messages_id_business_id_unique` (`id, business_id`) é o alvo da FK composta dos anexos.
 
 ### `attachments` (módulo `conversations`, [ADR 0031](decisions/0031-message-attachments.md))
 
@@ -166,7 +167,8 @@ O anexo (`MessageAttachment`) de uma mensagem: o arquivo enviado com ela. O text
 | `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
 | `message_id` | `uuid` | FK composta (`message_id, business_id`) para `messages`, `on delete cascade`. |
 | `file_type` | `text` | O tipo do arquivo (`AttachmentFileType`). Por enquanto, só `image`. |
-| `external_url` | `text` | A URL de onde o arquivo foi enviado. Pode expirar (URL assinada); o arquivo não é copiado. |
+| `external_url` | `text` | A URL de onde o arquivo foi enviado. Pode expirar (URL assinada). |
+| `storage_key` | `text` | A chave da cópia do arquivo no storage S3 (`<business_id>/<uuid>`), [ADR 0033](decisions/0033-attachment-storage.md). Nula quando a cópia falhou, e nos anexos anteriores à cópia: o painel usa o `external_url`. |
 | `meta` | `jsonb` | Dados próprios de cada mídia. Vazio (`{}`) por enquanto. |
 | `created_at` | `timestamptz` | Data. |
 

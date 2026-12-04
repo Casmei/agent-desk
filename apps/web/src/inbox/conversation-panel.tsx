@@ -5,6 +5,7 @@ import {
   BotIcon,
   CheckIcon,
   ClockIcon,
+  ImageIcon,
   SparklesIcon,
   UserRoundIcon,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import {
 import type {
   ConversationMessageResponseDto,
   ConversationSummaryResponseDto,
+  RepliedMessageResponseDto,
 } from '@/api/generated/model';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -55,7 +57,10 @@ export function ConversationPanel({
   return (
     <section className="flex min-h-0 flex-1 flex-col bg-[#FCFCFD]">
       <ConversationHeader conversation={conversation.data} />
-      <Thread conversationId={conversationId} />
+      <Thread
+        conversationId={conversationId}
+        contactName={contactName(conversation.data.contact)}
+      />
       <Composer
         conversationId={conversationId}
         ownedBy={conversation.data.owner.type}
@@ -115,7 +120,13 @@ function ConversationHeader({
   );
 }
 
-function Thread({ conversationId }: { conversationId: string }) {
+function Thread({
+  conversationId,
+  contactName,
+}: {
+  conversationId: string;
+  contactName: string;
+}) {
   const messages = useThreadMessages(conversationId);
   const ownerships = useConversationsOwnerships(conversationId, {
     query: { refetchInterval: THREAD_REFRESH_MS },
@@ -150,7 +161,7 @@ function Thread({ conversationId }: { conversationId: string }) {
         )}
         {items.map((item) => (
           <li key={item.key}>
-            <TimelineEntry item={item} />
+            <TimelineEntry item={item} contactName={contactName} />
           </li>
         ))}
       </ol>
@@ -158,7 +169,13 @@ function Thread({ conversationId }: { conversationId: string }) {
   );
 }
 
-function TimelineEntry({ item }: { item: TimelineItem }) {
+function TimelineEntry({
+  item,
+  contactName,
+}: {
+  item: TimelineItem;
+  contactName: string;
+}) {
   if (item.kind === 'day') {
     return (
       <div className="flex items-center gap-3">
@@ -184,19 +201,33 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
       </p>
     );
   }
-  return <MessageBubble message={item.message} agentName={item.agentName} />;
+  return (
+    <MessageBubble
+      message={item.message}
+      agentName={item.agentName}
+      repliedAuthorName={
+        item.message.inReplyTo?.author === 'contact'
+          ? contactName
+          : item.inReplyToAgentName
+      }
+    />
+  );
 }
 
 function MessageBubble({
   message,
   agentName,
+  repliedAuthorName,
 }: {
   message: ConversationMessageResponseDto;
   agentName: string | null;
+  /** Who wrote the replied message, when it was the contact or an agent. */
+  repliedAuthorName: string | null;
 }) {
   const fromContact = message.author === 'contact';
   const image =
     message.attachment?.fileType === 'image' ? message.attachment : null;
+  const replied = message.inReplyTo;
   return (
     <div
       className={cn(
@@ -207,7 +238,7 @@ function MessageBubble({
       <div
         className={cn(
           'max-w-[min(85%,34rem)] text-sm/5 whitespace-pre-wrap break-words',
-          image ? 'w-[260px] p-1' : 'px-3.5 py-2.5',
+          image ? 'w-[260px] p-1' : replied ? 'w-[368px] p-1' : 'px-3.5 py-2.5',
           fromContact &&
             'rounded-[14px_14px_14px_4px] bg-background text-[#27272A] outline-1 -outline-offset-1 outline-[#E6E8EC]',
           message.author === 'agent' &&
@@ -217,6 +248,12 @@ function MessageBubble({
           message.isAudio && 'italic text-muted-foreground',
         )}
       >
+        {replied && (
+          <RepliedMessageQuote
+            replied={replied}
+            authorName={repliedAuthorName}
+          />
+        )}
         {image ? (
           <>
             <img
@@ -229,7 +266,9 @@ function MessageBubble({
             )}
           </>
         ) : (
-          <p>{message.isAudio ? 'Áudio' : message.content}</p>
+          <p className={cn(replied && 'px-2.5 py-1.5')}>
+            {message.isAudio ? 'Áudio' : message.content}
+          </p>
         )}
       </div>
       <span className="flex items-center gap-[5px] text-[11px]">
@@ -251,6 +290,57 @@ function MessageBubble({
         {!fromContact && <DeliveryStatus status={message.status} />}
       </span>
     </div>
+  );
+}
+
+function RepliedMessageQuote({
+  replied,
+  authorName,
+}: {
+  replied: RepliedMessageResponseDto;
+  authorName: string | null;
+}) {
+  const snippet = replied.isAudio
+    ? 'Áudio'
+    : replied.isImage
+      ? ['Foto', replied.content].filter(Boolean).join(' · ')
+      : replied.content;
+  return (
+    <blockquote
+      aria-label="Mensagem respondida"
+      className="flex overflow-hidden rounded-[10px] bg-[#F4F5F8] not-italic"
+    >
+      <span
+        className={cn(
+          'w-[3px] shrink-0',
+          replied.author === 'agent' && 'bg-agent',
+          replied.author === 'human' && 'bg-primary',
+          replied.author === 'contact' && 'bg-[#A1A1AA]',
+        )}
+      />
+      <div className="flex min-w-0 flex-col gap-0.5 px-3 py-2">
+        <span
+          className={cn(
+            'flex items-center gap-1 text-xs font-semibold',
+            replied.author === 'agent' && 'text-agent',
+            replied.author === 'human' && 'text-primary',
+            replied.author === 'contact' && 'text-[#52525B]',
+          )}
+        >
+          {replied.author === 'agent' && (
+            <SparklesIcon className="size-[11px]" />
+          )}
+          {replied.author === 'human' && (
+            <UserRoundIcon className="size-[11px]" />
+          )}
+          {replied.author === 'human' ? 'Você' : authorName}
+        </span>
+        <span className="flex min-w-0 items-center gap-1 text-[13px] text-[#71717A]">
+          {replied.isImage && <ImageIcon className="size-3 shrink-0" />}
+          <span className="truncate">{snippet}</span>
+        </span>
+      </div>
+    </blockquote>
   );
 }
 

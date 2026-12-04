@@ -20,6 +20,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Conversa                         | `Conversation`            | A thread entre uma conexão e um contato. Tem um dono atual.                                                                                                                                                              |
 | Mensagem                         | `Message`                 | Uma mensagem da conversa. Tem direção e autor.                                                                                                                                                                           |
 | Anexo                            | `MessageAttachment`       | Um arquivo enviado com a mensagem, como a foto de um produto. O texto da mensagem é a legenda. No momento, só imagem (`image`).                                                                                          |
+| Mensagem respondida              | `RepliedMessage`          | A mensagem anterior da conversa que uma mensagem responde. No WhatsApp, é a mensagem citada em cima da resposta. A mensagem guarda o vínculo com ela (`inReplyTo`) quando ela está na conversa.                         |
 | Autor                            | `MessageAuthor`           | `contact`, `agent` ou `human`.                                                                                                                                                                                           |
 | Dono da conversa                 | `ConversationOwner`       | Quem está no comando agora: um agente ou humano.                                                                                                                                                                         |
 | Posse da conversa                | `ConversationOwnership`   | O período em que um dono está no comando da conversa, do início ao fim. A posse aberta é a do dono atual; as fechadas formam o histórico.                                                                                |
@@ -124,6 +125,7 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 - `agent_cannot_help`: o agente chamou `handoff_to_human` porque não sabe resolver.
 - `max_iterations_reached`: o modelo ainda pedia ferramenta na última iteração permitida.
 - `daily_limit_reached`: a conexão atingiu o limite de envios automáticos do dia.
+- `agent_run_failed`: a execução do agente falhou (erro do provedor de modelo, resposta fora do formato, agente sem credencial). O cliente ficou sem resposta, e a falha costuma se repetir a cada mensagem.
 
 Todos, menos `conversation_started` e `release`, são motivos de handoff (`HandoffReason`).
 

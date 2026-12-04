@@ -1,6 +1,7 @@
 import type {
   AttachmentFileType,
   Message,
+  MessageAttachment,
   MessageAuthor,
   MessageStatus,
 } from '../domain/message.entity.js';
@@ -21,6 +22,17 @@ export interface ContactMessage {
   sentAt: Date;
 }
 
+/** The earlier message a message replies to, as the reply shows it. */
+export interface RepliedMessage {
+  id: string;
+  author: MessageAuthor;
+  content: string;
+  isAudio: boolean;
+  /** An image was sent with the message; its content is the caption. */
+  isImage: boolean;
+  sentAt: Date;
+}
+
 export interface ConversationHistoryMessage {
   author: MessageAuthor;
   content: string;
@@ -28,6 +40,7 @@ export interface ConversationHistoryMessage {
   isAudio: boolean;
   /** An image was sent with the message; its content is the caption. */
   isImage: boolean;
+  inReplyTo: RepliedMessage | null;
   sentAt: Date;
 }
 
@@ -45,6 +58,15 @@ export type ConversationMessage = Pick<
   isAudio: boolean;
   /** A file sent with the message; the content is its caption. */
   attachment: { fileType: AttachmentFileType; url: string } | null;
+  inReplyTo: RepliedMessage | null;
+};
+
+/** A message of the thread as stored: its attachment says where the file is, not how to read it. */
+export type StoredConversationMessage = Omit<
+  ConversationMessage,
+  'attachment'
+> & {
+  attachment: Omit<MessageAttachment, 'id'> | null;
 };
 
 export type DeliveryOutcome =
@@ -58,6 +80,12 @@ export abstract class MessagePort {
     channelConnectionId: string,
     externalId: string,
   ): Promise<boolean>;
+  /** The id of the message of the conversation with this external id, or null when there is none. */
+  abstract findIdByExternalId(
+    businessId: string,
+    conversationId: string,
+    externalId: string,
+  ): Promise<string | null>;
   /** Whether an outbound message with this text still waits to be sent to the contact. */
   abstract hasPendingOutbound(input: {
     businessId: string;
@@ -88,7 +116,7 @@ export abstract class MessagePort {
     conversationId: string;
     before: MessageCursor | null;
     limit: number;
-  }): Promise<ConversationMessage[]>;
+  }): Promise<StoredConversationMessage[]>;
   abstract recordDelivery(
     businessId: string,
     messageId: string,

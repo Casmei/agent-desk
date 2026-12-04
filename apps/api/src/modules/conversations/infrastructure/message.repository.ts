@@ -12,15 +12,17 @@ import {
   lte,
   or,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import {
   type ContactMessage,
-  type ConversationMessage,
   type MessageCursor,
   type ConversationHistoryMessage,
   type DeliveryOutcome,
   type MessageDelivery,
   MessagePort,
+  type RepliedMessage,
+  type StoredConversationMessage,
 } from '../application/message.port.js';
 import { AUDIO_CONTENT, type Message } from '../domain/message.entity.js';
 import {
@@ -31,6 +33,17 @@ import {
 } from './conversations.schema.js';
 
 type MessageRow = typeof messages.$inferSelect;
+
+const repliedMessages = alias(messages, 'replied_messages');
+const repliedAttachments = alias(attachments, 'replied_attachments');
+
+const repliedColumns = {
+  repliedId: repliedMessages.id,
+  repliedAuthor: repliedMessages.author,
+  repliedContent: repliedMessages.content,
+  repliedSentAt: repliedMessages.sentAt,
+  repliedAttachmentId: repliedAttachments.id,
+};
 
 @Injectable()
 export class MessageRepository implements MessagePort {
@@ -54,6 +67,7 @@ export class MessageRepository implements MessagePort {
           messageId: message.id,
           fileType: message.attachment.fileType,
           externalUrl: message.attachment.externalUrl,
+          storageKey: message.attachment.storageKey,
           createdAt: message.createdAt,
         });
       }
@@ -78,6 +92,25 @@ export class MessageRepository implements MessagePort {
       )
       .limit(1);
     return row !== undefined;
+  }
+
+  async findIdByExternalId(
+    businessId: string,
+    conversationId: string,
+    externalId: string,
+  ): Promise<string | null> {
+    const [row] = await this.database.db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.businessId, businessId),
+          eq(messages.conversationId, conversationId),
+          eq(messages.externalId, externalId),
+        ),
+      )
+      .limit(1);
+    return row?.id ?? null;
   }
 
   async hasPendingOutbound({
@@ -169,9 +202,18 @@ export class MessageRepository implements MessagePort {
         content: messages.content,
         sentAt: messages.sentAt,
         attachmentId: attachments.id,
+        ...repliedColumns,
       })
       .from(messages)
       .leftJoin(attachments, eq(attachments.messageId, messages.id))
+      .leftJoin(
+        repliedMessages,
+        eq(repliedMessages.id, messages.inReplyToMessageId),
+      )
+      .leftJoin(
+        repliedAttachments,
+        eq(repliedAttachments.messageId, repliedMessages.id),
+      )
       .where(
         and(
           eq(messages.businessId, businessId),
@@ -181,12 +223,17 @@ export class MessageRepository implements MessagePort {
       )
       .orderBy(desc(messages.sentAt), desc(messages.id))
       .limit(limit);
-    return latestFirst.reverse().map(({ attachmentId, ...message }) => ({
-      ...message,
-      isAudio: message.content === AUDIO_CONTENT,
-      // Images are the only attachment type so far.
-      isImage: attachmentId !== null,
-    }));
+    return latestFirst
+      .reverse()
+      .map(({ author, content, sentAt, attachmentId, ...replied }) => ({
+        author,
+        content,
+        isAudio: content === AUDIO_CONTENT,
+        // Images are the only attachment type so far.
+        isImage: attachmentId !== null,
+        inReplyTo: repliedMessageOf(replied),
+        sentAt,
+      }));
   }
 
   async messagesOf({
@@ -199,7 +246,7 @@ export class MessageRepository implements MessagePort {
     conversationId: string;
     before: MessageCursor | null;
     limit: number;
-  }): Promise<ConversationMessage[]> {
+  }): Promise<StoredConversationMessage[]> {
     const rows = await this.database.db
       .select({
         id: messages.id,
@@ -209,10 +256,20 @@ export class MessageRepository implements MessagePort {
         status: messages.status,
         sentAt: messages.sentAt,
         attachmentFileType: attachments.fileType,
-        attachmentUrl: attachments.externalUrl,
+        attachmentExternalUrl: attachments.externalUrl,
+        attachmentStorageKey: attachments.storageKey,
+        ...repliedColumns,
       })
       .from(messages)
       .leftJoin(attachments, eq(attachments.messageId, messages.id))
+      .leftJoin(
+        repliedMessages,
+        eq(repliedMessages.id, messages.inReplyToMessageId),
+      )
+      .leftJoin(
+        repliedAttachments,
+        eq(repliedAttachments.messageId, repliedMessages.id),
+      )
       .where(
         and(
           eq(messages.businessId, businessId),
@@ -230,14 +287,37 @@ export class MessageRepository implements MessagePort {
       )
       .orderBy(desc(messages.sentAt), desc(messages.id))
       .limit(limit);
-    return rows.map(({ attachmentFileType, attachmentUrl, ...row }) => ({
-      ...row,
-      isAudio: row.content === AUDIO_CONTENT,
-      attachment:
-        attachmentFileType && attachmentUrl
-          ? { fileType: attachmentFileType, url: attachmentUrl }
-          : null,
-    }));
+    return rows.map(
+      ({
+        attachmentFileType,
+        attachmentExternalUrl,
+        attachmentStorageKey,
+        repliedId,
+        repliedAuthor,
+        repliedContent,
+        repliedSentAt,
+        repliedAttachmentId,
+        ...row
+      }) => ({
+        ...row,
+        isAudio: row.content === AUDIO_CONTENT,
+        attachment:
+          attachmentFileType && attachmentExternalUrl
+            ? {
+                fileType: attachmentFileType,
+                externalUrl: attachmentExternalUrl,
+                storageKey: attachmentStorageKey,
+              }
+            : null,
+        inReplyTo: repliedMessageOf({
+          repliedId,
+          repliedAuthor,
+          repliedContent,
+          repliedSentAt,
+          repliedAttachmentId,
+        }),
+      }),
+    );
   }
 
   async countAgentMessagesSince(
@@ -289,8 +369,33 @@ function toRow(message: Message): MessageRow {
     author: message.author,
     status: message.status,
     content: message.content,
+    inReplyToMessageId: message.inReplyToMessageId,
     sentAt: message.sentAt,
     createdAt: message.createdAt,
     updatedAt: message.updatedAt,
+  };
+}
+
+function repliedMessageOf(row: {
+  repliedId: string | null;
+  repliedAuthor: RepliedMessage['author'] | null;
+  repliedContent: string | null;
+  repliedSentAt: Date | null;
+  repliedAttachmentId: string | null;
+}): RepliedMessage | null {
+  if (
+    row.repliedId === null ||
+    row.repliedAuthor === null ||
+    row.repliedContent === null ||
+    row.repliedSentAt === null
+  )
+    return null;
+  return {
+    id: row.repliedId,
+    author: row.repliedAuthor,
+    content: row.repliedContent,
+    isAudio: row.repliedContent === AUDIO_CONTENT,
+    isImage: row.repliedAttachmentId !== null,
+    sentAt: row.repliedSentAt,
   };
 }

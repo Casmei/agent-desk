@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { ConversationNotFoundError } from '../domain/conversation-not-found.error.js';
+import { AttachmentStoragePort } from './attachment-storage.port.js';
 import { ConversationPort } from './conversation.port.js';
 import {
   type ConversationMessage,
   type MessageCursor,
   MessagePort,
+  type StoredConversationMessage,
 } from './message.port.js';
 
 export interface ListConversationMessagesInput {
@@ -25,6 +27,7 @@ export class ListConversationMessages {
   constructor(
     private readonly conversations: ConversationPort,
     private readonly messages: MessagePort,
+    private readonly storage: AttachmentStoragePort,
   ) {}
 
   async execute(
@@ -48,6 +51,25 @@ export class ListConversationMessages {
       found.length > input.limit && last
         ? { sentAt: last.sentAt, id: last.id }
         : null;
-    return { items, nextCursor };
+    return {
+      items: await Promise.all(items.map((message) => this.readable(message))),
+      nextCursor,
+    };
+  }
+
+  private async readable({
+    attachment,
+    ...message
+  }: StoredConversationMessage): Promise<ConversationMessage> {
+    if (!attachment) return { ...message, attachment: null };
+    return {
+      ...message,
+      attachment: {
+        fileType: attachment.fileType,
+        url: attachment.storageKey
+          ? await this.storage.urlOf(attachment.storageKey)
+          : attachment.externalUrl,
+      },
+    };
   }
 }

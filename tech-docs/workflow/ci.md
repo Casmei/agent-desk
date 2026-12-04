@@ -29,10 +29,10 @@ pnpm typecheck
 pnpm test
 ```
 
-Job `integration`: suba Postgres e Redis e rode os testes de integração. O `pnpm test:integration` precisa de `DATABASE_URL`, `REDIS_URL`, `ADMIN_TOKEN`, `JWT_SECRET` e `SECRET_ENCRYPTION_KEY` no `.env`; copie o `.env.example` como base e preencha o `ADMIN_TOKEN`, o `JWT_SECRET` e a `SECRET_ENCRYPTION_KEY`. A CI define as próprias variáveis e sobe os próprios serviços, sem o compose.
+Job `integration`: suba Postgres, Redis e o storage S3 (SeaweedFS) e rode os testes de integração. O `pnpm test:integration` precisa de `DATABASE_URL`, `REDIS_URL`, `ADMIN_TOKEN`, `JWT_SECRET`, `SECRET_ENCRYPTION_KEY`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID` e `S3_SECRET_ACCESS_KEY` no `.env`; copie o `.env.example` como base e preencha o `ADMIN_TOKEN`, o `JWT_SECRET` e a `SECRET_ENCRYPTION_KEY`. A CI define as próprias variáveis e sobe os próprios serviços, sem o compose.
 
 ```bash
-docker compose up -d postgres redis
+docker compose up -d postgres redis storage
 pnpm test:integration
 ```
 

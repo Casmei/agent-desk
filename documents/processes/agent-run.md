@@ -20,7 +20,7 @@ O fechamento da `DebounceWindow` de uma conversa cujo dono da conversa é o agen
 - Um registro de `Usage` (modelo, tokens e custo) para cada chamada ao modelo, inclusive nas execuções descartadas.
 - Ou um registro de `AgentRunDiscarded` com o motivo (`superseded_by_new_message` ou `human_takeover`).
 - Ou um handoff para humano (ver [`handoff.md`](handoff.md)) por limite de iterações ou de gasto.
-- Ou o evento `AgentRunFailed`, quando a execução falha (erro do provedor de modelo, por exemplo).
+- Ou o evento `AgentRunFailed` e um handoff para humano, quando a execução falha (erro do provedor de modelo, por exemplo).
 
 ## Fluxo
 
@@ -63,7 +63,7 @@ flowchart TD
 - **Rajada contínua do contato:** depois do máximo de interrupções seguidas, a execução envia a resposta mesmo com mensagem nova. A mensagem nova entra na execução seguinte.
 - **Limite de iterações:** a execução termina sem enviar resposta ao contato e a conversa passa para humano.
 - **Limite de gasto:** a execução para sem resposta ao contato, a conversa passa para humano e um único `SpendingLimitReached` é emitido.
-- **Falha do provedor de modelo:** a falha é registrada, nada é enviado ao contato e `AgentRunFailed` é emitido.
+- **Falha do provedor de modelo:** a falha é registrada, nada é enviado ao contato, `AgentRunFailed` é emitido e a conversa passa para humano (`agent_run_failed`), com o aviso de handoff para a equipe.
 - **Ferramenta com timeout ou erro:** o modelo recebe um resultado de erro claro e decide o que dizer. O erro fica registrado em `ToolCall`.
 - **Áudio no lote:** o contexto traz a indicação de que há um áudio que o agente não consegue ouvir.
 - **Execução descartada:** os tokens e o custo já gastos continuam registrados.

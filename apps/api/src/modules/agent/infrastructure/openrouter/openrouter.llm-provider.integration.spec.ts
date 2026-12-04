@@ -102,6 +102,23 @@ describe('OpenRouterLlmProvider', () => {
     });
   });
 
+  // Without it OpenRouter may route to a provider that silently ignores the reply format or the tools.
+  it('only routes to providers that support every parameter of the request', async () => {
+    response = { status: 200, body: completion('{"parts":[]}') };
+
+    await new OpenRouterLlmProvider(baseUrl).complete({
+      credential,
+      tools: [],
+      model: 'deepseek/deepseek-v4.1-flash-1017',
+      messages: [{ role: 'user', content: 'Tem camiseta azul?' }],
+      replyFormat: { name: 'reply', schema: { type: 'object' } },
+    });
+
+    expect(requests[0]?.body).toMatchObject({
+      provider: { require_parameters: true },
+    });
+  });
+
   it('sends the tools and the tool results, and reads the tool calls of the reply', async () => {
     response = {
       status: 200,

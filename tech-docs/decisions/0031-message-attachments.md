@@ -1,6 +1,6 @@
 # 0031. Anexos da mensagem em uma tabela própria
 
-- **Status:** Aceita
+- **Status:** Aceita; a cópia dos arquivos veio na [ADR 0033](0033-attachment-storage.md)
 - **Data:** 2026-11-30
 - **Quem decidiu:** dono do projeto
 

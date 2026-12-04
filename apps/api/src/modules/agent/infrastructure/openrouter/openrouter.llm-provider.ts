@@ -1,6 +1,7 @@
 import OpenAI, { OpenAIError } from 'openai';
 import type {
   ChatCompletionMessage,
+  ChatCompletionCreateParamsNonStreaming,
   ChatCompletionMessageParam,
   ChatCompletionTool,
 } from 'openai/resources/chat/completions';
@@ -38,7 +39,9 @@ export class OpenRouterLlmProvider implements LlmProvider {
             json_schema: { ...input.replyFormat, strict: true },
           },
         }),
-      });
+        // OpenRouter-only field: a provider that does not support the reply format or the tools would ignore them.
+        provider: { require_parameters: true },
+      } as ChatCompletionCreateParamsNonStreaming);
       const message = completion.choices[0]?.message;
       return {
         text: message?.content ?? '',

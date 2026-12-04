@@ -1,5 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { ConversationMessage } from '../application/message.port.js';
+import type {
+  ConversationMessage,
+  RepliedMessage,
+} from '../application/message.port.js';
 import type {
   AttachmentFileType,
   MessageAuthor,
@@ -13,6 +16,28 @@ export class MessageAttachmentResponseDto {
 
   @ApiProperty({ example: 'https://loja.example/fotos/tenis-38.jpg' })
   url!: string;
+}
+
+export class RepliedMessageResponseDto implements RepliedMessage {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: ['contact', 'agent', 'human'] })
+  author!: MessageAuthor;
+
+  @ApiProperty({ example: 'iPhone 12 Pro Max 128gb' })
+  content!: string;
+
+  @ApiProperty({ description: 'Áudio que o MVP não guarda nem transcreve.' })
+  isAudio!: boolean;
+
+  @ApiProperty({
+    description: 'A mensagem tem uma foto; o conteúdo é a legenda.',
+  })
+  isImage!: boolean;
+
+  @ApiProperty()
+  sentAt!: Date;
 }
 
 export class ConversationMessageResponseDto implements ConversationMessage {
@@ -37,6 +62,14 @@ export class ConversationMessageResponseDto implements ConversationMessage {
     description: 'Arquivo enviado com a mensagem; o conteúdo é a legenda.',
   })
   attachment!: MessageAttachmentResponseDto | null;
+
+  @ApiProperty({
+    type: RepliedMessageResponseDto,
+    nullable: true,
+    description:
+      'A mensagem anterior da conversa que esta responde (no WhatsApp, a mensagem citada).',
+  })
+  inReplyTo!: RepliedMessageResponseDto | null;
 
   @ApiProperty({ enum: ['received', 'pending', 'sent', 'failed'] })
   status!: MessageStatus;
