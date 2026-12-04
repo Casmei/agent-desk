@@ -12,6 +12,8 @@ export type TimelineItem =
       message: ConversationMessageResponseDto;
       /** Name of the agent that owned the conversation when an agent message was sent. */
       agentName: string | null;
+      /** Name of the agent that wrote the message this one replies to, when an agent wrote it. */
+      inReplyToAgentName: string | null;
     }
   | { kind: 'ownership'; key: string; label: string; owner: 'human' | 'agent' };
 
@@ -66,6 +68,14 @@ export function buildTimeline({
         agentName:
           entry.message.author === 'agent'
             ? agentNameAt(entry.at, ownerships, agentNames)
+            : null,
+        inReplyToAgentName:
+          entry.message.inReplyTo?.author === 'agent'
+            ? agentNameAt(
+                new Date(entry.message.inReplyTo.sentAt),
+                ownerships,
+                agentNames,
+              )
             : null,
       });
     } else {

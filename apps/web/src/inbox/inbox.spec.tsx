@@ -50,6 +50,7 @@ function aMessage(
     content,
     isAudio: false,
     attachment: null,
+    inReplyTo: null,
     status: author === 'contact' ? 'received' : 'sent',
     sentAt,
   };
@@ -78,6 +79,8 @@ function theList(
 function stubInbox(state: {
   owner: ConversationOwnerResponseDto;
   lastMessageAt?: string;
+  /** Messages sent after the stubbed thread, newest first. */
+  newerMessages?: ConversationMessageResponseDto[];
 }) {
   return stubFetch([
     {
@@ -131,8 +134,9 @@ function stubInbox(state: {
       method: 'GET',
       path: `/conversations/${conversationId}/messages`,
       status: 200,
-      body: {
+      body: () => ({
         items: [
+          ...(state.newerMessages ?? []),
           aMessage(
             'human',
             'Consegue sim, Mariana!',
@@ -161,7 +165,7 @@ function stubInbox(state: {
           ),
         ],
         nextCursor: null,
-      },
+      }),
     },
     {
       method: 'GET',
@@ -341,6 +345,36 @@ describe('inbox', () => {
     const image = await screen.findByRole('img', { name: 'Foto' });
     expect(image.getAttribute('src')).toBe('https://loja.example/c71.jpg');
     expect(image.parentElement?.textContent).toContain('Olha ele aqui');
+  });
+
+  it('shows the message the contact replied to above the reply', async () => {
+    stubInbox({
+      owner: { type: 'human' },
+      newerMessages: [
+        {
+          ...aMessage(
+            'contact',
+            'Gostei desse aqui',
+            '2026-11-29T14:30:00-03:00',
+          ),
+          inReplyTo: {
+            id: 'agent-photo',
+            author: 'agent',
+            content: 'iPhone 12 Pro Max 128gb',
+            isAudio: false,
+            isImage: true,
+            sentAt: '2026-11-29T14:21:30-03:00',
+          },
+        },
+      ],
+    });
+
+    renderAt(`/conversations/${conversationId}`);
+
+    const replied = await screen.findByLabelText('Mensagem respondida');
+    expect(replied.textContent).toContain('Agente de vendas');
+    expect(replied.textContent).toContain('Foto · iPhone 12 Pro Max 128gb');
+    expect(replied.parentElement?.textContent).toContain('Gostei desse aqui');
   });
 
   it('takes the conversation over from the agent and opens the composer', async () => {

@@ -1,0 +1,3 @@
+ALTER TABLE "messages" ADD COLUMN "in_reply_to_message_id" uuid;--> statement-breakpoint
+ALTER TABLE "messages" ADD CONSTRAINT "messages_in_reply_to_message_business_fk" FOREIGN KEY ("in_reply_to_message_id","business_id") REFERENCES "public"."messages"("id","business_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "messages_in_reply_to_message_id_idx" ON "messages" USING btree ("in_reply_to_message_id");

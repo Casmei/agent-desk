@@ -55,6 +55,7 @@ function deliverWith({
   const messages: MessagePort = {
     addIfAbsent: async () => true,
     hasExternalId: async () => false,
+    findIdByExternalId: async () => null,
     hasPendingOutbound: async () => false,
     contactMessagesOf: async () => [],
     historyOf: async () => [],

@@ -49,6 +49,15 @@ export class EvolutionMessageDto {
   @IsObject()
   message?: Record<string, unknown>;
 
+  @ApiPropertyOptional({
+    description:
+      'Na resposta a uma mensagem, o stanzaId é o id da mensagem respondida.',
+    example: { stanzaId: '3EB0C431C26A1916B5E2' },
+  })
+  @IsOptional()
+  @IsObject()
+  contextInfo?: Record<string, unknown>;
+
   @ApiProperty({ example: 1764300000 })
   @IsNumber()
   messageTimestamp!: number;

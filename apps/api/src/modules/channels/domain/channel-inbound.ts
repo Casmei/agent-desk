@@ -11,6 +11,8 @@ type InboundMessage = {
   contactAlternativeAddress: string | undefined;
   contactDetails: ContactDetails;
   content: MessageContent;
+  /** The external id of the earlier message this one replies to, if any. */
+  inReplyToExternalId?: string | undefined;
   sentAt: Date;
 };
 

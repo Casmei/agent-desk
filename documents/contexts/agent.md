@@ -85,6 +85,7 @@ Regras:
   - No MVP, o formato e o limite de 4 são fixos. Configurá-los por agente está no [roadmap](../roadmap.md).
 - Sem frameworks de agente: a chamada é direta à API compatível com OpenAI do OpenRouter, atrás da interface `LlmProvider`.
 - **Foto no histórico:** uma mensagem com imagem aparece no contexto como "[foto enviada] <legenda>". O modelo não vê a imagem, só que ela saiu com aquela legenda, para não mandar a mesma foto de novo.
+- **Mensagem respondida no histórico:** quando o contato responde uma mensagem anterior, a mensagem aparece no contexto como `[em resposta a: "<mensagem respondida>"] <texto>`, com a mensagem respondida escrita como no resto do histórico (uma foto vira "[foto enviada] <legenda>"). Assim o agente sabe de qual produto o contato fala quando ele responde a foto com "gostei desse aqui", mesmo que a foto já tenha saído da janela do histórico.
 - **Áudio:** o agente recebe a indicação de que há um áudio que ele não consegue ouvir. No contexto, a mensagem de áudio vira o texto "[O contato mandou um áudio, e você não consegue ouvir áudios. Peça, com gentileza, que ele escreva a mensagem.]", no lugar do conteúdo fixo gravado na conversa.
 - **Simulação de digitação:** antes de enviar cada mensagem, mostra "digitando…" (se o conector suporta) e espera um tempo proporcional ao tamanho da mensagem.
 - **Ordem do envio automático:** lista negra, travas de envio e simulação de digitação, com o dono da conversa verificado logo antes de enviar.

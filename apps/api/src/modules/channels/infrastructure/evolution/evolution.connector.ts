@@ -29,6 +29,8 @@ interface EvolutionMessage {
     extendedTextMessage?: { text: string };
     audioMessage?: object;
   };
+  /** On a reply, stanzaId is the id of the replied message. */
+  contextInfo?: { stanzaId?: string };
   messageTimestamp: number;
 }
 
@@ -164,6 +166,7 @@ export class EvolutionConnector implements ChannelConnector {
     if (!content) return unsupported('unsupported_content');
 
     const sentAt = new Date(message.messageTimestamp * 1000);
+    const inReplyToExternalId = message.contextInfo?.stanzaId;
     const { contact, phoneAddress } = addressesOf(message);
 
     if (message.key.fromMe) {
@@ -174,6 +177,7 @@ export class EvolutionConnector implements ChannelConnector {
         // On a message sent by the business number, pushName is the business name.
         contactDetails: contactDetailsOf({ phoneAddress }),
         content,
+        inReplyToExternalId,
         sentAt,
       };
     }
@@ -187,6 +191,7 @@ export class EvolutionConnector implements ChannelConnector {
         profileName: message.pushName,
       }),
       content,
+      inReplyToExternalId,
       sentAt,
     };
   }

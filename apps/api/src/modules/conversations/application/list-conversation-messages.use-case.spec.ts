@@ -24,6 +24,7 @@ function aMessage(id: string, sentAt: string): StoredConversationMessage {
     content: 'Oi',
     isAudio: false,
     attachment: null,
+    inReplyTo: null,
     status: 'received',
     sentAt: new Date(sentAt),
   };

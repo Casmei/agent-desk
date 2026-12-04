@@ -9,6 +9,7 @@ import type { ConversationMessageResponseDtoAuthor } from './conversationMessage
 import type { ConversationMessageResponseDtoDirection } from './conversationMessageResponseDtoDirection.ts';
 import type { ConversationMessageResponseDtoStatus } from './conversationMessageResponseDtoStatus.ts';
 import type { MessageAttachmentResponseDto } from './messageAttachmentResponseDto.ts';
+import type { RepliedMessageResponseDto } from './repliedMessageResponseDto.ts';
 
 export interface ConversationMessageResponseDto {
   id: string;
@@ -22,6 +23,11 @@ export interface ConversationMessageResponseDto {
    * @nullable
    */
   attachment: MessageAttachmentResponseDto | null;
+  /**
+   * A mensagem anterior da conversa que esta responde (no WhatsApp, a mensagem citada).
+   * @nullable
+   */
+  inReplyTo: RepliedMessageResponseDto | null;
   status: ConversationMessageResponseDtoStatus;
   sentAt: string;
 }

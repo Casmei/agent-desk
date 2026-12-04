@@ -29,6 +29,7 @@ const history: ContextMessage[] = [
     content: '3',
     isAudio: false,
     isImage: false,
+    inReplyTo: null,
     sentAt: new Date('2026-11-29T21:25:16Z'),
   },
   {
@@ -36,6 +37,7 @@ const history: ContextMessage[] = [
     content: 'O que tenho agora é o Realme C71 128GB.',
     isAudio: false,
     isImage: false,
+    inReplyTo: null,
     sentAt: new Date('2026-11-29T21:25:35Z'),
   },
 ];
@@ -72,6 +74,7 @@ describe('AgentContext', () => {
           content: '📱 Realme C71 128gb',
           isAudio: false,
           isImage: true,
+          inReplyTo: null,
           sentAt: new Date('2026-11-29T21:25:35Z'),
         },
       ],
@@ -81,6 +84,34 @@ describe('AgentContext', () => {
     expect(context.entries.at(-1)).toEqual({
       kind: 'reply',
       text: '[foto enviada] 📱 Realme C71 128gb',
+    });
+  });
+
+  it('shows the earlier message a contact replied to before the reply', () => {
+    const context = AgentContext.build({
+      agent,
+      skills: [],
+      history: [
+        {
+          author: 'contact',
+          content: 'Gostei desse aqui',
+          isAudio: false,
+          isImage: false,
+          inReplyTo: {
+            author: 'agent',
+            content: 'iPhone 12 Pro Max 128gb',
+            isAudio: false,
+            isImage: true,
+          },
+          sentAt: new Date('2026-11-29T21:26:00Z'),
+        },
+      ],
+      toolCalls: [],
+    });
+
+    expect(context.entries.at(-1)).toEqual({
+      kind: 'contact_message',
+      text: '[em resposta a: "[foto enviada] iPhone 12 Pro Max 128gb"] Gostei desse aqui',
     });
   });
 
