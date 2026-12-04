@@ -89,11 +89,11 @@ Regras:
 - **Áudio:** o agente recebe a indicação de que há um áudio que ele não consegue ouvir. No contexto, a mensagem de áudio vira o texto "[O contato mandou um áudio, e você não consegue ouvir áudios. Peça, com gentileza, que ele escreva a mensagem.]", no lugar do conteúdo fixo gravado na conversa.
 - **Simulação de digitação:** antes de enviar cada mensagem, mostra "digitando…" (se o conector suporta) e espera um tempo proporcional ao tamanho da mensagem.
 - **Ordem do envio automático:** lista negra, travas de envio e simulação de digitação, com o dono da conversa verificado logo antes de enviar.
-- Quando a execução falha (erro do provedor de modelo, por exemplo), a falha é registrada e `AgentRunFailed` é emitido.
+- Quando a execução falha (erro do provedor de modelo, por exemplo), a falha é registrada, `AgentRunFailed` é emitido e a conversa passa para humano (`agent_run_failed`).
 
 ## Eventos que emite / consome
 
-- **Emite:** `AgentRunFailed`. Pede handoff (`ConversationHandedOff`) quando o limite de iterações é atingido.
+- **Emite:** `AgentRunFailed`. Pede handoff (`ConversationHandedOff`) quando o limite de iterações é atingido e quando a execução falha.
 - **Consome:** mensagens do contato gravadas no contexto de [conversas](conversations.md). Reage a mudanças do dono da conversa (`human_takeover` descarta a execução em andamento).
 
 ## Configuráveis

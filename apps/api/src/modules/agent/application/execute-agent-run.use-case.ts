@@ -124,6 +124,8 @@ export class ExecuteAgentRun {
         conversationId: run.conversationId,
         reason: error.name,
       });
+      // A failure such as a broken model repeats on every message, so a person takes over.
+      await this.handOff(run, 'agent_run_failed', AGENT_RUN_FAILED_SUMMARY);
       return { outcome: 'failed', reason: error.name };
     }
   }
@@ -350,6 +352,10 @@ const DISCARD_REASON: Record<
   sending_paused: 'sending_paused',
   daily_limit_reached: 'daily_limit_reached',
 };
+
+/** Goes in the handoff notice, so the team knows the contact got no answer. */
+const AGENT_RUN_FAILED_SUMMARY =
+  'O agente não conseguiu responder e o cliente está sem resposta.';
 
 // The model may send a reason outside the list or no summary; the handoff happens anyway.
 function handoffOf(call: LlmToolCall): ModelOutcome {

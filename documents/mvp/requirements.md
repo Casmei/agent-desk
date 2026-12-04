@@ -239,7 +239,7 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ### REQ-TL-07 Quando o handoff acontece
 
-**Enunciado.** O handoff para humano acontece quando o cliente pede uma pessoa, quando o agente não sabe resolver, quando o limite de iterações é atingido, quando um limite de gasto é atingido, quando o limite diário de envios é atingido e quando uma mensagem é bloqueada pela lista negra depois da reescrita.
+**Enunciado.** O handoff para humano acontece quando o cliente pede uma pessoa, quando o agente não sabe resolver, quando o limite de iterações é atingido, quando um limite de gasto é atingido, quando o limite diário de envios é atingido, quando uma mensagem é bloqueada pela lista negra depois da reescrita e quando a execução do agente falha.
 
 **Critério de aceite.** Cada uma dessas situações tem um teste que termina com o dono da conversa humano e um `ConversationHandedOff` emitido com o motivo correspondente.
 
@@ -277,9 +277,9 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ### REQ-EV-06 Falha da execução
 
-**Enunciado.** Quando uma `AgentRun` falha (erro do provedor de modelo, por exemplo), o sistema registra a falha e emite `AgentRunFailed`.
+**Enunciado.** Quando uma `AgentRun` falha (erro do provedor de modelo, por exemplo), o sistema registra a falha, emite `AgentRunFailed` e passa a conversa para humano com o motivo `agent_run_failed`. O handoff existe porque a falha costuma se repetir a cada mensagem (um modelo que não responde no formato, por exemplo) e o contato ficaria sem resposta.
 
-**Critério de aceite.** Um `LlmProvider` de teste que lança erro produz uma execução registrada como falha, nenhuma mensagem enviada ao contato e um `AgentRunFailed` emitido.
+**Critério de aceite.** Um `LlmProvider` de teste que lança erro produz uma execução registrada como falha, nenhuma mensagem enviada ao contato, um `AgentRunFailed` emitido e o handoff com o motivo `agent_run_failed`, que dispara o aviso de handoff.
 
 ### Travas de envio (`SG`)
 

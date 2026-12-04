@@ -125,6 +125,7 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 - `agent_cannot_help`: o agente chamou `handoff_to_human` porque não sabe resolver.
 - `max_iterations_reached`: o modelo ainda pedia ferramenta na última iteração permitida.
 - `daily_limit_reached`: a conexão atingiu o limite de envios automáticos do dia.
+- `agent_run_failed`: a execução do agente falhou (erro do provedor de modelo, resposta fora do formato, agente sem credencial). O cliente ficou sem resposta, e a falha costuma se repetir a cada mensagem.
 
 Todos, menos `conversation_started` e `release`, são motivos de handoff (`HandoffReason`).
 
