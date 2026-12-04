@@ -46,6 +46,7 @@ function sendWith(
   };
   const messages: MessagePort = {
     hasExternalId: async () => false,
+    findIdByExternalId: async () => null,
     hasPendingOutbound: async () => false,
     contactMessagesOf: async () => [],
     historyOf: async () => [],

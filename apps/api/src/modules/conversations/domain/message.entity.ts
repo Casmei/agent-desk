@@ -30,6 +30,8 @@ export interface MessageProps {
   status: MessageStatus;
   content: string;
   attachment: MessageAttachment | null;
+  /** The earlier message of the conversation this one replies to. */
+  inReplyToMessageId: string | null;
   sentAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -51,6 +53,7 @@ export interface ReceivedMessage {
   conversationId: string;
   externalId: string;
   content: MessageContent;
+  inReplyToMessageId?: string | null;
   sentAt: Date;
 }
 
@@ -65,6 +68,7 @@ export class Message {
   readonly status: MessageStatus;
   readonly content: string;
   readonly attachment: MessageAttachment | null;
+  readonly inReplyToMessageId: string | null;
   readonly sentAt: Date;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -80,6 +84,7 @@ export class Message {
     this.status = props.status;
     this.content = props.content;
     this.attachment = props.attachment;
+    this.inReplyToMessageId = props.inReplyToMessageId;
     this.sentAt = props.sentAt;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
@@ -95,6 +100,7 @@ export class Message {
       status: 'received',
       content: textOf(input.content),
       attachment: null,
+      inReplyToMessageId: input.inReplyToMessageId ?? null,
       createdAt: now,
       updatedAt: now,
     });
@@ -111,6 +117,7 @@ export class Message {
       status: 'sent',
       content: textOf(input.content),
       attachment: null,
+      inReplyToMessageId: input.inReplyToMessageId ?? null,
       createdAt: now,
       updatedAt: now,
     });
@@ -136,6 +143,7 @@ export class Message {
             storageKey: input.image.storageKey,
           }
         : null,
+      inReplyToMessageId: null,
       sentAt: now,
       createdAt: now,
       updatedAt: now,

@@ -353,6 +353,7 @@ describe('reading conversations', () => {
       content: 'terceira',
       isAudio: false,
       attachment: null,
+      inReplyTo: null,
       status: 'received',
       sentAt: '2026-11-29T14:32:00.000Z',
     });

@@ -262,3 +262,21 @@ export const connectionUpdate = {
   server_url: 'https://evolution.example',
   apikey: 'fake-instance-api-key',
 };
+
+// A reply: Evolution lifts the contextInfo of the message to the data, with the
+// id of the replied message (stanzaId) and a copy of it (quotedMessage).
+export const contactReply = {
+  ...contactText,
+  data: {
+    ...contactText.data,
+    key: { ...contactText.data.key, id: 'TESTMSG00000010' },
+    message: { conversation: 'Gostei desse aqui' },
+    contextInfo: {
+      stanzaId: '3EB0AGENTPHOTO01',
+      participant: '5511900000000@s.whatsapp.net',
+      quotedMessage: {
+        imageMessage: { caption: 'iPhone 12 Pro Max 128gb' },
+      },
+    },
+  },
+};

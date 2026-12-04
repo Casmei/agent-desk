@@ -151,10 +151,11 @@ A mensagem (`Message`) de uma conversa. Única por conexão e id externo.
 | `author` | `text` | `contact`, `agent` ou `human` (`MessageAuthor`). |
 | `status` | `text` | `received`, `pending`, `sent` ou `failed` (`MessageStatus`). Padrão `received`. |
 | `content` | `text` | O texto que foi escrito. No áudio, o texto fixo `[mensagem em áudio]`. |
+| `in_reply_to_message_id` | `uuid`, anulável | A mensagem respondida (`RepliedMessage`), da mesma conversa. FK composta (`in_reply_to_message_id, business_id`) para `messages`. Nula quando a mensagem não responde outra ou quando a respondida não está na conversa ([ADR 0034](decisions/0034-replied-message.md)). |
 | `sent_at` | `timestamptz` | Hora do envio no canal (na Evolution, o `messageTimestamp`); numa mensagem de saída, a hora em que ela foi criada para envio. Dá a ordem da conversa. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_sent_at_id_idx` (`conversation_id, sent_at desc, id desc`), para a FK da conversa, a leitura das mensagens de uma conversa e o cursor da thread do inbox. A restrição única `messages_id_business_id_unique` (`id, business_id`) é o alvo da FK composta dos anexos.
+Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_sent_at_id_idx` (`conversation_id, sent_at desc, id desc`), para a FK da conversa, a leitura das mensagens de uma conversa e o cursor da thread do inbox, e `messages_in_reply_to_message_id_idx`, para a FK da mensagem respondida. A restrição única `messages_id_business_id_unique` (`id, business_id`) é o alvo da FK composta dos anexos.
 
 ### `attachments` (módulo `conversations`, [ADR 0031](decisions/0031-message-attachments.md))
 

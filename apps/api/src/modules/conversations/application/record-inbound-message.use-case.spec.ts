@@ -23,6 +23,7 @@ const input = {
   contactDetails: { channel: 'whatsapp', profileName: 'Contato Teste' },
   externalId: 'TESTMSG00000001',
   content: { type: 'text' as const, text: 'Oi' },
+  inReplyToExternalId: undefined,
   sentAt: new Date(1795800000 * 1000),
   author: 'contact' as const,
   ownerOfNewConversation: { type: 'human' as const },
@@ -41,10 +42,12 @@ function recordWith({
   contact,
   conversation,
   alreadyRecorded = false,
+  messageIdsByExternalId = {},
 }: {
   contact: Contact | null;
   conversation: Conversation | null;
   alreadyRecorded?: boolean;
+  messageIdsByExternalId?: Record<string, string>;
 }) {
   const added: {
     contacts: Contact[];
@@ -81,6 +84,8 @@ function recordWith({
   };
   const messages: MessagePort = {
     hasExternalId: async () => false,
+    findIdByExternalId: async (_businessId, _conversationId, externalId) =>
+      messageIdsByExternalId[externalId] ?? null,
     hasPendingOutbound: async () => false,
     contactMessagesOf: async () => [],
     historyOf: async () => [],
@@ -189,6 +194,26 @@ describe('RecordInboundMessage', () => {
       externalId: input.externalId,
       content: 'Oi',
     });
+  });
+
+  it('links the message to the earlier message of the conversation it replies to', async () => {
+    const { record, added } = recordWith({
+      contact: null,
+      conversation: null,
+      messageIdsByExternalId: { '3EB0AGENTPHOTO01': 'agent-photo-id' },
+    });
+
+    await record.execute({ ...input, inReplyToExternalId: '3EB0AGENTPHOTO01' });
+
+    expect(added.messages[0]?.inReplyToMessageId).toBe('agent-photo-id');
+  });
+
+  it('records a reply without the link when the replied message is not in the conversation', async () => {
+    const { record, added } = recordWith({ contact: null, conversation: null });
+
+    await record.execute({ ...input, inReplyToExternalId: 'UNKNOWN0000001' });
+
+    expect(added.messages[0]?.inReplyToMessageId).toBeNull();
   });
 
   it('tells the caller which conversation got the message and who owns it', async () => {

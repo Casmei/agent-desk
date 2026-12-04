@@ -17,6 +17,8 @@ export interface RecordInboundMessageInput {
   contactDetails: Record<string, unknown>;
   externalId: string;
   content: MessageContent;
+  /** The external id of the earlier message this one replies to, if any. */
+  inReplyToExternalId?: string | undefined;
   sentAt: Date;
   /** `human` for a message sent from the business number that is not an echo. */
   author: 'contact' | 'human';
@@ -62,6 +64,13 @@ export class RecordInboundMessage {
       conversationId: conversation.id,
       externalId: input.externalId,
       content: input.content,
+      inReplyToMessageId: input.inReplyToExternalId
+        ? await this.messages.findIdByExternalId(
+            input.businessId,
+            conversation.id,
+            input.inReplyToExternalId,
+          )
+        : null,
       sentAt: input.sentAt,
     };
     const isNew = await this.messages.addIfAbsent(

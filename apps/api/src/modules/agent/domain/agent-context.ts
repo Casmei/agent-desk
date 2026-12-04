@@ -10,6 +10,8 @@ export interface ContextMessage {
   content: string;
   isAudio: boolean;
   isImage: boolean;
+  /** The earlier message this one replies to. */
+  inReplyTo: Omit<ContextMessage, 'inReplyTo' | 'sentAt'> | null;
   sentAt: Date;
 }
 
@@ -76,11 +78,15 @@ function messageEntry(message: ContextMessage): AgentContextEntry {
   // The human answers from the business number, so both humans and the agent reply on the business side.
   return {
     kind: message.author === 'contact' ? 'contact_message' : 'reply',
-    text: textOf(message),
+    text: message.inReplyTo
+      ? `[em resposta a: "${textOf(message.inReplyTo)}"] ${textOf(message)}`
+      : textOf(message),
   };
 }
 
-function textOf(message: ContextMessage): string {
+function textOf(
+  message: Pick<ContextMessage, 'content' | 'isAudio' | 'isImage'>,
+): string {
   if (message.isAudio) return AUDIO_INDICATION;
   // The model cannot see the image, only that it went out with this caption.
   if (message.isImage) return `${IMAGE_NOTE} ${message.content}`;

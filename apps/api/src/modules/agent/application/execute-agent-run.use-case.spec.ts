@@ -110,6 +110,7 @@ const history: ConversationHistoryMessage[] = [
     content: 'Oi',
     isAudio: false,
     isImage: false,
+    inReplyTo: null,
     sentAt: new Date(1795800000_000),
   },
   {
@@ -117,6 +118,7 @@ const history: ConversationHistoryMessage[] = [
     content: 'Olá! Já te ajudo.',
     isAudio: false,
     isImage: false,
+    inReplyTo: null,
     sentAt: new Date(1795800005_000),
   },
   {
@@ -124,6 +126,7 @@ const history: ConversationHistoryMessage[] = [
     content: 'Tem camiseta azul?',
     isAudio: false,
     isImage: false,
+    inReplyTo: null,
     sentAt: new Date(1795800010_000),
   },
 ];
@@ -711,6 +714,7 @@ describe('ExecuteAgentRun', () => {
       content: '[mensagem em áudio]',
       isAudio: true,
       isImage: false,
+      inReplyTo: null,
       sentAt: new Date(1795800011_000),
     });
     const { execute, calls } = executeWith();

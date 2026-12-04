@@ -5,6 +5,7 @@
  * API de gestão e webhooks do agent-desk.
  * OpenAPI spec version: 1.0.0
  */
+import type { EvolutionMessageDtoContextInfo } from './evolutionMessageDtoContextInfo.ts';
 import type { EvolutionMessageDtoMessage } from './evolutionMessageDtoMessage.ts';
 import type { EvolutionMessageKeyDto } from './evolutionMessageKeyDto.ts';
 
@@ -12,5 +13,7 @@ export interface EvolutionMessageDto {
   key: EvolutionMessageKeyDto;
   pushName?: string;
   message?: EvolutionMessageDtoMessage;
+  /** Na resposta a uma mensagem, o stanzaId é o id da mensagem respondida. */
+  contextInfo?: EvolutionMessageDtoContextInfo;
   messageTimestamp: number;
 }

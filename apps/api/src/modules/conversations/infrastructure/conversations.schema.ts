@@ -155,11 +155,18 @@ export const messages = pgTable(
     author: text('author').$type<MessageAuthor>().notNull(),
     status: text('status').$type<MessageStatus>().notNull().default('received'),
     content: text('content').notNull(),
+    inReplyToMessageId: uuid('in_reply_to_message_id'),
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [
+    foreignKey({
+      name: 'messages_in_reply_to_message_business_fk',
+      columns: [table.inReplyToMessageId, table.businessId],
+      foreignColumns: [table.id, table.businessId],
+    }),
+    index('messages_in_reply_to_message_id_idx').on(table.inReplyToMessageId),
     foreignKey({
       name: 'messages_channel_connection_business_fk',
       columns: [table.channelConnectionId, table.businessId],
