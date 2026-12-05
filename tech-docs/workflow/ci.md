@@ -4,19 +4,16 @@ A CI roda no GitHub Actions. Esta página explica o que cada job faz e como roda
 
 ## Quando roda
 
-Os jobs `quality`, `integration` e `build` ficam em `ci.yml`, que roda em `pull_request` e em `push` para a `main`. O workflow `pr-size` roda em `pull_request`. Os dois workflows têm só permissão de leitura do repositório (`permissions: contents: read`).
+Os jobs `quality`, `integration` e `build` ficam em `ci.yml`, que roda em `pull_request` e em `push` para a `main`. O workflow tem só permissão de leitura do repositório (`permissions: contents: read`).
 
 ## Jobs
 
-| Job / workflow | O que faz |
+| Job | O que faz |
 |---|---|
 | `quality` | Confere a formatação (Prettier), roda lint, typecheck e testes unitários. |
 | `integration` | Roda os testes de integração contra `postgres:18-alpine` e `redis:8-alpine`. |
 | `build` | Roda `pnpm build` e faz o build da imagem Docker de `apps/api/Dockerfile`, sem publicar (sem push). |
 | `deploy` | Só no push para a `main`, depois de `quality`, `integration` e `build`: dispara o deploy no Coolify e espera terminar. Veja [`deploy.md`](deploy.md#deploy-automático). |
-| `pr-size` (workflow) | Etapa de shell que avisa quando o PR altera mais de 18 arquivos, sem contar `pnpm-lock.yaml` (em qualquer pasta) nem `apps/api/drizzle/`. |
-
-O `pr-size` emite um aviso (warning annotation) do GitHub e **não falha o job**. A regra completa está em [`pull-requests.md`](pull-requests.md).
 
 ## Como rodar localmente
 
@@ -41,12 +38,6 @@ Job `build`:
 ```bash
 pnpm build
 docker build -f apps/api/Dockerfile .
-```
-
-Para o `pr-size`, conte os arquivos alterados contra a `main`, sem o lockfile e as migrations geradas:
-
-```bash
-git diff --name-only main...HEAD -- . ':(exclude,glob)**/pnpm-lock.yaml' ':!apps/api/drizzle' | wc -l
 ```
 
 ## Quando a CI falha

@@ -11,14 +11,14 @@ O projeto precisa ser construído com convicção, não como um projeto "vibecod
 ## Decisão
 
 - **TDD obrigatório** em toda implementação: escrever o teste, vê-lo falhar, implementar o mínimo e vê-lo passar.
-- **PRs pequenos:** por volta de 10 arquivos alterados e uma entrega por PR. Até 18 é aceitável quando a entrega pede; acima disso, o PR é quebrado. (Revisado em 2026-11-27: o limite rígido de 10 virou média, com teto de 18.) Não contam `pnpm-lock.yaml` nem os arquivos de migração em `apps/api/drizzle/`.
+- **Uma entrega por PR:** cada PR é uma entrega consistente, que agrega valor sozinha. Não há limite de arquivos. (Revisado em 2026-11-27: o limite rígido de 10 virou média, com teto de 18. Revisado em 2026-12-04: o dono do projeto removeu o limite de arquivos, porque ele fatiava entregas em PRs que não agregavam valor sozinhos.)
 
 ## Alternativas consideradas
 
 - **Testes depois do código:** tendem a ser omitidos e a confirmar o que o código já faz.
-- **PRs grandes por funcionalidade:** são revisados superficialmente.
+- **Limite de arquivos por PR:** adotado até 2026-12-04; fatiava entregas em pedaços sem valor próprio.
 
 ## Consequências
 
 - Mais segurança para mudar o código e revisões que de fato acontecem.
-- Mais PRs, com mais coordenação entre eles. Tarefas grandes precisam ser fatiadas.
+- PRs maiores quando a entrega pede, revisados como uma unidade de valor.
