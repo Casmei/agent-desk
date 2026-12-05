@@ -209,6 +209,20 @@ describe('home screen', () => {
     expect(within(resolved).getByText('7 de 7 sem humano')).toBeTruthy();
   });
 
+  it('still loads the insights when the sending guards fail', async () => {
+    const fetchMock = stubHome();
+    const respond = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.endsWith('/sending-guards')
+        ? new Response(null, { status: 500 })
+        : respond!(url, init),
+    );
+
+    renderAt('/');
+
+    expect(await screen.findByText('148')).toBeTruthy();
+  });
+
   it('asks the insights for today in the time zone of the sending guards', async () => {
     const fetchMock = stubHome();
 

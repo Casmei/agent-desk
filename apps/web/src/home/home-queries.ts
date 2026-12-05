@@ -20,10 +20,14 @@ export function useHomeInsights(period: Period) {
   const sendingGuards = useSendingGuardSettingsGet(connectionId, {
     query: { enabled: connectionId !== '' },
   });
-  // Without a connection there are no sending guards; the browser's zone is the best guess.
+  // Without a connection, or when its sending guards fail to load, the browser's zone is the best guess.
+  const sendingGuardsUnavailable =
+    connections.isError ||
+    connections.data?.length === 0 ||
+    sendingGuards.isError;
   const timeZone =
     sendingGuards.data?.timeZone ??
-    (connections.data?.length === 0
+    (sendingGuardsUnavailable
       ? Intl.DateTimeFormat().resolvedOptions().timeZone
       : undefined);
 
