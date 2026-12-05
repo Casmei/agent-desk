@@ -12,12 +12,11 @@ A tela Início **não é um painel de operação diária**. É um **instrumento 
 
 - Implementar a tela `S0llX` fielmente, como rota `/` do web (hoje `/` redireciona para `/conversations`).
 - Cada número vem da API, calculado a partir dos dados reais do negócio, no período escolhido (Hoje, 7 dias, 30 dias).
-- O que ainda não existe no backend (gasto e tokens) aparece com **dado de exemplo**, marcado na tela e no layout `.pen`, com `TODO` no código.
+- O que o backend não registra aparece **sinalizado** na tela e no layout `.pen`, com `TODO` no código. Depois do PR #117 (M7), gasto e tokens são registrados; sobram o motivo da falha de uma execução e o gasto anterior ao M7.
 
 ## Não objetivos
 
 - As abas do cabeçalho que ainda não existem (Contatos, Agente, Ferramentas, Eventos, Uso, Configurações) **ficam de fora**. O cabeçalho ganha só a aba **Início**, ao lado de **Conversas**.
-- Registrar gasto e tokens no backend (é o contexto `Usage` / `SpendingLimit`, fora desta entrega).
 - Gravar o motivo da falha de uma execução do agente.
 - Exportar ou compartilhar o relatório.
 
@@ -30,7 +29,7 @@ A tela Início **não é um painel de operação diária**. É um **instrumento 
 
 1. **Um endpoint por módulo** (cada módulo calcula só os próprios indicadores; a tela chama os endpoints em paralelo). Vira ADR.
 2. Abas inexistentes ficam de fora do cabeçalho.
-3. Gasto do agente, limite diário de gasto, tokens do modelo e custo médio por conversa ficam **mockados no front**, com `TODO` e selo "dado de exemplo" na tela e marcação equivalente no `.pen`.
+3. Os dados que não existem ficam **sinalizados na tela e no `.pen`**, com `TODO` no código. Originalmente valia para gasto e tokens (mock no front); com o M7 (PR #117) esses dados passaram a existir e vêm da API (revisão do Claude, depois do merge do #117).
 4. Um PR só, com API e web.
 
 5. **Resolvida pelo agente** = o agente mandou ao menos uma mensagem no período e não houve humano. Envio pausado ou execução descartada sem resposta não contam.
@@ -65,7 +64,9 @@ A janela anterior, usada para comparação, é **a mesma janela recuada 1, 7 ou 
   // conversas com ao menos um handoff do agente começando na janela
   // (HandoffReason exceto human_takeover)
   "humanTakeovers": 5,
-  // conversas em que o comerciante assumiu (human_takeover) na janela; não é falha do agente
+  // conversas em que o comerciante assumiu (human_takeover) na janela; não é falha do agente.
+  // Coerente com a ADR 0035 (human takeover event): HumanTakeover emite ConversationTakenOver,
+  // não ConversationHandedOff, então "handoff" na tela = só agente ou sistema.
   "handoffsByReason": [{ "reason": "customer_asked_for_human", "count": 8 }],
   // uma linha por motivo de HandoffReason (inclui human_takeover) com count > 0, em ordem decrescente
   "messagesByInterval": [
@@ -101,6 +102,25 @@ A janela anterior, usada para comparação, é **a mesma janela recuada 1, 7 ou 
 - A tela mostra o detalhe dos descartes como os dois motivos mais frequentes, por extenso (ex.: "nova mensagem, humano assumiu").
 - O detalhe de "Falharam" (no design, "erro do provedor de modelo") **não existe no banco**: a tela mostra só a contagem e um selo "motivo não registrado" com `TODO`.
 
+### `GET /usages/insights?from&to` — módulo `usage`
+
+```jsonc
+{
+  "costMicroUsd": 3420000,
+  // soma de usages.cost_micro_usd com created_at na janela
+  "promptTokens": 1500000,
+  "completionTokens": 300000,
+  "conversationsWithUsage": 148,
+  // conversas distintas com usage na janela; custo médio por conversa = cost / esse número
+  "recordedSince": "2026-12-04T13:00:00Z"
+  // created_at do primeiro usage do negócio (null se nunca houve)
+}
+```
+
+- Se `recordedSince` for posterior a `from` (o gasto só passou a ser registrado no M7), os números de gasto da tela ganham o aviso **"gasto registrado desde {data}"**, para o total de 30 dias não parecer completo sem ser. Com `recordedSince = null`, mostram "—" e "ainda sem gasto registrado".
+- **KPI "Gasto do agente":** valor = `costMicroUsd` em US$ (2 casas). Subtítulo em **Hoje**: "de US$ X por dia", com X = soma de `spendingLimitPerDayMicroUsd` dos agentes que têm limite, vinda de `GET /agents`, que já existe. Sem nenhum limite: "sem limite diário". Em 7 e 30 dias: "em 7 dias" ou "em 30 dias". **(decisão do Claude)**
+- **Card "Travas de envio":** "Tokens do modelo" = `promptTokens + completionTokens`, abreviado ("1,8 mi"). "Custo médio por conversa" = `costMicroUsd / conversationsWithUsage`.
+
 ### `GET /channel-connections/{id}/sending-guards` (existente) — módulo `sending-guards`
 
 Ganha o campo `sentToday: number`, contado com `CountAgentMessagesSince` desde o início do dia no fuso da configuração (lógica que `CheckSendingGuards` já usa). O card "Travas de envio" mostra `sentToday` de `dailyLimit`, a barra de progresso e "Pausa dos envios: Ligada/Desligada". Esse card **não muda com o período**: ele mostra sempre "hoje", e o título deixa isso claro. A conexão é a mesma que o `ConnectionStatus` do cabeçalho já usa.
@@ -116,34 +136,38 @@ Rota `/` (`apps/web/src/routes/_app/index.tsx`) deixa de redirecionar e renderiz
 | KPI Conversas | `conversations.insights` |
 | KPI Respondidas pelo agente | `conversations.insights` |
 | KPI Foram para humano | `conversations.insights` |
-| KPI Gasto do agente | **Mock** (US$ 3,42 de US$ 10,00 por dia) + selo + `TODO` |
+| KPI Gasto do agente | `usages.insights` + limite diário dos agentes (`GET /agents`) |
 | Mensagens por hora/dia (barras agrupadas: Contato, Agente, Humano) | `messagesByInterval`, com barras em `div` e Tailwind, sem biblioteca de gráficos |
 | Precisam de você | `awaitingHuman`. Clicar num item abre `/conversations/{id}`. "Abrir conversas com humano" leva à lista filtrada por dono humano, se o filtro `owner` já existir na rota. |
 | Por que foram para humano | `handoffsByReason`, com rótulos pt-BR dos motivos (glossário) |
 | Execuções do agente | `agent-runs.insights` |
 | Travas de envio: envios e pausa | `sending-guards` |
-| Travas de envio: tokens do modelo e custo médio por conversa | **Mock** + selo + `TODO` |
+| Travas de envio: tokens do modelo e custo médio por conversa | `usages.insights` |
 
 - Rótulos de títulos mudam com o período: "Conversas hoje", "Conversas em 7 dias", "Conversas em 30 dias"; "Mensagens por hora" (Hoje) ou "Mensagens por dia".
-- **Selo de dado de exemplo:** um badge discreto ("exemplo", com tooltip "Dado de exemplo: o gasto ainda não é registrado") ao lado do rótulo de cada número mockado. Os valores mockados ficam num único objeto no front, com `// TODO: replace with Usage data when spending is recorded`.
-- **Estados:** cada card carrega e falha sozinho (skeleton e mensagem curta), porque são três requisições independentes. Com zero dados (negócio novo), os cards mostram zeros e um texto vazio claro, nunca um gráfico quebrado.
+- **Sinalização de dado faltante:** um badge discreto ao lado do rótulo, com tooltip explicando. São dois casos:
+  - o detalhe de "Falharam" ("motivo não registrado"), com `TODO` no código;
+  - os números de gasto quando `recordedSince > from` ("gasto registrado desde {data}").
+- **Rótulos dos motivos** (handoff e descarte) incluem os novos do M7: `spending_limit_reached` ("Limite de gasto atingido") e `message_blocked` ("Resposta bloqueada pela lista negra").
+- **Estados:** cada card carrega e falha sozinho (skeleton e mensagem curta), porque são quatro requisições independentes. Com zero dados (negócio novo), os cards mostram zeros e um texto vazio claro, nunca um gráfico quebrado.
+- **Ordem de carga:** travas de envio primeiro (fornecem o fuso); depois conversas, execuções e gasto em paralelo.
 - **Responsivo:** no desktop, segue o design (1600 px). Abaixo de `lg`, os cards empilham em uma coluna, e a linha de KPIs vira grade 2×2.
 - **Cliente gerado:** regenerar o `openapi.json` e o Orval (veja a memória sobre `prettier --ignore-path`).
 
 ## Layout (.pen)
 
-No nó `S0llX`, cada número mockado (Gasto do agente, Tokens do modelo, Custo médio por conversa) e o detalhe de "Falharam" ganham a mesma marcação "exemplo"/"motivo não registrado" usada na tela, para o design e o código dizerem a mesma coisa.
+No nó `S0llX`, o detalhe de "Falharam" ganha a marcação "motivo não registrado", e os números de gasto ganham o exemplo do aviso "gasto registrado desde {data}". Assim, o design e o código dizem a mesma coisa.
 
 ## Testes (TDD)
 
-- **Integração (Postgres real)** para cada consulta nova nos repositórios: janela e janela anterior, agrupamento por hora/dia com fuso (incluindo horas vazias), contagem de handoffs por motivo, regra de `awaitingHuman` (posse humana atual + última mensagem do contato), contagem de execuções por status, e isolamento por `businessId`.
+- **Integração (Postgres real)** para cada consulta nova nos repositórios: janela e janela anterior, agrupamento por hora/dia com fuso (incluindo horas vazias), contagem de handoffs por motivo, regra de `awaitingHuman` (posse humana atual + última mensagem do contato), contagem de execuções por status, soma de gasto, tokens e conversas com gasto e `recordedSince`, e isolamento por `businessId`.
 - **Unitários** dos casos de uso com stub inline da porta, só onde há regra além de repassar.
 - **e2e/controller:** validação dos parâmetros (`from` depois de `to`, `timeZone` inválido e `interval` inválido dão 400).
-- **Web (Vitest + Testing Library):** cálculo da janela por período e fuso, rótulos por período, delta e taxa (incluindo divisão por zero), presença do selo nos mocks e troca de período pela URL.
+- **Web (Vitest + Testing Library):** cálculo da janela por período e fuso, rótulos por período, delta e taxa (incluindo divisão por zero), sinalização de dado faltante (falha sem motivo, gasto parcial) e troca de período pela URL.
 
 ## Documentos no mesmo PR
 
-- **Glossário:** "Indicadores das conversas" (`ConversationInsights`), "Indicadores das execuções do agente" (`AgentRunInsights`), "Aguardando humano" (`awaitingHuman`), "Envios de hoje" (`sentToday`).
+- **Glossário:** "Indicadores das conversas" (`ConversationInsights`), "Indicadores das execuções do agente" (`AgentRunInsights`), "Indicadores de gasto" (`UsageInsights`), "Aguardando humano" (`awaitingHuman`), "Envios de hoje" (`sentToday`).
 - **ADR nova:** indicadores por módulo, com um endpoint por módulo e a tela compondo; registrar a alternativa do módulo agregador e por que ela foi descartada.
 - `documents/mvp/milestones.md` / `roadmap.md`: registrar a entrega.
 
