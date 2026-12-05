@@ -1,4 +1,18 @@
-import type { AgentRun } from '../domain/agent-run.entity.js';
+import type {
+  AgentRun,
+  AgentRunDiscardReason,
+} from '../domain/agent-run.entity.js';
+
+/** How the runs started in a time window ended, for the home screen. */
+export interface AgentRunInsights {
+  /** Finished runs; running ones are left out. */
+  total: number;
+  completed: number;
+  discarded: number;
+  failed: number;
+  /** Most frequent first. */
+  discardsByReason: { reason: AgentRunDiscardReason; count: number }[];
+}
 
 export abstract class AgentRunPort {
   abstract lastOf(
@@ -26,4 +40,10 @@ export abstract class AgentRunPort {
     conversationId: string,
     since: Date,
   ): Promise<AgentRun[]>;
+  /** How the runs started in `[from, to)` ended. */
+  abstract insights(
+    businessId: string,
+    from: Date,
+    to: Date,
+  ): Promise<AgentRunInsights>;
 }

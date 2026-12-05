@@ -277,6 +277,9 @@ function executeWith({
       completedRunsAsked.push({ conversationId, since });
       return completedRuns;
     },
+    insights: async () => {
+      throw new Error('not used');
+    },
   };
   const deliverAgentReply = {
     execute: async (delivery: {

@@ -232,4 +232,69 @@ describe('AgentRunRepository', () => {
 
     expect(listed.map((run) => run.id)).toEqual([completed.id]);
   });
+
+  describe('insights', () => {
+    const from = new Date('2026-11-20T03:00:00Z');
+    const to = new Date('2026-11-21T03:00:00Z');
+
+    async function aRunStartedAt(
+      startedAt: string,
+      end?: (run: AgentRun) => AgentRun,
+    ) {
+      const run = new AgentRun({
+        ...aRun(new Date(startedAt)),
+        startedAt: new Date(startedAt),
+      });
+      await repository.startIfIdle(run);
+      if (end) await repository.finish(end(run));
+    }
+
+    it('counts finished runs of the window by status and discards by reason', async () => {
+      await aRunStartedAt('2026-11-20T10:00:00Z', (run) => run.complete());
+      await aRunStartedAt('2026-11-20T10:05:00Z', (run) => run.complete());
+      await aRunStartedAt('2026-11-20T10:10:00Z', (run) => run.fail());
+      await aRunStartedAt('2026-11-20T10:15:00Z', (run) =>
+        run.discard('superseded_by_new_message'),
+      );
+      await aRunStartedAt('2026-11-20T10:20:00Z', (run) =>
+        run.discard('human_takeover'),
+      );
+      await aRunStartedAt('2026-11-19T10:00:00Z', (run) => run.complete());
+      await aRunStartedAt('2026-11-20T11:00:00Z');
+
+      const insights = await repository.insights(businessId, from, to);
+
+      expect(insights).toMatchObject({
+        total: 5,
+        completed: 2,
+        discarded: 2,
+        failed: 1,
+      });
+      expect(insights.discardsByReason).toEqual(
+        expect.arrayContaining([
+          { reason: 'superseded_by_new_message', count: 1 },
+          { reason: 'human_takeover', count: 1 },
+        ]),
+      );
+      expect(insights.discardsByReason).toHaveLength(2);
+    });
+
+    it('ignores other businesses', async () => {
+      await aRunStartedAt('2026-11-20T10:00:00Z', (run) => run.complete());
+
+      expect(
+        await repository.insights(
+          '00000000-0000-7000-8000-00000000b002',
+          from,
+          to,
+        ),
+      ).toEqual({
+        total: 0,
+        completed: 0,
+        discarded: 0,
+        failed: 0,
+        discardsByReason: [],
+      });
+    });
+  });
 });

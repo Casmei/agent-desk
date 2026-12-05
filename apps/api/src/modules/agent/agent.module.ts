@@ -45,6 +45,8 @@ import { FindAgentForNewConversations } from './application/find-agent-for-new-c
 import { ListAgents } from './application/list-agents.use-case.js';
 import { UpdateAgent } from './application/update-agent.use-case.js';
 import { AgentRepository } from './infrastructure/agent.repository.js';
+import { AgentRunsController } from './interface/agent-runs.controller.js';
+import { GetAgentRunInsights } from './application/get-agent-run-insights.use-case.js';
 import { AgentsController } from './interface/agents.controller.js';
 import { LlmProvider } from './application/llm-provider.port.js';
 import { OpenRouterLlmProvider } from './infrastructure/openrouter/openrouter.llm-provider.js';
@@ -62,6 +64,7 @@ import { OpenRouterLlmProvider } from './infrastructure/openrouter/openrouter.ll
   ],
   controllers: [
     AgentsController,
+    AgentRunsController,
     AgentSkillsController,
     AgentToolsController,
     SkillsController,
@@ -70,6 +73,7 @@ import { OpenRouterLlmProvider } from './infrastructure/openrouter/openrouter.ll
     CreateAgent,
     ListAgents,
     UpdateAgent,
+    GetAgentRunInsights,
     FindAgentForNewConversations,
     OpenDebounceWindow,
     CloseDebounceWindow,
