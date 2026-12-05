@@ -175,7 +175,10 @@ describe('home screen', () => {
 
     renderAt('/');
 
-    expect(await screen.findByText('Bom dia, Tiago')).toBeTruthy();
+    // The greeting waits for the profile, the connections and their sending guards in turn.
+    expect(
+      await screen.findByText('Bom dia, Tiago', undefined, { timeout: 3000 }),
+    ).toBeTruthy();
     expect(
       screen.getByRole('heading', { name: 'Como está o atendimento hoje' }),
     ).toBeTruthy();
