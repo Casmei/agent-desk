@@ -155,7 +155,7 @@ A mensagem (`Message`) de uma conversa. Única por conexão e id externo.
 | `sent_at` | `timestamptz` | Hora do envio no canal (na Evolution, o `messageTimestamp`); numa mensagem de saída, a hora em que ela foi criada para envio. Dá a ordem da conversa. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_sent_at_id_idx` (`conversation_id, sent_at desc, id desc`), para a FK da conversa, a leitura das mensagens de uma conversa e o cursor da thread do inbox, e `messages_in_reply_to_message_id_idx`, para a FK da mensagem respondida. A restrição única `messages_id_business_id_unique` (`id, business_id`) é o alvo da FK composta dos anexos.
+Índices: `messages_channel_connection_id_external_id_key` (único), que garante a idempotência e cobre a FK da conexão, e `messages_conversation_id_sent_at_id_idx` (`conversation_id, sent_at desc, id desc`), para a FK da conversa, a leitura das mensagens de uma conversa e o cursor da thread do inbox, e `messages_in_reply_to_message_id_idx`, para a FK da mensagem respondida. A restrição única `messages_id_business_id_unique` (`id, business_id`) é o alvo da FK composta dos anexos. `messages_business_id_sent_at_idx` (`business_id, sent_at`), para os indicadores do negócio numa janela (ADR 0036).
 
 ### `attachments` (módulo `conversations`, [ADR 0031](decisions/0031-message-attachments.md))
 
@@ -272,7 +272,7 @@ A execução do agente (`AgentRun`): um ciclo do agente sobre um lote de mensage
 | `discard_reason` | `text`, anulável | Motivo do descarte (`AgentRunDiscarded`), da lista do glossário (por exemplo `human_takeover`, `spending_limit_reached` ou `message_blocked`). Preenchido se, e só se, `status = 'discarded'`. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
-Índices: `agent_runs_conversation_id_key` (único parcial, `where status = 'running'`), que garante uma execução rodando por conversa; `agent_runs_conversation_id_idx` (`conversation_id`, `started_at`), para a FK e a busca da última execução; e `agent_runs_agent_id_idx`, para a FK do agente. Restrição: `agent_runs_status_discard_reason_check`, que amarra o motivo ao status `discarded`.
+Índices: `agent_runs_conversation_id_key` (único parcial, `where status = 'running'`), que garante uma execução rodando por conversa; `agent_runs_conversation_id_idx` (`conversation_id`, `started_at`), para a FK e a busca da última execução; e `agent_runs_agent_id_idx`, para a FK do agente. Restrição: `agent_runs_status_discard_reason_check`, que amarra o motivo ao status `discarded`. `agent_runs_business_id_started_at_idx` (`business_id, started_at`), para os indicadores das execuções numa janela (ADR 0036).
 
 ### `tools` (módulo `tools`, M4.1)
 
@@ -343,7 +343,7 @@ O gasto (`Usage`): uma linha por chamada ao modelo, gravada logo depois da chama
 | `cost_micro_usd` | `bigint` | Custo em micro-dólares. Zero quando o provedor não informa. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. `created_at` define o dia do gasto. |
 
-Índices: `usages_agent_run_id_idx` e `usages_conversation_id_idx`, para as FKs e a soma da conversa, e `usages_agent_id_created_at_idx`, para a FK do agente e a soma do dia.
+Índices: `usages_agent_run_id_idx` e `usages_conversation_id_idx`, para as FKs e a soma da conversa, e `usages_agent_id_created_at_idx`, para a FK do agente e a soma do dia. `usages_business_id_created_at_idx` (`business_id, created_at`), para os indicadores de gasto numa janela (ADR 0036).
 
 ### `forbidden_terms` (módulo `content-guard`, M7.5)
 

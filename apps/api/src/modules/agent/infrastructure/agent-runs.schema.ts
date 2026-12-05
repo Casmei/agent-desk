@@ -47,6 +47,10 @@ export const agentRuns = pgTable(
       foreignColumns: [agents.id, agents.businessId],
     }),
     index('agent_runs_business_id_idx').on(table.businessId),
+    index('agent_runs_business_id_started_at_idx').on(
+      table.businessId,
+      table.startedAt,
+    ),
     unique('agent_runs_id_business_id_unique').on(table.id, table.businessId),
     uniqueIndex('agent_runs_conversation_id_key')
       .on(table.conversationId)

@@ -260,6 +260,13 @@
       "when": 1796434218784,
       "tag": "0036_create_forbidden_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796438874706,
+      "tag": "0037_add_insights_window_indexes",
+      "breakpoints": true
     }
   ]
 }
