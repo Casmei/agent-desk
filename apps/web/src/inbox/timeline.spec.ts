@@ -28,16 +28,22 @@ function aMessage(
 const ownerships: ConversationOwnershipResponseDto[] = [
   {
     owner: { type: 'agent', agentId },
+    reason: 'conversation_started',
+    summary: null,
     startedAt: '2026-11-29T14:00:00-03:00',
     endedAt: '2026-11-29T14:28:00-03:00',
   },
   {
     owner: { type: 'human' },
+    reason: 'human_takeover',
+    summary: null,
     startedAt: '2026-11-29T14:28:00-03:00',
     endedAt: '2026-11-29T14:33:00-03:00',
   },
   {
     owner: { type: 'agent', agentId },
+    reason: 'release',
+    summary: null,
     startedAt: '2026-11-29T14:33:00-03:00',
     endedAt: null,
   },

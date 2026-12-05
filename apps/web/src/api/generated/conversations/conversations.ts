@@ -22,11 +22,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ConversationInsightsResponseDto,
   ConversationListPageResponseDto,
   ConversationMessagePageResponseDto,
   ConversationMessagesListParams,
   ConversationOwnershipResponseDto,
   ConversationSummaryResponseDto,
+  ConversationsInsightsParams,
   ConversationsListParams,
   MessageResponseDto,
   ReleasedConversationResponseDto,
@@ -266,6 +268,190 @@ export function useConversationsList<
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
   const queryOptions = getConversationsListQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getConversationsInsightsUrl = (
+  params: ConversationsInsightsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/conversations/insights?${stringifiedParams}`
+    : `/conversations/insights`;
+};
+
+/**
+ * @summary Indicadores do atendimento numa janela de tempo, para a tela Início
+ */
+export const conversationsInsights = async (
+  params: ConversationsInsightsParams,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<ConversationInsightsResponseDto> => {
+  return httpClient<ConversationInsightsResponseDto>(
+    getConversationsInsightsUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export const getConversationsInsightsQueryKey = (
+  params?: ConversationsInsightsParams,
+) => {
+  return [`/conversations/insights`, ...(params ? [params] : [])] as const;
+};
+
+export const getConversationsInsightsQueryOptions = <
+  TData = Awaited<ReturnType<typeof conversationsInsights>>,
+  TError = void,
+>(
+  params: ConversationsInsightsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof conversationsInsights>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getConversationsInsightsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof conversationsInsights>>
+  > = ({ signal }) =>
+    conversationsInsights(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof conversationsInsights>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ConversationsInsightsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof conversationsInsights>>
+>;
+export type ConversationsInsightsQueryError = void;
+
+/** @summary Indicadores do atendimento numa janela de tempo, para a tela Início */
+export function useConversationsInsights<
+  TData = Awaited<ReturnType<typeof conversationsInsights>>,
+  TError = void,
+>(
+  params: ConversationsInsightsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof conversationsInsights>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof conversationsInsights>>,
+          TError,
+          Awaited<ReturnType<typeof conversationsInsights>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Indicadores do atendimento numa janela de tempo, para a tela Início */
+export function useConversationsInsights<
+  TData = Awaited<ReturnType<typeof conversationsInsights>>,
+  TError = void,
+>(
+  params: ConversationsInsightsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof conversationsInsights>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof conversationsInsights>>,
+          TError,
+          Awaited<ReturnType<typeof conversationsInsights>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Indicadores do atendimento numa janela de tempo, para a tela Início */
+export function useConversationsInsights<
+  TData = Awaited<ReturnType<typeof conversationsInsights>>,
+  TError = void,
+>(
+  params: ConversationsInsightsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof conversationsInsights>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Indicadores do atendimento numa janela de tempo, para a tela Início */
+export function useConversationsInsights<
+  TData = Awaited<ReturnType<typeof conversationsInsights>>,
+  TError = void,
+>(
+  params: ConversationsInsightsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof conversationsInsights>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getConversationsInsightsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,

@@ -46,6 +46,7 @@ Regras:
 - Com o limite da conversa atingido, devolver a conversa ao agente faz a próxima execução voltar para humano. Para o agente responder de novo, é preciso subir ou limpar o limite.
 - `SpendingLimitReached` é um evento só, com `scope` igual a `conversation` ou `agent_daily`.
 - O limite por conversa é a última barreira contra o spam que interrompe toda execução.
+- **Indicadores de gasto** (`UsageInsights`, `GET /usages/insights`): somam, numa janela, o custo, os tokens e as conversas com gasto, e dizem desde quando o gasto do negócio é registrado (veja a ADR 0036).
 
 ## Eventos que emite / consome
 

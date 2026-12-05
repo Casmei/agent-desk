@@ -90,6 +90,7 @@ Regras:
 - **Simulação de digitação:** antes de enviar cada mensagem, mostra "digitando…" (se o conector suporta) e espera um tempo proporcional ao tamanho da mensagem.
 - **Ordem do envio automático:** lista negra, travas de envio e simulação de digitação, com o dono da conversa verificado logo antes de enviar.
 - Quando a execução falha (erro do provedor de modelo, por exemplo), a falha é registrada, `AgentRunFailed` é emitido e a conversa passa para humano (`agent_run_failed`).
+- **Indicadores das execuções** (`AgentRunInsights`, `GET /agent-runs/insights`): contam, numa janela, as execuções terminadas por status e os descartes por motivo. A execução não guarda o motivo da falha (veja a ADR 0036).
 
 ## Eventos que emite / consome
 
