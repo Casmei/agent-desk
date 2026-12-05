@@ -1,21 +1,29 @@
+import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
 import type { ConversationInsightsResponseDto } from '@/api/generated/model';
+import {
+  type ChartConfig,
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+} from '@/components/ui/chart';
 import { cn } from '@/lib/utils';
+import { chartRows } from './chart-rows';
 import {
   CardError,
   CardSkeleton,
   InsightCard,
   type QueryState,
 } from './insight-card';
-import { dayMonth, hourIn, PERIOD_LABELS } from './insight-labels';
+import { PERIOD_LABELS } from './insight-labels';
 import type { Period } from './period-window';
 
-const SERIES = [
-  { key: 'contact', label: 'Contato', color: 'bg-zinc-300' },
-  { key: 'agent', label: 'Agente', color: 'bg-blue-600' },
-  { key: 'human', label: 'Humano', color: 'bg-amber-500' },
-] as const;
-
-const PLOT_HEIGHT = 200;
+const chartConfig = {
+  contact: { label: 'Contato', color: '#D4D4D8' },
+  agent: { label: 'Agente', color: '#2563EB' },
+  human: { label: 'Humano', color: '#F59E0B' },
+} satisfies ChartConfig;
 
 export function MessagesChart({
   period,
@@ -29,97 +37,64 @@ export function MessagesChart({
   className?: string;
 }) {
   const intervals = query.data?.messagesByInterval;
-  const highest = Math.max(
-    1,
-    ...(intervals ?? []).flatMap((entry) => [
-      entry.contact,
-      entry.agent,
-      entry.human,
-    ]),
-  );
-  const empty = intervals?.every(
-    (entry) => entry.contact + entry.agent + entry.human === 0,
-  );
-  // With many columns, every other label keeps them from overlapping.
-  const labelEvery = (intervals?.length ?? 0) > 16 ? 2 : 1;
+  const rows =
+    intervals && timeZone ? chartRows(intervals, period, timeZone) : undefined;
+  const empty = rows?.every((row) => row.contact + row.agent + row.human === 0);
 
   return (
     <InsightCard
       title={PERIOD_LABELS[period].chart}
       subtitle="Recebidas dos contatos e enviadas pelo agente e por humanos"
       className={cn('gap-4', className)}
-      aside={
-        <div className="hidden items-center gap-3.5 sm:flex">
-          {SERIES.map((series) => (
-            <span
-              key={series.key}
-              className="flex items-center gap-1.5 text-xs font-medium text-zinc-600"
-            >
-              <span className={cn('size-2 rounded-[2px]', series.color)} />
-              {series.label}
-            </span>
-          ))}
-        </div>
-      }
     >
       {query.isError ? (
         <CardError />
-      ) : !intervals || !timeZone ? (
+      ) : !rows ? (
         <CardSkeleton className="h-[226px] w-full" />
       ) : (
-        <div className="relative flex min-h-0 flex-1 items-end gap-1 sm:gap-2.5">
+        <div className="relative min-h-0 flex-1">
           {empty && (
-            <p className="absolute inset-x-0 top-1/3 text-center text-xs text-zinc-400">
+            <p className="absolute inset-x-0 top-1/3 z-10 text-center text-xs text-zinc-400">
               Nenhuma mensagem no período.
             </p>
           )}
-          {intervals.map((entry, index) => {
-            const startsAt = new Date(entry.startsAt);
-            const label =
-              period === 'today'
-                ? `${hourIn(startsAt, timeZone)}h`
-                : dayMonth(startsAt, timeZone);
-            return (
-              <div
-                key={entry.startsAt}
-                className="flex min-w-0 flex-1 flex-col items-center gap-2"
-              >
-                <div
-                  className="flex items-end gap-px sm:gap-[3px]"
-                  style={{ height: PLOT_HEIGHT }}
-                  role="img"
-                  aria-label={`${label}: ${entry.contact} do contato, ${entry.agent} do agente, ${entry.human} de humanos`}
-                >
-                  {SERIES.map((series) => {
-                    const value = entry[series.key];
-                    return (
-                      <div
-                        key={series.key}
-                        className={cn(
-                          'w-1 rounded-t-[2px] sm:w-1.5 lg:w-2',
-                          series.color,
-                        )}
-                        style={{
-                          height:
-                            value === 0
-                              ? 0
-                              : Math.max(2, (value / highest) * PLOT_HEIGHT),
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-                <span
-                  className={cn(
-                    'text-[11px] font-medium whitespace-nowrap text-zinc-400 tabular-nums',
-                    index % labelEvery !== 0 && 'invisible',
-                  )}
-                >
-                  {label}
-                </span>
-              </div>
-            );
-          })}
+          <ChartContainer
+            config={chartConfig}
+            className="aspect-auto h-full min-h-[226px] w-full"
+          >
+            <BarChart accessibilityLayer data={rows} barGap={3}>
+              <CartesianGrid vertical={false} stroke="#F4F4F5" />
+              <XAxis
+                dataKey="label"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                minTickGap={8}
+                tick={{ fill: '#A1A1AA', fontSize: 11, fontWeight: 500 }}
+              />
+              <ChartTooltip
+                cursor={{ fill: '#F4F4F5' }}
+                content={<ChartTooltipContent />}
+              />
+              <ChartLegend
+                verticalAlign="top"
+                align="right"
+                itemSorter={null}
+                content={
+                  <ChartLegendContent className="justify-end pt-0 pb-3" />
+                }
+              />
+              {(['contact', 'agent', 'human'] as const).map((key) => (
+                <Bar
+                  key={key}
+                  dataKey={key}
+                  fill={`var(--color-${key})`}
+                  radius={[2, 2, 0, 0]}
+                  barSize={8}
+                />
+              ))}
+            </BarChart>
+          </ChartContainer>
         </div>
       )}
     </InsightCard>

@@ -137,7 +137,7 @@ Rota `/` (`apps/web/src/routes/_app/index.tsx`) deixa de redirecionar e renderiz
 | KPI Respondidas pelo agente | `conversations.insights` |
 | KPI Foram para humano | `conversations.insights` |
 | KPI Gasto do agente | `usages.insights` + limite diário dos agentes (`GET /agents`) |
-| Mensagens por hora/dia (barras agrupadas: Contato, Agente, Humano) | `messagesByInterval`, com barras em `div` e Tailwind, sem biblioteca de gráficos |
+| Mensagens por hora/dia (barras agrupadas: Contato, Agente, Humano) | `messagesByInterval`, com o Chart do shadcn (Recharts) e dica com os valores (ADR 0037; antes, barras em `div`) |
 | Precisam de você | `awaitingHuman`. Clicar num item abre `/conversations/{id}`. "Abrir conversas com humano" leva à lista filtrada por dono humano, se o filtro `owner` já existir na rota. |
 | Por que foram para humano | `handoffsByReason`, com rótulos pt-BR dos motivos (glossário) |
 | Execuções do agente | `agent-runs.insights` |

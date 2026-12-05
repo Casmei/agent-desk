@@ -141,7 +141,7 @@ Todos, menos `conversation_started` e `release`, são motivos de handoff (`Hando
 ### Status da execução (`AgentRunStatus`)
 
 - `running`: a execução está rodando. No máximo uma por conversa.
-- `completed`: o modelo respondeu.
+- `completed`: o modelo respondeu e a resposta foi entregue ao contato. Na tela Início aparece como "Respostas enviadas": cada uma é uma resposta, que pode ter várias mensagens, e não um contato atendido.
 - `failed`: a execução falhou (erro ou recusa do provedor de modelo, agente sem credencial) ou ficou presa por mais de 5 minutos.
 - `discarded`: a execução terminou sem enviar a resposta (`AgentRunDiscarded`), com o motivo guardado.
 
