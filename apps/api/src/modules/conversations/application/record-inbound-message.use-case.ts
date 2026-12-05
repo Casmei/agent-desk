@@ -54,10 +54,10 @@ export class RecordInboundMessage {
     );
     // The takeover comes before the message: a retried webhook finds the message
     // already recorded, takes it for an echo, and would never hand the conversation over.
-    const ownerType =
-      input.author === 'human'
-        ? await this.takeOver(conversation)
-        : conversation.owner.type;
+    const isOwnMessage = input.author === 'human';
+    const ownerType = isOwnMessage
+      ? await this.takeOver(conversation)
+      : conversation.owner.type;
     const received = {
       businessId: input.businessId,
       channelConnectionId: input.connectionId,
@@ -74,9 +74,7 @@ export class RecordInboundMessage {
       sentAt: input.sentAt,
     };
     const isNew = await this.messages.addIfAbsent(
-      input.author === 'human'
-        ? Message.receiveOwn(received)
-        : Message.receive(received),
+      isOwnMessage ? Message.receiveOwn(received) : Message.receive(received),
     );
     if (isNew)
       await this.conversations.touch(
