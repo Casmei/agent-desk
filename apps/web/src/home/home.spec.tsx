@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   AgentRunInsightsResponseDto,
@@ -280,6 +280,7 @@ describe('home screen', () => {
       name: 'Execuções do agente',
     });
     expect(await within(runs).findByText('motivo não registrado')).toBeTruthy();
+    expect(within(runs).getByText('Respostas enviadas')).toBeTruthy();
     expect(
       within(runs).getByText('nova mensagem, humano assumiu'),
     ).toBeTruthy();
@@ -350,5 +351,37 @@ describe('home screen', () => {
     expect(await within(reasons).findByText('19 handoffs hoje')).toBeTruthy();
     expect(within(reasons).getByText('Você assumiu')).toBeTruthy();
     expect(within(reasons).getByText('Cliente pediu humano')).toBeTruthy();
+  });
+
+  it('tells the share of a handoff reason on hover', async () => {
+    stubHome();
+
+    renderAt('/');
+
+    const reasons = await screen.findByRole('region', {
+      name: 'Por que foram para humano',
+    });
+    fireEvent.focus(
+      await within(reasons).findByRole('img', { name: 'Cliente pediu humano' }),
+    );
+    expect((await screen.findByRole('tooltip')).textContent).toContain(
+      '8 de 19 handoffs (42%)',
+    );
+  });
+
+  it('tells how many runs sent a reply on hover', async () => {
+    stubHome();
+
+    renderAt('/');
+
+    const runs = await screen.findByRole('region', {
+      name: 'Execuções do agente',
+    });
+    fireEvent.focus(
+      await within(runs).findByRole('img', { name: 'Respostas enviadas' }),
+    );
+    expect((await screen.findByRole('tooltip')).textContent).toContain(
+      'Respostas enviadas: 171 (81%)',
+    );
   });
 });

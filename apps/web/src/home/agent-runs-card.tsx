@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { AgentRunInsightsResponseDto } from '@/api/generated/model';
 import { cn } from '@/lib/utils';
 import {
+  BarTooltip,
   CardError,
   CardSkeleton,
   InsightCard,
@@ -25,9 +26,13 @@ export function AgentRunsCard({
   const runs = query.data;
   const segments = runs
     ? [
-        { key: 'completed', count: runs.completed, color: 'bg-blue-600' },
-        { key: 'discarded', count: runs.discarded, color: 'bg-zinc-400' },
-        { key: 'failed', count: runs.failed, color: 'bg-red-600' },
+        {
+          label: 'Respostas enviadas',
+          count: runs.completed,
+          color: 'bg-blue-600',
+        },
+        { label: 'Descartadas', count: runs.discarded, color: 'bg-zinc-400' },
+        { label: 'Falharam', count: runs.failed, color: 'bg-red-600' },
       ].filter((segment) => segment.count > 0)
     : [];
 
@@ -47,8 +52,10 @@ export function AgentRunsCard({
         <>
           <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-[5px] bg-zinc-100">
             {segments.map((segment) => (
-              <div
-                key={segment.key}
+              <BarTooltip
+                key={segment.label}
+                label={segment.label}
+                detail={`${segment.label}: ${segment.count} (${percent(segment.count, runs.total)})`}
                 className={segment.color}
                 style={{ flexGrow: segment.count }}
               />
@@ -56,7 +63,7 @@ export function AgentRunsCard({
           </div>
           <RunRow
             color="bg-blue-600"
-            label="Concluídas"
+            label="Respostas enviadas"
             detail={percent(runs.completed, runs.total)}
             value={runs.completed}
           />

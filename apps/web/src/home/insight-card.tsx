@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { type CSSProperties, useId, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import {
   Tooltip,
@@ -65,6 +65,37 @@ export function MissingDataBadge({
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-64">{explanation}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** A bar or a segment that tells its value on hover or focus. */
+export function BarTooltip({
+  label,
+  detail,
+  className,
+  style,
+}: {
+  label: string;
+  detail: string;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div
+          role="img"
+          aria-label={label}
+          tabIndex={0}
+          className={cn(
+            'outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            className,
+          )}
+          style={style}
+        />
+      </TooltipTrigger>
+      <TooltipContent>{detail}</TooltipContent>
     </Tooltip>
   );
 }
