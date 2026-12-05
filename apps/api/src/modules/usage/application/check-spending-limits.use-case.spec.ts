@@ -37,6 +37,9 @@ function checkWith({
       agentCostAsked.push(since);
       return agentCostToday;
     },
+    insights: async () => {
+      throw new Error('not used');
+    },
   };
   const getConversationDestination = {
     execute: async () => ({

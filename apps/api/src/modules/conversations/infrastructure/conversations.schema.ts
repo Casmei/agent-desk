@@ -179,6 +179,11 @@ export const messages = pgTable(
     }),
     unique('messages_id_business_id_unique').on(table.id, table.businessId),
     index('messages_business_id_idx').on(table.businessId),
+    // Counts the messages of a business in a time window (home screen insights).
+    index('messages_business_id_sent_at_idx').on(
+      table.businessId,
+      table.sentAt,
+    ),
     uniqueIndex('messages_channel_connection_id_external_id_key').on(
       table.channelConnectionId,
       table.externalId,

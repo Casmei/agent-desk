@@ -79,6 +79,7 @@ Regras:
   - As mensagens que chegaram com o humano no comando não são respondidas depois da devolução: só a próxima mensagem do contato abre a `DebounceWindow`.
 - Enquanto o dono da conversa é humano, as mensagens do contato são gravadas normalmente e o agente não age: não abre `DebounceWindow`, não inicia `AgentRun` e não envia nada.
 - No MVP, o dono da conversa é "um agente" ou "humano", e não "o agente", para não impedir vários agentes no futuro.
+- **Indicadores das conversas** (`ConversationInsights`, `GET /conversations/insights`): numa janela e no fuso pedidos, contam as conversas, as resolvidas pelo agente, os handoffs do agente ou do sistema (sem o `HumanTakeover`, que é contado à parte), as mensagens por hora ou dia e o que aguarda um humano agora (veja a ADR 0036).
 
 ## Eventos que emite / consome
 

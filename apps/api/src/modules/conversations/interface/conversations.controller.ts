@@ -23,6 +23,7 @@ import type {
   ConversationSummary,
 } from '../application/conversation.port.js';
 import { GetConversation } from '../application/get-conversation.use-case.js';
+import { GetConversationInsights } from '../application/get-conversation-insights.use-case.js';
 import { ListConversationOwnerships } from '../application/list-conversation-ownerships.use-case.js';
 import { ListConversations } from '../application/list-conversations.use-case.js';
 import { MarkConversationRead } from '../application/mark-conversation-read.use-case.js';
@@ -33,9 +34,14 @@ import {
   ConversationSummaryResponseDto,
   ListConversationsQueryDto,
 } from './conversation.dto.js';
+import {
+  ConversationInsightsQueryDto,
+  ConversationInsightsResponseDto,
+} from './conversation-insights.dto.js';
 import { encodeCursor, positionOf } from './page.dto.js';
 import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
 import { CurrentUserId } from '../../../shared/auth/current-user-id.decorator.js';
+import { windowOf } from '../../../shared/time/time-window.dto.js';
 
 @ApiTags('conversations')
 @ApiSecurity('access-token')
@@ -49,6 +55,7 @@ export class ConversationsController {
     private readonly getConversation: GetConversation,
     private readonly listConversationOwnerships: ListConversationOwnerships,
     private readonly markConversationRead: MarkConversationRead,
+    private readonly getConversationInsights: GetConversationInsights,
   ) {}
 
   @Get()
@@ -77,6 +84,31 @@ export class ConversationsController {
       items: page.items,
       nextCursor: next && encodeCursor({ at: next.lastMessageAt, id: next.id }),
     };
+  }
+
+  @Get('insights')
+  @ApiOperation({
+    summary:
+      'Indicadores do atendimento numa janela de tempo, para a tela Início',
+  })
+  @ApiOkResponse({ type: ConversationInsightsResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Janela, fuso ou agrupamento inválido.',
+  })
+  insights(
+    @CurrentBusiness() businessId: string,
+    @Query() query: ConversationInsightsQueryDto,
+  ): Promise<ConversationInsightsResponseDto> {
+    const window = windowOf(query.from, query.to);
+    const previous = windowOf(query.previousFrom, query.previousTo);
+    return this.getConversationInsights.execute({
+      businessId,
+      ...window,
+      previousFrom: previous.from,
+      previousTo: previous.to,
+      timeZone: query.timeZone,
+      interval: query.interval,
+    });
   }
 
   @Get(':conversationId')

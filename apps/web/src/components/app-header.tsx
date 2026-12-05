@@ -1,6 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { LogOutIcon, MessagesSquareIcon } from 'lucide-react';
+import {
+  LayoutDashboardIcon,
+  LogOutIcon,
+  MessagesSquareIcon,
+} from 'lucide-react';
 import { authLogout } from '@/api/generated/auth/auth';
 import { BrandMark } from '@/components/brand-mark';
 import { ConnectionStatus } from '@/components/connection-status';
@@ -10,6 +14,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+
+const TAB =
+  'flex items-center gap-1.5 rounded-lg px-3 py-[7px] text-[13px] font-medium text-[#52525B] hover:bg-muted';
+const ACTIVE_TAB =
+  'bg-accent font-semibold text-primary outline-1 -outline-offset-1 outline-[#DCE7FD] hover:bg-accent';
 
 export function AppHeader() {
   const navigate = useNavigate();
@@ -27,14 +36,20 @@ export function AppHeader() {
         <BrandMark className="size-7 rounded-lg" />
       </Link>
 
-      <nav aria-label="Principal">
+      <nav aria-label="Principal" className="flex gap-1.5">
+        <Link
+          to="/"
+          activeOptions={{ exact: true, includeSearch: false }}
+          className={TAB}
+          activeProps={{ className: ACTIVE_TAB }}
+        >
+          <LayoutDashboardIcon className="size-4" />
+          Início
+        </Link>
         <Link
           to="/conversations"
-          className="flex items-center gap-1.5 rounded-lg px-3 py-[7px] text-[13px] font-medium text-[#52525B] hover:bg-muted"
-          activeProps={{
-            className:
-              'bg-accent font-semibold text-primary outline-1 -outline-offset-1 outline-[#DCE7FD] hover:bg-accent',
-          }}
+          className={TAB}
+          activeProps={{ className: ACTIVE_TAB }}
         >
           <MessagesSquareIcon className="size-4" />
           Conversas

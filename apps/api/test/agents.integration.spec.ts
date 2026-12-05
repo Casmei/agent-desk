@@ -117,4 +117,30 @@ describe('/agents', () => {
       .send({ name: 'Outro' })
       .expect(404);
   });
+
+  it('returns agent run insights of a window', async () => {
+    const response = await asLoggedInUser(
+      request(server).get('/agent-runs/insights').query({
+        from: '2026-11-20T03:00:00.000Z',
+        to: '2026-11-21T03:00:00.000Z',
+      }),
+    ).expect(200);
+
+    expect(response.body).toEqual({
+      total: 0,
+      completed: 0,
+      discarded: 0,
+      failed: 0,
+      discardsByReason: [],
+    });
+  });
+
+  it('rejects agent run insights when from is not before to', async () => {
+    await asLoggedInUser(
+      request(server).get('/agent-runs/insights').query({
+        from: '2026-11-21T03:00:00.000Z',
+        to: '2026-11-20T03:00:00.000Z',
+      }),
+    ).expect(400);
+  });
 });

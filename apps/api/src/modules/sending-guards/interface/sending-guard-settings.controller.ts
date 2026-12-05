@@ -16,14 +16,16 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { SendingGuardSettingsOutput } from '../application/get-sending-guard-settings.use-case.js';
 import {
-  GetSendingGuardSettings,
-  type SendingGuardSettingsOutput,
-} from '../application/get-sending-guard-settings.use-case.js';
+  GetSendingGuardStatus,
+  type SendingGuardStatusOutput,
+} from '../application/get-sending-guard-status.use-case.js';
 import { UpdateSendingGuardSettings } from '../application/update-sending-guard-settings.use-case.js';
 import { ChannelConnectionNotFoundError } from '../domain/channel-connection-not-found.error.js';
 import {
   SendingGuardSettingsResponseDto,
+  SendingGuardStatusResponseDto,
   UpdateSendingGuardSettingsDto,
 } from './sending-guard-settings.dto.js';
 import { CurrentBusiness } from '../../../shared/auth/current-business.decorator.js';
@@ -36,20 +38,21 @@ import { CurrentBusiness } from '../../../shared/auth/current-business.decorator
 @Controller('channel-connections/:channelConnectionId/sending-guards')
 export class SendingGuardSettingsController {
   constructor(
-    private readonly getSendingGuardSettings: GetSendingGuardSettings,
+    private readonly getSendingGuardStatus: GetSendingGuardStatus,
     private readonly updateSendingGuardSettings: UpdateSendingGuardSettings,
   ) {}
 
   @Get()
   @ApiOperation({
-    summary: 'Lê as travas de envio da conexão (padrões, se nunca alteradas)',
+    summary:
+      'Lê as travas de envio da conexão (padrões, se nunca alteradas) e os envios de hoje',
   })
-  @ApiOkResponse({ type: SendingGuardSettingsResponseDto })
+  @ApiOkResponse({ type: SendingGuardStatusResponseDto })
   get(
     @CurrentBusiness() businessId: string,
     @Param('channelConnectionId', ParseUUIDPipe) channelConnectionId: string,
-  ): Promise<SendingGuardSettingsOutput> {
-    return this.getSendingGuardSettings.execute({
+  ): Promise<SendingGuardStatusOutput> {
+    return this.getSendingGuardStatus.execute({
       businessId,
       channelConnectionId,
     });

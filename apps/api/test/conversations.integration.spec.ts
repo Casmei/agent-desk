@@ -464,4 +464,73 @@ describe('reading conversations', () => {
       },
     ]);
   });
+
+  describe('insights', () => {
+    const window = {
+      from: '2026-11-20T03:00:00.000Z',
+      to: '2026-11-21T03:00:00.000Z',
+      previousFrom: '2026-11-19T03:00:00.000Z',
+      previousTo: '2026-11-20T03:00:00.000Z',
+      timeZone: 'America/Sao_Paulo',
+      interval: 'day',
+    };
+
+    it('returns the insights of the business', async () => {
+      const id = await aConversation({
+        profileName: 'Mariana Souza',
+        texts: ['Quero falar com uma pessoa'],
+        lastMessageAt: '2026-11-20T12:00:00.000Z',
+      });
+
+      const response = await get('/conversations/insights', window).expect(200);
+
+      expect(response.body).toMatchObject({
+        conversations: { current: 1, previous: 0 },
+        resolvedByAgent: 0,
+        handedOff: 0,
+        humanTakeovers: 0,
+        handoffsByReason: [],
+        messagesByInterval: [
+          {
+            startsAt: '2026-11-20T03:00:00.000Z',
+            contact: 1,
+            agent: 0,
+            human: 0,
+          },
+        ],
+        awaitingHuman: {
+          count: 1,
+          oldest: [
+            {
+              conversationId: id,
+              reason: 'conversation_started',
+              contact: { details: { profileName: 'Mariana Souza' } },
+            },
+          ],
+        },
+      });
+    });
+
+    it('rejects insights when from is not before to', async () => {
+      await get('/conversations/insights', {
+        ...window,
+        to: window.from,
+      }).expect(400);
+    });
+
+    it('rejects a previous window longer than the 30-day period', async () => {
+      await get('/conversations/insights', {
+        ...window,
+        previousFrom: '2000-01-01T00:00:00.000Z',
+        interval: 'hour',
+      }).expect(400);
+    });
+
+    it('rejects an invalid time zone', async () => {
+      await get('/conversations/insights', {
+        ...window,
+        timeZone: 'Mars/Olympus',
+      }).expect(400);
+    });
+  });
 });

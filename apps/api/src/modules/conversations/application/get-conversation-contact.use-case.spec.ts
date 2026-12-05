@@ -32,6 +32,9 @@ function getWith(found: Conversation | null) {
     findSummary: async () => null,
     markRead: async () => {},
     ownershipsOf: async () => [],
+    insights: async () => {
+      throw new Error('not used');
+    },
   };
   const contacts: ContactPort = {
     findById: async () => maria,

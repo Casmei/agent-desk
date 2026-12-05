@@ -3,6 +3,7 @@ import type {
   ConversationOwner,
   ConversationOwnership,
   ConversationOwnershipReason,
+  HandoffReason,
 } from '../domain/conversation.entity.js';
 import type { MessageAuthor, MessageStatus } from '../domain/message.entity.js';
 
@@ -52,6 +53,52 @@ export interface ConversationListItem extends ConversationSummary {
 export type ConversationOwnershipEntry = Omit<ConversationOwnership, 'id'> & {
   endedAt: Date | null;
 };
+
+export interface ConversationInsightsQuery {
+  businessId: string;
+  from: Date;
+  to: Date;
+  previousFrom: Date;
+  previousTo: Date;
+  /** The IANA zone whose hours and days group the messages. */
+  timeZone: string;
+  interval: 'hour' | 'day';
+}
+
+/** A conversation whose current owner is a human and whose last message came from the contact. */
+export interface ConversationAwaitingHuman {
+  conversationId: string;
+  contact: ConversationSummary['contact'];
+  reason: ConversationOwnershipReason;
+  /** When the human ownership started. */
+  since: Date;
+}
+
+/** How the service went in a time window, for the home screen. */
+export interface ConversationInsights {
+  /**
+   * Conversations with a contact message in the window and in the previous window, and how many
+   * of the window's a human took over in it: those do not count for or against the agent.
+   */
+  conversations: { current: number; previous: number; takenOver: number };
+  /** Conversations of the window the agent answered with no human ownership starting in it and no human owning them now. */
+  resolvedByAgent: number;
+  /** Conversations the agent or the system handed off in the window; human takeovers are not counted. */
+  handedOff: number;
+  /** Conversations a human took over in the window. */
+  humanTakeovers: number;
+  /** Ownerships started in the window per handoff reason, human takeover included, most frequent first. */
+  handoffsByReason: { reason: HandoffReason; count: number }[];
+  /** One entry per hour or day of the window, empty ones included. */
+  messagesByInterval: {
+    startsAt: Date;
+    contact: number;
+    agent: number;
+    human: number;
+  }[];
+  /** Not bound to the window: what awaits a human right now, the five oldest first. */
+  awaitingHuman: { count: number; oldest: ConversationAwaitingHuman[] };
+}
 
 export abstract class ConversationPort {
   abstract findById(
@@ -106,4 +153,8 @@ export abstract class ConversationPort {
     businessId: string,
     conversationId: string,
   ): Promise<ConversationOwnershipEntry[]>;
+  /** How the service went in the window. */
+  abstract insights(
+    query: ConversationInsightsQuery,
+  ): Promise<ConversationInsights>;
 }

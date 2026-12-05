@@ -32,6 +32,7 @@ describe('GET /docs-json', () => {
 
   it('describes every route', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
+      '/agent-runs/insights',
       '/agents',
       '/agents/{agentId}',
       '/agents/{agentId}/skills',
@@ -48,6 +49,7 @@ describe('GET /docs-json', () => {
       '/channel-connections/{channelConnectionId}/sending-guards',
       '/channel-connections/{id}/status',
       '/conversations',
+      '/conversations/insights',
       '/conversations/{conversationId}',
       '/conversations/{conversationId}/messages',
       '/conversations/{conversationId}/ownerships',
@@ -71,6 +73,7 @@ describe('GET /docs-json', () => {
       '/skills/{skillId}',
       '/tools',
       '/tools/{toolId}',
+      '/usages/insights',
       '/webhooks/evolution/{connectionId}',
     ]);
   });

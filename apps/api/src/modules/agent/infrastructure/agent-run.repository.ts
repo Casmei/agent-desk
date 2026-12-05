@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, lt, ne, sql } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
-import { AgentRunPort } from '../application/agent-run.port.js';
+import {
+  type AgentRunInsights,
+  AgentRunPort,
+} from '../application/agent-run.port.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
 import { agentRuns } from './agent-runs.schema.js';
 
@@ -10,6 +13,48 @@ type AgentRunRow = typeof agentRuns.$inferSelect;
 @Injectable()
 export class AgentRunRepository implements AgentRunPort {
   constructor(private readonly database: DatabaseClient) {}
+
+  async insights(
+    businessId: string,
+    from: Date,
+    to: Date,
+  ): Promise<AgentRunInsights> {
+    const finishedInWindow = and(
+      eq(agentRuns.businessId, businessId),
+      ne(agentRuns.status, 'running'),
+      gte(agentRuns.startedAt, from),
+      lt(agentRuns.startedAt, to),
+    );
+    const count = sql<number>`count(*)::int`;
+    const [byStatus, discardsByReason] = await Promise.all([
+      this.database.db
+        .select({ status: agentRuns.status, count })
+        .from(agentRuns)
+        .where(finishedInWindow)
+        .groupBy(agentRuns.status),
+      this.database.db
+        .select({ reason: agentRuns.discardReason, count })
+        .from(agentRuns)
+        .where(and(finishedInWindow, eq(agentRuns.status, 'discarded')))
+        .groupBy(agentRuns.discardReason)
+        .orderBy(desc(count), asc(agentRuns.discardReason)),
+    ]);
+    const countOf = (status: AgentRunRow['status']) =>
+      byStatus.find((row) => row.status === status)?.count ?? 0;
+    const completed = countOf('completed');
+    const discarded = countOf('discarded');
+    const failed = countOf('failed');
+    return {
+      total: completed + discarded + failed,
+      completed,
+      discarded,
+      failed,
+      // Discarded runs always have a reason (agent_runs_status_discard_reason_check).
+      discardsByReason: discardsByReason.flatMap(({ reason, count }) =>
+        reason ? [{ reason, count }] : [],
+      ),
+    };
+  }
 
   async lastOf(
     businessId: string,

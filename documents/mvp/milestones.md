@@ -101,3 +101,9 @@ Feito antes do M6, para abrir o beta com cerca de 30 comerciantes na mesma insta
 
 - [ ] **M8.1** Workflow n8n de estoque de exemplo. (REQ-TL-01, REQ-TL-03)
 - [ ] **M8.2** Roteiro de teste de ponta a ponta: consulta de estoque, handoff, o dono assume, silêncio do agente, devolução e retomada. (REQ-AG-05, REQ-TL-06, REQ-EV-05, REQ-CV-03, REQ-CV-05, REQ-CV-06)
+
+## Tela Início
+
+**Pronto quando:** o painel abre na tela Início com os indicadores reais do negócio por período (hoje, 7 dias, 30 dias), para mostrar ao comerciante o valor do agente no fim do teste.
+
+- [x] Indicadores por módulo (`ConversationInsights`, `AgentRunInsights`, `UsageInsights` e `sentToday`) e a tela Início (ADR 0036).

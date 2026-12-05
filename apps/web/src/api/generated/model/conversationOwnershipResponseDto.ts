@@ -6,9 +6,17 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { ConversationOwnerResponseDto } from './conversationOwnerResponseDto.ts';
+import type { ConversationOwnershipResponseDtoReason } from './conversationOwnershipResponseDtoReason.ts';
 
 export interface ConversationOwnershipResponseDto {
   owner: ConversationOwnerResponseDto;
+  /** Por que a posse começou. */
+  reason: ConversationOwnershipResponseDtoReason;
+  /**
+   * O resumo que o agente deixou para o humano ao pedir o handoff; nulo nos outros motivos.
+   * @nullable
+   */
+  summary: string | null;
   startedAt: string;
   /**
    * Nulo na posse aberta, a do dono atual.

@@ -42,6 +42,9 @@ function listWith(stored: ConversationListItem[]) {
     findSummary: async () => null,
     markRead: async () => {},
     ownershipsOf: async () => [],
+    insights: async () => {
+      throw new Error('not used');
+    },
   };
   return { list: new ListConversations(conversations) };
 }

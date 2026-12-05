@@ -6,6 +6,8 @@ type Route = {
   status: number;
   /** A function answers with what it returns at the time of the request. */
   body?: unknown;
+  /** Matches the path whatever the query string. */
+  anyQuery?: boolean;
 };
 
 export function stubFetch(routes: Route[]) {
@@ -13,7 +15,10 @@ export function stubFetch(routes: Route[]) {
     const method = init?.method ?? 'GET';
     const route = routes.find(
       (candidate) =>
-        candidate.method === method && url.endsWith(candidate.path),
+        candidate.method === method &&
+        (candidate.anyQuery ? url.replace(/\?.*$/, '') : url).endsWith(
+          candidate.path,
+        ),
     );
     if (!route) throw new Error(`Unexpected request: ${method} ${url}`);
     const body = typeof route.body === 'function' ? route.body() : route.body;

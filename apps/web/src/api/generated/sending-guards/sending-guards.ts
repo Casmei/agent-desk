@@ -23,6 +23,7 @@ import type {
 
 import type {
   SendingGuardSettingsResponseDto,
+  SendingGuardStatusResponseDto,
   UpdateSendingGuardSettingsDto,
 } from '../model';
 
@@ -91,13 +92,13 @@ export const getSendingGuardSettingsGetUrl = (channelConnectionId: string) => {
 };
 
 /**
- * @summary Lê as travas de envio da conexão (padrões, se nunca alteradas)
+ * @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) e os envios de hoje
  */
 export const sendingGuardSettingsGet = async (
   channelConnectionId: string,
   options?: Parameters<typeof httpClient>[1],
-): Promise<SendingGuardSettingsResponseDto> => {
-  return httpClient<SendingGuardSettingsResponseDto>(
+): Promise<SendingGuardStatusResponseDto> => {
+  return httpClient<SendingGuardStatusResponseDto>(
     getSendingGuardSettingsGetUrl(channelConnectionId),
     {
       ...options,
@@ -158,7 +159,7 @@ export type SendingGuardSettingsGetQueryResult = NonNullable<
 >;
 export type SendingGuardSettingsGetQueryError = void;
 
-/** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) */
+/** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) e os envios de hoje */
 export function useSendingGuardSettingsGet<
   TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
   TError = void,
@@ -186,7 +187,7 @@ export function useSendingGuardSettingsGet<
 ): DefinedUseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) */
+/** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) e os envios de hoje */
 export function useSendingGuardSettingsGet<
   TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
   TError = void,
@@ -214,7 +215,7 @@ export function useSendingGuardSettingsGet<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) */
+/** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) e os envios de hoje */
 export function useSendingGuardSettingsGet<
   TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
   TError = void,
@@ -234,7 +235,7 @@ export function useSendingGuardSettingsGet<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) */
+/** @summary Lê as travas de envio da conexão (padrões, se nunca alteradas) e os envios de hoje */
 export function useSendingGuardSettingsGet<
   TData = Awaited<ReturnType<typeof sendingGuardSettingsGet>>,
   TError = void,
