@@ -151,14 +151,14 @@ describe('POST /conversations/:conversationId/takeover', () => {
     expect(await debounceQueue.getJobs(['delayed'])).toEqual([]);
   });
 
-  it('publishes ConversationHandedOff when the human takes over from the panel', async () => {
+  it('publishes ConversationTakenOver when the human takes over from the panel', async () => {
     await request(server)
       .post('/event-subscriptions')
       .set('cookie', session.cookie)
       .send({
-        eventType: 'ConversationHandedOff',
+        eventType: 'ConversationTakenOver',
         action: 'webhook',
-        url: receiver.url('/handoff'),
+        url: receiver.url('/takeover'),
       })
       .expect(201);
     await anAgentId();
@@ -171,8 +171,8 @@ describe('POST /conversations/:conversationId/takeover', () => {
       timeout: 3000,
     });
     expect(receiver.requests[0]?.body).toMatchObject({
-      type: 'ConversationHandedOff',
-      data: { conversationId, reason: 'human_takeover', summary: null },
+      type: 'ConversationTakenOver',
+      data: { conversationId },
     });
   });
 

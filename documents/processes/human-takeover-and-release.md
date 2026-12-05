@@ -18,7 +18,7 @@ Garantir a convivência entre agente e humano na mesma conversa do WhatsApp: qua
 
 ## Saídas
 
-- **Assumir:** a mensagem gravada com autor `human`, o dono da conversa passando a ser humano e o evento `ConversationHandedOff` (ver [`handoff.md`](handoff.md)). Uma `AgentRun` em andamento é descartada com `human_takeover`.
+- **Assumir:** a mensagem gravada com autor `human`, o dono da conversa passando a ser humano e o evento `ConversationTakenOver` (ver [`handoff.md`](handoff.md)). Uma `AgentRun` em andamento é descartada com `human_takeover`.
 - **Eco:** nenhuma mudança; a mensagem é reconhecida como do sistema e ignorada.
 - **Devolver:** o dono da conversa passa a ser o agente.
 
@@ -31,7 +31,7 @@ flowchart TD
     B -- não --> D["3. HumanTakeover: grava a mensagem com autor human"]
     D --> E["Dono da conversa passa a ser humano"]
     E --> F["Descarta a AgentRun em andamento com human_takeover"]
-    F --> G["Emite ConversationHandedOff"]
+    F --> G["Emite ConversationTakenOver"]
     G --> H["4. Agente inerte: mensagens do contato só são gravadas"]
     H --> I["5. Humano chama o endpoint de devolução (Release)"]
     I --> J["Dono da conversa passa a ser o agente"]
@@ -40,7 +40,7 @@ flowchart TD
 
 1. O conector recebe, pelo webhook, uma mensagem enviada pelo número do negócio e a normaliza (ver [`inbound-message.md`](inbound-message.md)).
 2. **Eco ou humano.** Toda mensagem que o sistema envia é registrada com o id externo (ver [`reply-delivery.md`](reply-delivery.md)). Se a mensagem que chegou tem o id externo de uma mensagem enviada pelo sistema, é o **eco**: é reconhecida e ignorada, sem `HumanTakeover`.
-3. **`HumanTakeover`.** Se a mensagem não foi enviada pelo sistema, o humano falou. A mensagem é gravada com autor `human`, o dono da conversa passa a ser humano e o `ConversationHandedOff` é emitido. Uma `AgentRun` em andamento nessa conversa é descartada com o motivo `human_takeover`, e a execução também confere o dono antes de começar e antes de enviar.
+3. **`HumanTakeover`.** Se a mensagem não foi enviada pelo sistema, o humano falou. A mensagem é gravada com autor `human`, o dono da conversa passa a ser humano e o `ConversationTakenOver` é emitido. Uma `AgentRun` em andamento nessa conversa é descartada com o motivo `human_takeover`, e a execução também confere o dono antes de começar e antes de enviar.
 4. **Agente inerte.** Enquanto o dono da conversa é humano, as mensagens do contato são gravadas normalmente, e o agente não abre `DebounceWindow`, não inicia `AgentRun` e não envia nada.
 5. **`Release`.** O humano devolve a conversa ao agente pelo botão "Devolver ao agente" do inbox, que chama o endpoint da API. O dono da conversa passa a ser o último agente que foi dono dela, e uma mensagem nova do contato volta a abrir a `DebounceWindow`.
 
@@ -50,11 +50,11 @@ flowchart TD
 - **Humano fala durante a execução ou durante a espera de digitação:** nenhuma mensagem é enviada e a execução fica registrada como descartada com `human_takeover`, com os tokens e o custo já gastos.
 - **Assumir pelo painel:** o botão "Assumir conversa" troca o dono para humano sem mensagem. A `AgentRun` em andamento não envia, porque a execução confere o dono antes de enviar. Responder pelo painel sem assumir não é um `HumanTakeover` (a mensagem sai pelo sistema e o eco é ignorado), por isso o inbox só mostra o composer quando o dono é humano.
 - **Mensagem do contato com dono da conversa humano:** é gravada normalmente, sem efeito sobre o agente.
-- **Aviso de handoff:** como todo `HumanTakeover` emite `ConversationHandedOff`, os ouvintes cadastrados para o evento são executados.
+- **Aviso de handoff:** não sai no `HumanTakeover`. O aviso escuta `ConversationHandedOff`, e o `HumanTakeover` emite `ConversationTakenOver`, porque o humano já está na conversa. Os ouvintes cadastrados em `ConversationTakenOver` são executados.
 
 ## Contextos envolvidos
 
 - [Canais](../contexts/channels.md): recebe e normaliza a mensagem, reconhece o eco e trata a corrida.
 - [Conversas](../contexts/conversations.md): `HumanTakeover`, `Release`, dono da conversa e gravação da mensagem.
 - [Agente](../contexts/agent.md): descarta a `AgentRun` com `human_takeover` e fica inerte.
-- [Eventos](../contexts/events.md): entrega `ConversationHandedOff` aos ouvintes.
+- [Eventos](../contexts/events.md): entrega `ConversationTakenOver` aos ouvintes.

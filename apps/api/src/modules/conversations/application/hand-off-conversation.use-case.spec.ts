@@ -83,6 +83,32 @@ describe('HandOffConversation', () => {
     ]);
   });
 
+  it('publishes ConversationTakenOver instead of ConversationHandedOff when the human takes over', async () => {
+    const { handOff, conversationId, published } = handOffWith({
+      type: 'agent',
+      agentId: 'agent-id',
+    });
+
+    await handOff.execute({
+      businessId,
+      conversationId,
+      reason: 'human_takeover',
+      summary: null,
+    });
+
+    expect(published).toEqual([
+      {
+        businessId,
+        type: 'ConversationTakenOver',
+        data: {
+          conversationId,
+          channelConnectionId: 'connection-id',
+          contactId: 'contact-id',
+        },
+      },
+    ]);
+  });
+
   it('changes nothing when a human already owns the conversation', async () => {
     const { handOff, conversationId, ownerChanges, published } = handOffWith({
       type: 'human',

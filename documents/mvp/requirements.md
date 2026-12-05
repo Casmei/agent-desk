@@ -241,13 +241,13 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 **Enunciado.** O handoff para humano acontece quando o cliente pede uma pessoa, quando o agente não sabe resolver, quando o limite de iterações é atingido, quando um limite de gasto é atingido, quando o limite diário de envios é atingido, quando uma mensagem é bloqueada pela lista negra depois da reescrita e quando a execução do agente falha.
 
-**Critério de aceite.** Cada uma dessas situações tem um teste que termina com o dono da conversa humano e um `ConversationHandedOff` emitido com o motivo correspondente.
+**Critério de aceite.** Cada uma dessas situações tem um teste que termina com o dono da conversa humano e um `ConversationHandedOff` emitido com o motivo correspondente. O `HumanTakeover` (REQ-CV-03) emite `ConversationTakenOver` no lugar dele.
 
 ### Eventos (`EV`)
 
 ### REQ-EV-01 Publicar eventos e entregar por fila
 
-**Enunciado.** O domínio emite `DomainEvent`. O mínimo do MVP é `MessageReceived`, `ConversationHandedOff`, `SpendingLimitReached`, `SendingLimitReached`, `MessageBlocked` e `AgentRunFailed`. Os ouvintes são executados de forma assíncrona, por fila, com novas tentativas em caso de erro.
+**Enunciado.** O domínio emite `DomainEvent`. O mínimo do MVP é `MessageReceived`, `ConversationHandedOff`, `ConversationTakenOver`, `SpendingLimitReached`, `SendingLimitReached`, `MessageBlocked` e `AgentRunFailed`. Os ouvintes são executados de forma assíncrona, por fila, com novas tentativas em caso de erro.
 
 **Critério de aceite.** Um evento publicado chega ao ouvinte pela fila. Um ouvinte que falha é tentado de novo, e uma falha do ouvinte não afeta quem emitiu o evento.
 
@@ -271,9 +271,9 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 ### REQ-EV-05 Ouvinte do sistema para o aviso de handoff
 
-**Enunciado.** Todo handoff emite `ConversationHandedOff`, com motivo e resumo. O aviso por WhatsApp ao número de notificação é um ouvinte do sistema, já cadastrado, com número e texto editáveis. Pode ser desligado, mas não pode ser apagado.
+**Enunciado.** Todo handoff feito pelo agente ou pelo sistema emite `ConversationHandedOff`, com motivo e resumo. O `HumanTakeover` emite `ConversationTakenOver`, e o aviso não sai: o humano já está na conversa. O aviso por WhatsApp ao número de notificação é um ouvinte do sistema, já cadastrado, com número e texto editáveis. Pode ser desligado, mas não pode ser apagado.
 
-**Critério de aceite.** Após o handoff, o número de notificação recebe o aviso com o resumo. Com o ouvinte desligado, nada é enviado. Editar o texto altera a mensagem. Tentar apagar o ouvinte do sistema é recusado.
+**Critério de aceite.** Após o handoff, o número de notificação recebe o aviso com o resumo. Quando o humano assume a conversa, nenhum aviso é enviado. Com o ouvinte desligado, nada é enviado. Editar o texto altera a mensagem. Tentar apagar o ouvinte do sistema é recusado.
 
 ### REQ-EV-06 Falha da execução
 

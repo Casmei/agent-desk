@@ -136,7 +136,8 @@ describe('CheckAutomaticSending', () => {
         businessId,
         conversationId: 'c1',
         reason: 'daily_limit_reached',
-        summary: null,
+        summary:
+          'O limite diário de envios da conexão foi atingido e o cliente está sem resposta.',
       },
     ]);
   });

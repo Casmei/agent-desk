@@ -9,7 +9,7 @@ Um módulo avisa que algo aconteceu (por exemplo, `ConversationHandedOff`) e os 
 - `documents/contexts/events.md` e REQ-EV-01: os ouvintes rodam por fila, com novas tentativas, e a falha de um ouvinte não afeta quem emitiu.
 - REQ-EV-02: um ouvinte `webhook` faz POST do evento para uma URL; um mesmo evento pode ter vários ouvintes.
 - REQ-EV-04: todo ouvinte pode ser ligado e desligado.
-- `documents/processes/handoff.md`: o `conversations` emite `ConversationHandedOff` sempre que o dono da conversa muda de agente para humano, inclusive no `HumanTakeover`.
+- `documents/processes/handoff.md`: o `conversations` emite `ConversationHandedOff` sempre que o agente ou o sistema passa a conversa para humano, e `ConversationTakenOver` no `HumanTakeover` ([ADR 0035](../decisions/0035-human-takeover-event.md)).
 
 ## Requisitos técnicos
 
@@ -71,7 +71,8 @@ sequenceDiagram
   - `infrastructure`: tabela `event_subscriptions` (veja [`data-model.md`](../data-model.md)), `EventDeliveryQueue` (5 tentativas, a partir de 10 s) e `HttpWebhookCaller` (timeout de `EVENT_WEBHOOK_TIMEOUT_MS`).
   - `interface`: `EventSubscriptionsController` (`/event-subscriptions`), `DomainEventsConsumer` e `EventDeliveriesConsumer`, que registra no log cada falha e a falha definitiva.
 - **Corpo do POST:** o envelope `{ id, type, occurredAt, data }`, sem o negócio. Com credencial `http_header`, o cabeçalho vai junto.
-- **`ConversationHandedOff`:** `data` é `{ conversationId, channelConnectionId, contactId, reason, summary }`. O `reason` é o motivo da posse que começou (`ConversationOwnershipReason`); o `summary` fica nulo até a ferramenta `handoff_to_human` (M6.5).
+- **`ConversationHandedOff`:** `data` é `{ conversationId, channelConnectionId, contactId, reason, summary }`. O `reason` é o motivo da posse que começou (`ConversationOwnershipReason`); o `summary` fica nulo até a ferramenta `handoff_to_human` (M6.5). Nunca vem com `human_takeover`.
+- **`ConversationTakenOver`:** `data` é `{ conversationId, channelConnectionId, contactId }`, sem motivo nem resumo, porque o motivo é sempre o `HumanTakeover` ([ADR 0035](../decisions/0035-human-takeover-event.md)).
 
 ## Consequências
 

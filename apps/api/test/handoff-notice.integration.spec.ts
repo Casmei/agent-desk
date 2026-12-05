@@ -22,6 +22,7 @@ import {
   type FakeEvolutionServer,
   startFakeEvolution,
 } from '../src/modules/channels/infrastructure/evolution/fake-evolution-server.js';
+import { HandOffConversation } from '../src/modules/conversations/application/hand-off-conversation.use-case.js';
 import { MESSAGE_DELIVERY_QUEUE } from '../src/modules/conversations/application/message-delivery.port.js';
 import {
   contacts,
@@ -125,7 +126,7 @@ describe('handoff notice', () => {
     await app.close();
   });
 
-  async function aConversationTakenOver() {
+  async function aConversation() {
     await request(server)
       .post(webhookUrl)
       .set('x-webhook-token', webhookToken)
@@ -135,42 +136,67 @@ describe('handoff notice', () => {
       .get(DatabaseClient)
       .db.select()
       .from(conversations);
+    if (!conversation)
+      throw new Error('the contact message opened no conversation');
+    return conversation;
+  }
+
+  async function aConversationHandedOffByTheAgent() {
+    const conversation = await aConversation();
+    await app.get(HandOffConversation).execute({
+      businessId: conversation.businessId,
+      conversationId: conversation.id,
+      reason: 'agent_cannot_help',
+      summary: 'Quer saber o prazo de entrega.',
+    });
+  }
+
+  async function aConversationTakenOver() {
+    const conversation = await aConversation();
     await request(server)
-      .post(`/conversations/${conversation?.id}/takeover`)
+      .post(`/conversations/${conversation.id}/takeover`)
       .set('cookie', session.cookie)
       .expect(200);
   }
 
-  it('sends the notice to the notification number after the handoff', async () => {
+  async function turnTheNoticeOn(changes: Record<string, unknown> = {}) {
     await request(server)
       .patch(`/event-subscriptions/${await theHandoffNoticeId()}`)
       .set('cookie', session.cookie)
-      .send({
-        address: '5521977776666',
-        textTemplate: 'Assuma: {{data.reason}}',
-      })
+      .send({ address: '5521977776666', ...changes })
       .expect(200);
+  }
 
-    await aConversationTakenOver();
+  it('sends the notice with the summary when the agent hands the conversation over', async () => {
+    await turnTheNoticeOn({
+      textTemplate: 'Assuma ({{data.reason}}): {{data.summary}}',
+    });
+
+    await aConversationHandedOffByTheAgent();
 
     await vi.waitFor(
       () =>
         expect(evolution.requests.map(({ body }) => body)).toContainEqual({
           number: '5521977776666',
-          text: 'Assuma: human_takeover',
+          text: 'Assuma (agent_cannot_help): Quer saber o prazo de entrega.',
         }),
       { timeout: 3000 },
     );
   });
 
-  it('sends nothing while the notice is off', async () => {
-    await request(server)
-      .patch(`/event-subscriptions/${await theHandoffNoticeId()}`)
-      .set('cookie', session.cookie)
-      .send({ address: '5521977776666', enabled: false })
-      .expect(200);
+  it('sends nothing when the human takes over the conversation', async () => {
+    await turnTheNoticeOn();
 
     await aConversationTakenOver();
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(evolution.requests).toEqual([]);
+  });
+
+  it('sends nothing while the notice is off', async () => {
+    await turnTheNoticeOn({ enabled: false });
+
+    await aConversationHandedOffByTheAgent();
 
     await new Promise((resolve) => setTimeout(resolve, 1000));
     expect(evolution.requests).toEqual([]);

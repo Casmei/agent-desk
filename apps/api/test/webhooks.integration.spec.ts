@@ -344,14 +344,14 @@ describe('POST /webhooks/evolution/:connectionId', () => {
     ]);
   });
 
-  it('publishes ConversationHandedOff when the human writes from the business number', async () => {
+  it('publishes ConversationTakenOver when the human writes from the business number', async () => {
     await request(server)
       .post('/event-subscriptions')
       .set('cookie', session.cookie)
       .send({
-        eventType: 'ConversationHandedOff',
+        eventType: 'ConversationTakenOver',
         action: 'webhook',
-        url: receiver.url('/handoff'),
+        url: receiver.url('/takeover'),
       })
       .expect(201);
     await anAgent();
@@ -367,12 +367,8 @@ describe('POST /webhooks/evolution/:connectionId', () => {
       .db.select()
       .from(conversations);
     expect(receiver.requests[0]?.body).toMatchObject({
-      type: 'ConversationHandedOff',
-      data: {
-        conversationId: conversation?.id,
-        reason: 'human_takeover',
-        summary: null,
-      },
+      type: 'ConversationTakenOver',
+      data: { conversationId: conversation?.id },
     });
   });
 
