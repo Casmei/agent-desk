@@ -49,6 +49,13 @@ class ConversationCountsResponseDto {
 
   @ApiProperty({ example: 132 })
   previous!: number;
+
+  @ApiProperty({
+    example: 5,
+    description:
+      'Conversas da janela em que um humano assumiu na janela; não contam a favor nem contra o agente.',
+  })
+  takenOver!: number;
 }
 
 class HandoffReasonCountResponseDto {

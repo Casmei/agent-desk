@@ -9,4 +9,6 @@
 export interface ConversationCountsResponseDto {
   current: number;
   previous: number;
+  /** Conversas da janela em que um humano assumiu na janela; não contam a favor nem contra o agente. */
+  takenOver: number;
 }

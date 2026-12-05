@@ -47,6 +47,10 @@ export function KpiRow({
   const delta =
     insights &&
     change(insights.conversations.current, insights.conversations.previous);
+  // Conversations the merchant took over count neither for nor against the agent.
+  const forTheAgent =
+    insights &&
+    insights.conversations.current - insights.conversations.takenOver;
 
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -69,14 +73,11 @@ export function KpiRow({
         icon={BotIcon}
         label="Respondidas pelo agente"
         query={conversations}
-        value={
-          insights &&
-          percent(insights.resolvedByAgent, insights.conversations.current)
-        }
+        value={insights && percent(insights.resolvedByAgent, forTheAgent ?? 0)}
         detail={
           insights && (
             <Detail tone="good">
-              {`${insights.resolvedByAgent} de ${insights.conversations.current} sem humano`}
+              {`${insights.resolvedByAgent} de ${forTheAgent} sem humano`}
             </Detail>
           )
         }

@@ -76,8 +76,11 @@ export interface ConversationAwaitingHuman {
 
 /** How the service went in a time window, for the home screen. */
 export interface ConversationInsights {
-  /** Conversations with a contact message in the window and in the previous window. */
-  conversations: { current: number; previous: number };
+  /**
+   * Conversations with a contact message in the window and in the previous window, and how many
+   * of the window's a human took over in it: those do not count for or against the agent.
+   */
+  conversations: { current: number; previous: number; takenOver: number };
   /** Conversations of the window the agent answered with no human ownership starting in it and no human owning them now. */
   resolvedByAgent: number;
   /** Conversations the agent or the system handed off in the window; human takeovers are not counted. */

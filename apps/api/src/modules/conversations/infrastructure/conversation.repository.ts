@@ -306,16 +306,33 @@ export class ConversationRepository implements ConversationPort {
     const { rows } = await this.database.db.execute<{
       current: number;
       previous: number;
+      takenOver: number;
     }>(sql`
+      with spoke as (
+        select distinct m.conversation_id, (${inWindow}) as current
+        from messages m
+        where m.business_id = ${businessId}
+          and m.author = 'contact'
+          and ((${inWindow}) or (${inPrevious}))
+      )
       select
-        count(distinct m.conversation_id) filter (where ${inWindow})::int as current,
-        count(distinct m.conversation_id) filter (where ${inPrevious})::int as previous
-      from messages m
-      where m.business_id = ${businessId}
-        and m.author = 'contact'
-        and ((${inWindow}) or (${inPrevious}))
+        count(distinct s.conversation_id) filter (where s.current)::int as current,
+        count(distinct s.conversation_id) filter (where not s.current)::int as previous,
+        count(distinct s.conversation_id) filter (
+          where s.current and exists (
+            select 1 from conversation_owners o
+            where o.conversation_id = s.conversation_id
+              and o.reason = 'human_takeover'
+              and o.started_at >= ${from}::timestamptz and o.started_at < ${to}::timestamptz
+          )
+        )::int as "takenOver"
+      from spoke s
     `);
-    return { current: rows[0]?.current ?? 0, previous: rows[0]?.previous ?? 0 };
+    return {
+      current: rows[0]?.current ?? 0,
+      previous: rows[0]?.previous ?? 0,
+      takenOver: rows[0]?.takenOver ?? 0,
+    };
   }
 
   private async resolvedByAgent({
@@ -323,27 +340,25 @@ export class ConversationRepository implements ConversationPort {
     from,
     to,
   }: ConversationInsightsQuery): Promise<number> {
-    const messageInWindow = (author: string) => sql`exists (
-      select 1 from messages m
-      where m.conversation_id = c.id
-        and m.author = ${author}
-        and m.sent_at >= ${from}::timestamptz and m.sent_at < ${to}::timestamptz
-    )`;
     const { rows } = await this.database.db.execute<{ count: number }>(sql`
       select count(*)::int as count
-      from conversations c
-      where c.business_id = ${businessId}
-        and ${messageInWindow('contact')}
-        and ${messageInWindow('agent')}
-        and not exists (
-          select 1 from conversation_owners o
-          where o.conversation_id = c.id
-            and o.owner_type = 'human'
-            and (
-              o.ended_at is null
-              or (o.started_at >= ${from}::timestamptz and o.started_at < ${to}::timestamptz)
-            )
-        )
+      from (
+        select m.conversation_id
+        from messages m
+        where m.business_id = ${businessId}
+          and m.sent_at >= ${from}::timestamptz and m.sent_at < ${to}::timestamptz
+        group by m.conversation_id
+        having bool_or(m.author = 'contact') and bool_or(m.author = 'agent')
+      ) answered
+      where not exists (
+        select 1 from conversation_owners o
+        where o.conversation_id = answered.conversation_id
+          and o.owner_type = 'human'
+          and (
+            o.ended_at is null
+            or (o.started_at >= ${from}::timestamptz and o.started_at < ${to}::timestamptz)
+          )
+      )
     `);
     return rows[0]?.count ?? 0;
   }

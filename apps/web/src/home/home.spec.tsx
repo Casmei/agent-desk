@@ -15,7 +15,7 @@ function conversationInsights(
   overrides: Partial<ConversationInsightsResponseDto> = {},
 ): ConversationInsightsResponseDto {
   return {
-    conversations: { current: 148, previous: 132 },
+    conversations: { current: 148, previous: 132, takenOver: 0 },
     resolvedByAgent: 129,
     handedOff: 19,
     humanTakeovers: 5,
@@ -192,6 +192,23 @@ describe('home screen', () => {
     expect(within(handedOff).getByText('6 aguardando agora')).toBeTruthy();
   });
 
+  it('leaves conversations a human took over out of the agent rate', async () => {
+    stubHome({
+      conversations: conversationInsights({
+        conversations: { current: 10, previous: 10, takenOver: 3 },
+        resolvedByAgent: 7,
+      }),
+    });
+
+    renderAt('/');
+
+    const resolved = await screen.findByRole('region', {
+      name: 'Respondidas pelo agente',
+    });
+    expect(await within(resolved).findByText('100%')).toBeTruthy();
+    expect(within(resolved).getByText('7 de 7 sem humano')).toBeTruthy();
+  });
+
   it('asks the insights for today in the time zone of the sending guards', async () => {
     const fetchMock = stubHome();
 
@@ -257,7 +274,7 @@ describe('home screen', () => {
   it('shows a dash instead of a rate when there are no conversations', async () => {
     stubHome({
       conversations: conversationInsights({
-        conversations: { current: 0, previous: 0 },
+        conversations: { current: 0, previous: 0, takenOver: 0 },
         resolvedByAgent: 0,
       }),
       usages: usageInsights({ costMicroUsd: 0, conversationsWithUsage: 0 }),

@@ -509,7 +509,11 @@ describe('ConversationRepository', () => {
 
       const insights = await repository.insights(dayWindow);
 
-      expect(insights.conversations).toEqual({ current: 2, previous: 1 });
+      expect(insights.conversations).toEqual({
+        current: 2,
+        previous: 1,
+        takenOver: 0,
+      });
     });
 
     it('counts as resolved by the agent only conversations the agent answered without a human', async () => {
@@ -541,6 +545,38 @@ describe('ConversationRepository', () => {
       const insights = await repository.insights(dayWindow);
 
       expect(insights.conversations.current).toBe(4);
+      expect(insights.resolvedByAgent).toBe(1);
+    });
+
+    it('leaves conversations a human took over out of what the agent could resolve', async () => {
+      const agent = await anAgentOwner();
+      const answered = await aConversation(agent);
+      await say(answered, 'contact', '2026-11-20T12:00:00Z');
+      await say(answered, 'agent', '2026-11-20T12:01:00Z');
+      const takenOver = await aConversation(agent);
+      await say(takenOver, 'contact', '2026-11-20T13:00:00Z');
+      await handTo(
+        takenOver,
+        { type: 'human' },
+        'human_takeover',
+        '2026-11-20T13:02:00Z',
+      );
+      const handedOff = await aConversation(agent);
+      await say(handedOff, 'contact', '2026-11-20T14:00:00Z');
+      await handTo(
+        handedOff,
+        { type: 'human' },
+        'customer_asked_for_human',
+        '2026-11-20T14:02:00Z',
+      );
+
+      const insights = await repository.insights(dayWindow);
+
+      expect(insights.conversations).toEqual({
+        current: 3,
+        previous: 0,
+        takenOver: 1,
+      });
       expect(insights.resolvedByAgent).toBe(1);
     });
 
@@ -699,7 +735,11 @@ describe('ConversationRepository', () => {
         businessId: '00000000-0000-7000-8000-00000000b002',
       });
 
-      expect(insights.conversations).toEqual({ current: 0, previous: 0 });
+      expect(insights.conversations).toEqual({
+        current: 0,
+        previous: 0,
+        takenOver: 0,
+      });
       expect(insights.handedOff).toBe(0);
       expect(insights.handoffsByReason).toEqual([]);
       expect(insights.messagesByInterval).toEqual([

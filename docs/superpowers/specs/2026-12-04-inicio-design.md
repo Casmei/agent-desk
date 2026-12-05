@@ -83,7 +83,7 @@ A janela anterior, usada para comparação, é **a mesma janela recuada 1, 7 ou 
 ```
 
 - `awaitingHuman` **não depende do período**: são as conversas cuja posse atual é de humano (`ended_at is null`, `owner_type = 'human'`) **e** cuja última mensagem é do contato, ou seja, estão esperando resposta. `since` é o início da posse atual. `oldest` traz as 5 mais antigas pelo `since`. **(decisão do Claude)** A tela mostra "N aguardando agora" no KPI "Foram para humano" e a lista no card "Precisam de você".
-- Taxa do KPI "Respondidas pelo agente" = `resolvedByAgent / conversations.current`, arredondada. O subtítulo diz "{resolvedByAgent} de {current} sem humano". Conversas em que o comerciante assumiu não contam como resolvidas pelo agente, mas também não contam como handoff. Com 0 conversas, mostra "—".
+- Taxa do KPI "Respondidas pelo agente" = `resolvedByAgent / (conversations.current - conversations.takenOver)`, arredondada; `takenOver` são as conversas da janela em que o humano assumiu na janela (decisão 6: não baixam a taxa do agente). Corrigido na revisão final. O subtítulo diz "{resolvedByAgent} de {current} sem humano". Conversas em que o comerciante assumiu não contam como resolvidas pelo agente, mas também não contam como handoff. Com 0 conversas, mostra "—".
 - O delta do KPI "Conversas" é `(current - previous) / previous`. Com `previous = 0`, mostra "sem base de comparação". O rótulo segue o período: "vs. ontem", "vs. 7 dias anteriores", "vs. 30 dias anteriores".
 
 ### `GET /agent-runs/insights?from&to` — módulo `agent`
