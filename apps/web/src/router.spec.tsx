@@ -22,6 +22,17 @@ function stubLoggedIn(extra: Parameters<typeof stubFetch>[0] = []) {
       status: 200,
       body: { items: [], nextCursor: null },
     },
+    { method: 'GET', path: '/agents', status: 200, body: [] },
+    ...[
+      '/conversations/insights',
+      '/agent-runs/insights',
+      '/usages/insights',
+    ].map((path) => ({
+      method: 'GET',
+      path,
+      anyQuery: true,
+      status: 500,
+    })),
   ]);
 }
 
@@ -34,13 +45,17 @@ it('sends the user to the login when there is no session', async () => {
   expect(router.state.location.pathname).toBe('/login');
 });
 
-it('opens the inbox at the root once logged in', async () => {
+it('opens the home screen at the root once logged in', async () => {
   stubLoggedIn();
 
   const { router } = renderAt('/');
 
-  expect(await screen.findByRole('button', { name: 'Sair' })).toBeTruthy();
-  expect(router.state.location.pathname).toBe('/conversations');
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Como está o atendimento hoje',
+    }),
+  ).toBeTruthy();
+  expect(router.state.location.pathname).toBe('/');
 });
 
 it('goes back to the login when the API refuses the session', async () => {
