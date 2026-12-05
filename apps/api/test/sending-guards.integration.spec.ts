@@ -78,6 +78,7 @@ describe('/channel-connections/:channelConnectionId/sending-guards', () => {
       automaticSendingPaused: true,
       dailyLimit: 200,
       timeZone: 'America/Manaus',
+      sentToday: 0,
     });
   });
 
