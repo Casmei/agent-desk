@@ -405,11 +405,11 @@ Termos e nomes de código seguem o [glossário](../ubiquitous-language.md).
 
 **Critério de aceite.** O histórico do PR mostra o teste antes da implementação. A CI roda os testes de unidade e de integração.
 
-### REQ-NF-04 PRs pequenos
+### REQ-NF-04 Uma entrega por PR
 
-**Enunciado.** Cada PR entrega uma coisa e altera por volta de 10 arquivos, com teto de 18. Contam documentos e testes. Não contam lockfiles nem arquivos gerados (migrations do drizzle-kit).
+**Enunciado.** Cada PR é uma entrega consistente, que agrega valor sozinha. Não há limite de arquivos.
 
-**Critério de aceite.** A CI avisa quando um PR passa de 18 arquivos contados.
+**Critério de aceite.** A descrição do PR diz o que ele entrega (`M<n>.<k>` e `REQ`), e o revisor confirma que a entrega funciona sozinha.
 
 ### REQ-NF-05 Logs estruturados
 
