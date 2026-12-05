@@ -46,24 +46,16 @@ export class DeliverAgentReply {
     if (sending === 'daily_limit_reached') return 'daily_limit_reached';
 
     for (const [index, part] of parts.entries()) {
-      const delay = typingDelayMs(
-        part.type === 'text' ? part.text : part.caption,
-      );
-      await this.showTyping.execute({
-        businessId,
-        conversationId,
-        durationMs: delay,
-      });
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      await this.typeBeforeSending({ businessId, conversationId, part });
 
       // Once the first part is out, the reply is no longer superseded: the rest still goes.
       if (index === 0 && interruptibleAfter) {
-        const newMessages = await this.listContactMessages.execute({
+        const superseded = await this.contactSpokeSince({
           businessId,
           conversationId,
-          sentAfter: interruptibleAfter,
+          moment: interruptibleAfter,
         });
-        if (newMessages.length > 0) return 'superseded';
+        if (superseded) return 'superseded';
       }
 
       // A human may have taken the conversation while the agent was "typing" (REQ-AG-08).
@@ -85,5 +77,42 @@ export class DeliverAgentReply {
       });
     }
     return 'sent';
+  }
+
+  private async typeBeforeSending({
+    businessId,
+    conversationId,
+    part,
+  }: {
+    businessId: string;
+    conversationId: string;
+    part: ReplyPart;
+  }): Promise<void> {
+    const delay = typingDelayMs(
+      part.type === 'text' ? part.text : part.caption,
+    );
+    await this.showTyping.execute({
+      businessId,
+      conversationId,
+      durationMs: delay,
+    });
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+
+  private async contactSpokeSince({
+    businessId,
+    conversationId,
+    moment,
+  }: {
+    businessId: string;
+    conversationId: string;
+    moment: Date;
+  }): Promise<boolean> {
+    const newMessages = await this.listContactMessages.execute({
+      businessId,
+      conversationId,
+      sentAfter: moment,
+    });
+    return newMessages.length > 0;
   }
 }
