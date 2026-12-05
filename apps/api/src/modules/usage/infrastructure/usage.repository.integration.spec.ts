@@ -190,4 +190,84 @@ describe('UsageRepository', () => {
       await repository.costOfConversation(businessId, conversationId),
     ).toBe(0);
   });
+
+  describe('insights', () => {
+    const from = new Date('2026-11-20T03:00:00Z');
+    const to = new Date('2026-11-21T03:00:00Z');
+
+    async function anotherConversation(): Promise<string> {
+      const now = new Date();
+      const otherContactId = '00000000-0000-7000-8000-0000000000c2';
+      const otherConversationId = '00000000-0000-7000-8000-0000000000c3';
+      await database.db.insert(contacts).values({
+        businessId,
+        id: otherContactId,
+        channelConnectionId,
+        address: '100000000000002@lid',
+        channelDetails: { channel: 'whatsapp' },
+        createdAt: now,
+        updatedAt: now,
+      });
+      await database.db.insert(conversations).values({
+        businessId,
+        id: otherConversationId,
+        channelConnectionId,
+        contactId: otherContactId,
+        lastMessageAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return otherConversationId;
+    }
+
+    it('sums cost and tokens of the window and tells when recording started', async () => {
+      const other = await anotherConversation();
+      const first = new Date('2026-11-18T12:00:00Z');
+      await repository.record(aUsage(9_000_000, first));
+      await repository.record(
+        aUsage(1_000_000, new Date('2026-11-20T10:00:00Z')),
+      );
+      await repository.record(
+        aUsage(2_000_000, new Date('2026-11-20T11:00:00Z')),
+      );
+      await repository.record(
+        new Usage({
+          ...aUsage(420_000, new Date('2026-11-20T12:00:00Z')),
+          conversationId: other,
+        }),
+      );
+
+      expect(await repository.insights(businessId, from, to)).toEqual({
+        costMicroUsd: 3_420_000,
+        promptTokens: 3 * 194,
+        completionTokens: 3 * 12,
+        conversationsWithUsage: 2,
+        recordedSince: first,
+      });
+    });
+
+    it('returns zeros and no start for a business without usage', async () => {
+      expect(await repository.insights(businessId, from, to)).toEqual({
+        costMicroUsd: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        conversationsWithUsage: 0,
+        recordedSince: null,
+      });
+    });
+
+    it('ignores other businesses', async () => {
+      await repository.record(
+        aUsage(1_000_000, new Date('2026-11-20T10:00:00Z')),
+      );
+
+      expect(
+        await repository.insights(
+          '00000000-0000-7000-8000-00000000b002',
+          from,
+          to,
+        ),
+      ).toMatchObject({ costMicroUsd: 0, recordedSince: null });
+    });
+  });
 });
