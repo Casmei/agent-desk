@@ -16,6 +16,9 @@ import {
 } from 'drizzle-orm';
 import { DatabaseClient } from '../../../shared/database/database-client.js';
 import {
+  type ConversationAwaitingHuman,
+  type ConversationInsights,
+  type ConversationInsightsQuery,
   type ConversationListItem,
   type ConversationSummary,
   type ConversationListQuery,
@@ -26,6 +29,7 @@ import {
   Conversation,
   type ConversationOwner,
   type ConversationOwnershipReason,
+  type HandoffReason,
 } from '../domain/conversation.entity.js';
 import { AUDIO_CONTENT } from '../domain/message.entity.js';
 import {
@@ -261,6 +265,217 @@ export class ConversationRepository implements ConversationPort {
       startedAt: row.startedAt,
       endedAt: row.endedAt,
     }));
+  }
+
+  async insights(
+    query: ConversationInsightsQuery,
+  ): Promise<ConversationInsights> {
+    const [
+      conversationCounts,
+      resolvedByAgent,
+      handoffs,
+      messagesByInterval,
+      awaitingHuman,
+    ] = await Promise.all([
+      this.conversationCounts(query),
+      this.resolvedByAgent(query),
+      this.handoffs(query),
+      this.messagesByInterval(query),
+      this.awaitingHuman(query.businessId),
+    ]);
+    return {
+      conversations: conversationCounts,
+      resolvedByAgent,
+      ...handoffs,
+      messagesByInterval,
+      awaitingHuman,
+    };
+  }
+
+  private async conversationCounts({
+    businessId,
+    from,
+    to,
+    previousFrom,
+    previousTo,
+  }: ConversationInsightsQuery): Promise<
+    ConversationInsights['conversations']
+  > {
+    const inWindow = sql`m.sent_at >= ${from}::timestamptz and m.sent_at < ${to}::timestamptz`;
+    const inPrevious = sql`m.sent_at >= ${previousFrom}::timestamptz and m.sent_at < ${previousTo}::timestamptz`;
+    const { rows } = await this.database.db.execute<{
+      current: number;
+      previous: number;
+    }>(sql`
+      select
+        count(distinct m.conversation_id) filter (where ${inWindow})::int as current,
+        count(distinct m.conversation_id) filter (where ${inPrevious})::int as previous
+      from messages m
+      where m.business_id = ${businessId}
+        and m.author = 'contact'
+        and ((${inWindow}) or (${inPrevious}))
+    `);
+    return { current: rows[0]?.current ?? 0, previous: rows[0]?.previous ?? 0 };
+  }
+
+  private async resolvedByAgent({
+    businessId,
+    from,
+    to,
+  }: ConversationInsightsQuery): Promise<number> {
+    const messageInWindow = (author: string) => sql`exists (
+      select 1 from messages m
+      where m.conversation_id = c.id
+        and m.author = ${author}
+        and m.sent_at >= ${from}::timestamptz and m.sent_at < ${to}::timestamptz
+    )`;
+    const { rows } = await this.database.db.execute<{ count: number }>(sql`
+      select count(*)::int as count
+      from conversations c
+      where c.business_id = ${businessId}
+        and ${messageInWindow('contact')}
+        and ${messageInWindow('agent')}
+        and not exists (
+          select 1 from conversation_owners o
+          where o.conversation_id = c.id
+            and o.owner_type = 'human'
+            and (
+              o.ended_at is null
+              or (o.started_at >= ${from}::timestamptz and o.started_at < ${to}::timestamptz)
+            )
+        )
+    `);
+    return rows[0]?.count ?? 0;
+  }
+
+  private async handoffs({
+    businessId,
+    from,
+    to,
+  }: ConversationInsightsQuery): Promise<
+    Pick<
+      ConversationInsights,
+      'handedOff' | 'humanTakeovers' | 'handoffsByReason'
+    >
+  > {
+    const handoffsInWindow = sql`
+      o.business_id = ${businessId}
+      and o.owner_type = 'human'
+      and o.reason not in ('conversation_started', 'release')
+      and o.started_at >= ${from}::timestamptz and o.started_at < ${to}::timestamptz
+    `;
+    const [conversationsResult, reasonsResult] = await Promise.all([
+      this.database.db.execute<{
+        handedOff: number;
+        humanTakeovers: number;
+      }>(sql`
+        select
+          count(distinct o.conversation_id) filter (where o.reason <> 'human_takeover')::int as "handedOff",
+          count(distinct o.conversation_id) filter (where o.reason = 'human_takeover')::int as "humanTakeovers"
+        from conversation_owners o
+        where ${handoffsInWindow}
+      `),
+      this.database.db.execute<{ reason: HandoffReason; count: number }>(sql`
+        select o.reason, count(*)::int as count
+        from conversation_owners o
+        where ${handoffsInWindow}
+        group by o.reason
+        order by count desc, o.reason
+      `),
+    ]);
+    return {
+      handedOff: conversationsResult.rows[0]?.handedOff ?? 0,
+      humanTakeovers: conversationsResult.rows[0]?.humanTakeovers ?? 0,
+      handoffsByReason: reasonsResult.rows,
+    };
+  }
+
+  private async messagesByInterval({
+    businessId,
+    from,
+    to,
+    timeZone,
+    interval,
+  }: ConversationInsightsQuery): Promise<
+    ConversationInsights['messagesByInterval']
+  > {
+    // Buckets are local hours or days of the time zone, so a 23:30 message stays on its local day.
+    const localFrom = sql`(${from}::timestamptz at time zone ${timeZone})`;
+    const localTo = sql`(${to}::timestamptz at time zone ${timeZone})`;
+    const { rows } = await this.database.db.execute<{
+      startsAt: string;
+      contact: number;
+      agent: number;
+      human: number;
+    }>(sql`
+      select
+        b.bucket at time zone ${timeZone} as "startsAt",
+        count(m.id) filter (where m.author = 'contact')::int as contact,
+        count(m.id) filter (where m.author = 'agent')::int as agent,
+        count(m.id) filter (where m.author = 'human')::int as human
+      from generate_series(
+        date_trunc(${interval}, ${localFrom}),
+        ${localTo},
+        ('1 ' || ${interval})::interval
+      ) as b(bucket)
+      left join messages m
+        on m.business_id = ${businessId}
+        and m.sent_at >= ${from}::timestamptz and m.sent_at < ${to}::timestamptz
+        and date_trunc(${interval}, m.sent_at at time zone ${timeZone}) = b.bucket
+      where b.bucket < ${localTo}
+      group by b.bucket
+      order by b.bucket
+    `);
+    // Raw queries return timestamps as strings.
+    return rows.map((row) => ({ ...row, startsAt: new Date(row.startsAt) }));
+  }
+
+  private async awaitingHuman(
+    businessId: string,
+  ): Promise<ConversationInsights['awaitingHuman']> {
+    const { rows } = await this.database.db.execute<{
+      conversationId: string;
+      contactId: string;
+      address: string;
+      details: Record<string, unknown>;
+      reason: ConversationOwnershipReason;
+      since: string;
+      total: number;
+    }>(sql`
+      select
+        c.id as "conversationId",
+        ct.id as "contactId",
+        ct.address,
+        ct.channel_details as details,
+        o.reason,
+        o.started_at as since,
+        count(*) over ()::int as total
+      from conversation_owners o
+      join conversations c on c.id = o.conversation_id
+      join contacts ct on ct.id = c.contact_id
+      where o.business_id = ${businessId}
+        and o.owner_type = 'human'
+        and o.ended_at is null
+        and (
+          select m.author from messages m
+          where m.conversation_id = c.id
+          order by m.sent_at desc, m.id desc
+          limit 1
+        ) = 'contact'
+      order by o.started_at, c.id
+      limit 5
+    `);
+    const oldest: ConversationAwaitingHuman[] = rows.map((row) => ({
+      conversationId: row.conversationId,
+      contact: {
+        id: row.contactId,
+        address: row.address,
+        details: row.details,
+      },
+      reason: row.reason,
+      since: new Date(row.since),
+    }));
+    return { count: rows[0]?.total ?? 0, oldest };
   }
 
   private async summaries(

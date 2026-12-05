@@ -11,7 +11,12 @@ import { agents } from '../../agent/infrastructure/agents.schema.js';
 import { channelConnections } from '../../channels/infrastructure/channel-connections.schema.js';
 import { credentials } from '../../credentials/infrastructure/credentials.schema.js';
 import { Contact } from '../domain/contact.entity.js';
-import { Conversation } from '../domain/conversation.entity.js';
+import {
+  Conversation,
+  type ConversationOwner,
+  type ConversationOwnershipReason,
+} from '../domain/conversation.entity.js';
+import type { MessageAuthor } from '../domain/message.entity.js';
 import { ContactRepository } from './contact.repository.js';
 import { ConversationRepository } from './conversation.repository.js';
 import {
@@ -402,5 +407,310 @@ describe('ConversationRepository', () => {
 
     expect(await isUnreadFor(ana, conversationId)).toBe(false);
     expect(await isUnreadFor(bruno, conversationId)).toBe(true);
+  });
+
+  describe('insights', () => {
+    const timeZone = 'America/Sao_Paulo';
+    // 2026-11-20 is a whole local day in São Paulo (UTC-3).
+    const dayWindow = {
+      businessId,
+      from: new Date('2026-11-20T03:00:00Z'),
+      to: new Date('2026-11-21T03:00:00Z'),
+      previousFrom: new Date('2026-11-19T03:00:00Z'),
+      previousTo: new Date('2026-11-20T03:00:00Z'),
+      timeZone,
+      interval: 'day' as const,
+    };
+
+    async function anAgentOwner(): Promise<ConversationOwner> {
+      const agent = Agent.create({
+        businessId,
+        name: 'Atendente da loja',
+        model: 'openai/gpt-4o-mini',
+        instructions: 'Você atende os clientes da loja.',
+      });
+      await app.get(AgentRepository).save(agent);
+      return { type: 'agent', agentId: agent.id };
+    }
+
+    async function aConversation(owner: ConversationOwner) {
+      const contact = await aContact();
+      const started = await repository.addIfAbsent(
+        Conversation.start({
+          businessId,
+          channelConnectionId: contact.channelConnectionId,
+          contactId: contact.id,
+          owner,
+          lastMessageAt: new Date('2026-11-01T00:00:00Z'),
+        }),
+      );
+      return {
+        id: started.id,
+        channelConnectionId: contact.channelConnectionId,
+      };
+    }
+
+    async function say(
+      conversation: { id: string; channelConnectionId: string },
+      author: MessageAuthor,
+      sentAt: string,
+    ) {
+      const now = new Date();
+      await database.db.insert(messages).values({
+        id: randomUUIDv7(),
+        businessId,
+        channelConnectionId: conversation.channelConnectionId,
+        conversationId: conversation.id,
+        externalId: randomUUIDv7(),
+        direction: author === 'contact' ? 'inbound' : 'outbound',
+        author,
+        status: author === 'contact' ? 'received' : 'sent',
+        content: 'Oi',
+        sentAt: new Date(sentAt),
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    /** Hands the conversation to the owner at the given time, closing the open ownership. */
+    async function handTo(
+      conversation: { id: string },
+      owner: ConversationOwner,
+      reason: ConversationOwnershipReason,
+      startedAt: string,
+    ) {
+      const at = new Date(startedAt);
+      await database.db
+        .update(conversationOwners)
+        .set({ endedAt: at })
+        .where(eq(conversationOwners.conversationId, conversation.id));
+      await database.db.insert(conversationOwners).values({
+        id: randomUUIDv7(),
+        businessId,
+        conversationId: conversation.id,
+        ownerType: owner.type,
+        agentId: owner.type === 'agent' ? owner.agentId : null,
+        reason,
+        summary: null,
+        startedAt: at,
+        endedAt: null,
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
+
+    it('counts conversations with a contact message in the window and in the previous window', async () => {
+      const agent = await anAgentOwner();
+      await say(await aConversation(agent), 'contact', '2026-11-20T12:00:00Z');
+      await say(await aConversation(agent), 'contact', '2026-11-20T13:00:00Z');
+      await say(await aConversation(agent), 'contact', '2026-11-19T13:00:00Z');
+      const onlyTheAgent = await aConversation(agent);
+      await say(onlyTheAgent, 'agent', '2026-11-20T14:00:00Z');
+
+      const insights = await repository.insights(dayWindow);
+
+      expect(insights.conversations).toEqual({ current: 2, previous: 1 });
+    });
+
+    it('counts as resolved by the agent only conversations the agent answered without a human', async () => {
+      const agent = await anAgentOwner();
+      const answered = await aConversation(agent);
+      await say(answered, 'contact', '2026-11-20T12:00:00Z');
+      await say(answered, 'agent', '2026-11-20T12:01:00Z');
+      const unanswered = await aConversation(agent);
+      await say(unanswered, 'contact', '2026-11-20T13:00:00Z');
+      const withHumanSinceBefore = await aConversation({ type: 'human' });
+      await say(withHumanSinceBefore, 'contact', '2026-11-20T14:00:00Z');
+      await say(withHumanSinceBefore, 'agent', '2026-11-20T14:01:00Z');
+      const handedOffAndReleased = await aConversation(agent);
+      await say(handedOffAndReleased, 'contact', '2026-11-20T15:00:00Z');
+      await say(handedOffAndReleased, 'agent', '2026-11-20T15:01:00Z');
+      await handTo(
+        handedOffAndReleased,
+        { type: 'human' },
+        'customer_asked_for_human',
+        '2026-11-20T15:05:00Z',
+      );
+      await handTo(
+        handedOffAndReleased,
+        agent,
+        'release',
+        '2026-11-20T16:00:00Z',
+      );
+
+      const insights = await repository.insights(dayWindow);
+
+      expect(insights.conversations.current).toBe(4);
+      expect(insights.resolvedByAgent).toBe(1);
+    });
+
+    it('separates agent handoffs from human takeovers', async () => {
+      const agent = await anAgentOwner();
+      await handTo(
+        await aConversation(agent),
+        { type: 'human' },
+        'agent_cannot_help',
+        '2026-11-20T10:00:00Z',
+      );
+      await handTo(
+        await aConversation(agent),
+        { type: 'human' },
+        'human_takeover',
+        '2026-11-20T11:00:00Z',
+      );
+      await handTo(
+        await aConversation(agent),
+        { type: 'human' },
+        'agent_cannot_help',
+        '2026-11-19T11:00:00Z',
+      );
+
+      const insights = await repository.insights(dayWindow);
+
+      expect(insights.handedOff).toBe(1);
+      expect(insights.humanTakeovers).toBe(1);
+      expect(insights.handoffsByReason).toEqual(
+        expect.arrayContaining([
+          { reason: 'agent_cannot_help', count: 1 },
+          { reason: 'human_takeover', count: 1 },
+        ]),
+      );
+      expect(insights.handoffsByReason).toHaveLength(2);
+    });
+
+    it('buckets messages by local hour, including empty hours', async () => {
+      const conversation = await aConversation(await anAgentOwner());
+      await say(conversation, 'contact', '2026-12-04T05:30:00Z');
+      await say(conversation, 'agent', '2026-12-04T05:40:00Z');
+
+      const insights = await repository.insights({
+        ...dayWindow,
+        from: new Date('2026-12-04T03:00:00Z'),
+        to: new Date('2026-12-04T06:00:00Z'),
+        interval: 'hour',
+      });
+
+      expect(insights.messagesByInterval).toEqual([
+        {
+          startsAt: new Date('2026-12-04T03:00:00Z'),
+          contact: 0,
+          agent: 0,
+          human: 0,
+        },
+        {
+          startsAt: new Date('2026-12-04T04:00:00Z'),
+          contact: 0,
+          agent: 0,
+          human: 0,
+        },
+        {
+          startsAt: new Date('2026-12-04T05:00:00Z'),
+          contact: 1,
+          agent: 1,
+          human: 0,
+        },
+      ]);
+    });
+
+    it('buckets by local day so a 23:30 message stays on its local day', async () => {
+      const conversation = await aConversation(await anAgentOwner());
+      await say(conversation, 'contact', '2026-11-21T02:30:00Z');
+
+      const insights = await repository.insights(dayWindow);
+
+      expect(insights.messagesByInterval).toEqual([
+        {
+          startsAt: new Date('2026-11-20T03:00:00Z'),
+          contact: 1,
+          agent: 0,
+          human: 0,
+        },
+      ]);
+    });
+
+    it('lists conversations awaiting a human, oldest first, only when the contact spoke last', async () => {
+      const agent = await anAgentOwner();
+      const recent = await aConversation(agent);
+      await say(recent, 'contact', '2026-11-20T09:00:00Z');
+      await handTo(
+        recent,
+        { type: 'human' },
+        'customer_asked_for_human',
+        '2026-11-20T09:05:00Z',
+      );
+      const answeredByHuman = await aConversation(agent);
+      await say(answeredByHuman, 'contact', '2026-11-20T07:00:00Z');
+      await handTo(
+        answeredByHuman,
+        { type: 'human' },
+        'human_takeover',
+        '2026-11-20T08:00:00Z',
+      );
+      await say(answeredByHuman, 'human', '2026-11-20T08:00:00Z');
+      const oldest = await aConversation(agent);
+      await say(oldest, 'contact', '2026-11-20T06:00:00Z');
+      await handTo(
+        oldest,
+        { type: 'human' },
+        'agent_run_failed',
+        '2026-11-20T06:01:00Z',
+      );
+
+      const { awaitingHuman } = await repository.insights(dayWindow);
+
+      expect(awaitingHuman.count).toBe(2);
+      expect(
+        awaitingHuman.oldest.map(({ conversationId, reason, since }) => ({
+          conversationId,
+          reason,
+          since,
+        })),
+      ).toEqual([
+        {
+          conversationId: oldest.id,
+          reason: 'agent_run_failed',
+          since: new Date('2026-11-20T06:01:00Z'),
+        },
+        {
+          conversationId: recent.id,
+          reason: 'customer_asked_for_human',
+          since: new Date('2026-11-20T09:05:00Z'),
+        },
+      ]);
+      expect(awaitingHuman.oldest[0]?.contact.address).toBe(
+        '100000000000001@lid',
+      );
+    });
+
+    it('ignores other businesses', async () => {
+      const agent = await anAgentOwner();
+      const conversation = await aConversation(agent);
+      await say(conversation, 'contact', '2026-11-20T12:00:00Z');
+      await say(conversation, 'agent', '2026-11-20T12:01:00Z');
+      await handTo(
+        conversation,
+        { type: 'human' },
+        'customer_asked_for_human',
+        '2026-11-20T12:05:00Z',
+      );
+
+      const insights = await repository.insights({
+        ...dayWindow,
+        businessId: '00000000-0000-7000-8000-00000000b002',
+      });
+
+      expect(insights.conversations).toEqual({ current: 0, previous: 0 });
+      expect(insights.handedOff).toBe(0);
+      expect(insights.handoffsByReason).toEqual([]);
+      expect(insights.messagesByInterval).toEqual([
+        {
+          startsAt: new Date('2026-11-20T03:00:00Z'),
+          contact: 0,
+          agent: 0,
+          human: 0,
+        },
+      ]);
+      expect(insights.awaitingHuman).toEqual({ count: 0, oldest: [] });
+    });
   });
 });

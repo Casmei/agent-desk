@@ -30,7 +30,7 @@ export class ListConversationsQueryDto extends PageQueryDto {
   owner?: ConversationOwner['type'];
 }
 
-class ContactResponseDto {
+export class ContactResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
