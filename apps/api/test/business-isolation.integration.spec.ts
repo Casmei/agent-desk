@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { DEBOUNCE_WINDOW_QUEUE } from '../src/modules/agent/application/debounce-window.port.js';
 import { agents } from '../src/modules/agent/infrastructure/agents.schema.js';
 import { skills } from '../src/modules/agent/infrastructure/skills.schema.js';
+import { forbiddenTerms } from '../src/modules/content-guard/infrastructure/forbidden-terms.schema.js';
 import { channelConnections } from '../src/modules/channels/infrastructure/channel-connections.schema.js';
 import { contactText } from '../src/modules/channels/infrastructure/evolution/evolution-webhook.fixtures.js';
 import {
@@ -33,6 +34,7 @@ interface BusinessData {
   agentId: string;
   skillId: string;
   toolId: string;
+  forbiddenTermId: string;
 }
 
 describe('isolation between businesses', () => {
@@ -92,7 +94,14 @@ describe('isolation between businesses', () => {
         url: 'https://erp.loja.com/estoque',
       })
       .expect(201);
+    const forbiddenTerm = await as(
+      session,
+      request(server).post('/forbidden-terms'),
+    )
+      .send({ term: 'promoção' })
+      .expect(201);
     return {
+      forbiddenTermId: forbiddenTerm.body.id,
       connectionId: connection.body.id,
       conversationId: conversations.body.items[0].id,
       agentId: agent.body.id,
@@ -127,6 +136,7 @@ describe('isolation between businesses', () => {
       agents,
       skills,
       tools,
+      forbiddenTerms,
       credentials,
     ]) {
       await db.delete(table);
@@ -150,6 +160,7 @@ describe('isolation between businesses', () => {
       '/agents',
       '/skills',
       '/tools',
+      '/forbidden-terms',
     ]) {
       const response = await as(b, request(server).get(path)).expect(200);
       expect(response.body, path).toEqual([]);
@@ -197,6 +208,13 @@ describe('isolation between businesses', () => {
     await as(b, request(server).patch(`/tools/${data.toolId}`))
       .send({ name: 'outro_nome' })
       .expect(404);
+  });
+
+  it('does not remove the forbidden term of another business', async () => {
+    await as(
+      b,
+      request(server).delete(`/forbidden-terms/${data.forbiddenTermId}`),
+    ).expect(404);
   });
 
   it('does not associate the skill or the tool of another business with an agent', async () => {

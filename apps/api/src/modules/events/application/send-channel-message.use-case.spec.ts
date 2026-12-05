@@ -5,6 +5,7 @@ import type {
   SendMessageToAddress,
   SendMessageToAddressInput,
 } from '../../conversations/application/send-message-to-address.use-case.js';
+import type { FindViolatedTerms } from '../../content-guard/application/find-violated-terms.use-case.js';
 import type { CheckSendingGuards } from '../../sending-guards/application/check-sending-guards.use-case.js';
 import type { DomainEvent } from '../../../shared/events/event-publisher.port.js';
 import { EventSubscription } from '../domain/event-subscription.entity.js';
@@ -37,7 +38,10 @@ function noticeTo(address: string | null): EventSubscription {
   });
 }
 
-function sendWith(guards: 'allowed' | 'paused' | 'daily_limit_reached') {
+function sendWith(
+  guards: 'allowed' | 'paused' | 'daily_limit_reached',
+  forbiddenTerms: string[] = [],
+) {
   const sent: SendMessageToAddressInput[] = [];
   const getConversationDestination = {
     execute: async () => ({ channelConnectionId, contactAddress: 'x@lid' }),
@@ -53,6 +57,12 @@ function sendWith(guards: 'allowed' | 'paused' | 'daily_limit_reached') {
   const checkSendingGuards = {
     execute: async () => ({ check: guards, dailyLimit: 1000 }),
   } as unknown as CheckSendingGuards;
+  const findViolatedTerms = {
+    execute: async ({ texts }: { texts: string[] }) =>
+      forbiddenTerms.filter((term) =>
+        texts.some((text) => text.includes(term)),
+      ),
+  } as unknown as FindViolatedTerms;
   const sendMessageToAddress = {
     execute: async (input: SendMessageToAddressInput) => {
       sent.push(input);
@@ -62,6 +72,7 @@ function sendWith(guards: 'allowed' | 'paused' | 'daily_limit_reached') {
     send: new SendChannelMessage(
       getConversationDestination,
       getConversationContact,
+      findViolatedTerms,
       checkSendingGuards,
       sendMessageToAddress,
     ),
@@ -87,6 +98,14 @@ describe('SendChannelMessage', () => {
 
   it('sends nothing while a sending guard blocks the connection', async () => {
     const { send, sent } = sendWith('paused');
+
+    await send.execute(noticeTo('5521977776666'), event);
+
+    expect(sent).toEqual([]);
+  });
+
+  it('sends nothing when the text has a forbidden term', async () => {
+    const { send, sent } = sendWith('allowed', ['segunda via']);
 
     await send.execute(noticeTo('5521977776666'), event);
 

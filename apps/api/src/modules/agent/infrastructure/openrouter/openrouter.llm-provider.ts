@@ -1,5 +1,6 @@
 import OpenAI, { OpenAIError } from 'openai';
 import type {
+  ChatCompletion,
   ChatCompletionMessage,
   ChatCompletionCreateParamsNonStreaming,
   ChatCompletionMessageParam,
@@ -12,6 +13,7 @@ import {
   LlmProvider,
   type LlmToolCall,
   type LlmToolDefinition,
+  type LlmUsage,
 } from '../../application/llm-provider.port.js';
 import { LlmProviderUnavailableError } from '../../domain/llm-provider-unavailable.error.js';
 
@@ -46,6 +48,7 @@ export class OpenRouterLlmProvider implements LlmProvider {
       return {
         text: message?.content ?? '',
         toolCalls: message ? toolCallsOf(message) : [],
+        usage: usageOf(completion),
       };
     } catch (error) {
       if (error instanceof OpenAIError || error instanceof SyntaxError) {
@@ -54,6 +57,18 @@ export class OpenRouterLlmProvider implements LlmProvider {
       throw error;
     }
   }
+}
+
+// OpenRouter adds `cost` to the usage, in credits: one credit is one dollar.
+function usageOf(completion: ChatCompletion): LlmUsage {
+  const usage = completion.usage as
+    (ChatCompletion['usage'] & { cost?: number }) | undefined;
+  return {
+    model: completion.model,
+    promptTokens: usage?.prompt_tokens ?? 0,
+    completionTokens: usage?.completion_tokens ?? 0,
+    costMicroUsd: Math.round((usage?.cost ?? 0) * 1_000_000),
+  };
 }
 
 function toOpenAiTool(tool: LlmToolDefinition): ChatCompletionTool {

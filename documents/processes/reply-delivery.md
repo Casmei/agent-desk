@@ -47,7 +47,7 @@ flowchart TD
     P -- sim --> J
 ```
 
-1. **Lista negra.** O texto é conferido, sem diferenciar maiúsculas e acentos. Com termo proibido, a mensagem não sai. O agente recebe os termos violados e tem **uma** chance de reescrever (a reescrita conta como iteração). Se a reescrita ainda violar, a mensagem não sai, é feito handoff para humano e `MessageBlocked` é emitido.
+1. **Lista negra.** O texto de cada parte (e a legenda de cada foto) é conferido, por palavra inteira, sem diferenciar maiúsculas, acentos e pontuação. Com termo proibido, a mensagem não sai. O agente recebe os termos violados e tem **uma** chance de reescrever (a reescrita conta como iteração). Se a reescrita ainda violar, ou se não sobrar iteração para reescrever, a mensagem não sai, a execução é descartada com `message_blocked`, é feito handoff para humano e `MessageBlocked` é emitido.
 2. **Travas de envio.** Com a pausa ligada, nada sai e o bloqueio é registrado. Com o limite diário de envios atingido (contado no fuso configurado), a mensagem não sai, o bloqueio é registrado, `SendingLimitReached` é emitido e a conversa vai para humano.
 3. **Quebra em partes.** A resposta já vem do modelo em partes, num formato estruturado (`ReplyPart`): textos curtos (no máximo 4; o excedente vai junto no último) e fotos com legenda (no máximo 3, só com URL que veio de uma ferramenta). Os passos 4 a 7 se repetem para cada parte, na ordem. As etapas 1 e 2 valem uma vez para a resposta toda.
 4. **Simulação de digitação.** O sistema mostra "digitando…" ao contato, quando o conector tem essa capacidade, e espera um tempo proporcional ao tamanho da mensagem, dentro do atraso mínimo e do máximo. Um conector sem a capacidade só aplica o atraso.

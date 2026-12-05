@@ -79,4 +79,4 @@ sequenceDiagram
 - Um módulo novo que emite só importa o `EventPublisherModule` e chama `publish` no caso de uso.
 - Ouvinte removido depois do espalhamento: a entrega não faz nada. Ouvinte desligado depois do espalhamento: a entrega acontece (ADR 0032).
 - A ação `send_channel_message` (M6.3) e o aviso de handoff (M6.4) entram como mais um caminho do `DeliverEvent`: o ouvinte guarda o que a ação precisa em `settings` (`jsonb`), e o `SendChannelMessage` usa `conversations` e `sending-guards` pela `application` deles. É o uso que a porta em `shared` destravou, sem ciclo.
-- Deixado para depois: uma outbox para não perder o evento com o Redis fora do ar, e a lista negra na ação `send_channel_message` (M7.6).
+- Deixado para depois: uma outbox para não perder o evento com o Redis fora do ar. A lista negra na ação `send_channel_message` entrou no M7.6 ([ADR 0035](../decisions/0035-spending-and-content-guardrails.md)).

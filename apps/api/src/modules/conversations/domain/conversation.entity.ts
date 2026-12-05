@@ -12,6 +12,8 @@ export const CONVERSATION_OWNERSHIP_REASONS = [
   'max_iterations_reached',
   'daily_limit_reached',
   'agent_run_failed',
+  'spending_limit_reached',
+  'message_blocked',
 ] as const;
 
 /** Why an ownership started: the reason of the handoff or of the release. */

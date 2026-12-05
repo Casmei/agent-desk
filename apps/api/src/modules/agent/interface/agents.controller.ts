@@ -79,6 +79,9 @@ export class AgentsController {
         maxInterruptions: dto.maxInterruptions,
         takesNewConversations: dto.takesNewConversations,
         credentialId: dto.credentialId,
+        spendingLimitPerConversationMicroUsd:
+          dto.spendingLimitPerConversationMicroUsd,
+        spendingLimitPerDayMicroUsd: dto.spendingLimitPerDayMicroUsd,
       });
     } catch (error) {
       if (error instanceof AgentAlreadyExistsError) {
@@ -115,6 +118,9 @@ export class AgentsController {
         maxInterruptions: dto.maxInterruptions,
         takesNewConversations: dto.takesNewConversations,
         credentialId: dto.credentialId,
+        spendingLimitPerConversationMicroUsd:
+          dto.spendingLimitPerConversationMicroUsd,
+        spendingLimitPerDayMicroUsd: dto.spendingLimitPerDayMicroUsd,
       });
     } catch (error) {
       if (

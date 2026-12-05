@@ -32,4 +32,16 @@ export interface UpdateAgentDto {
   takesNewConversations?: boolean;
   /** Credencial do provedor de modelo (tipo openrouter). Sem ela, o agente não responde. */
   credentialId?: string;
+  /**
+   * Limite de gasto por conversa, em micro-dólares (1 dólar = 1.000.000). Ao atingir, a conversa vai para humano. Nulo ou ausente: sem limite.
+   * @minimum 1
+   * @nullable
+   */
+  spendingLimitPerConversationMicroUsd?: number | null;
+  /**
+   * Limite de gasto do agente por dia, em micro-dólares, contado no fuso das travas de envio da conexão. Ao atingir, as conversas vão para humano. Nulo ou ausente: sem limite.
+   * @minimum 1
+   * @nullable
+   */
+  spendingLimitPerDayMicroUsd?: number | null;
 }

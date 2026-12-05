@@ -32,11 +32,13 @@ Entidades tracejadas pertencem a outro contexto.
 
 Regras:
 
-- Os itens são do tipo **palavra** ou **frase**, comparados sem diferenciar maiúsculas e acentos.
+- Os itens são do tipo **palavra** ou **frase**, comparados por **palavra inteira**, sem diferenciar maiúsculas, acentos e pontuação: "promoção" bloqueia "PROMOCAO!", mas "ass" não bloqueia "passagem". Uma frase é um termo com mais de uma palavra.
 - **Sem expressão regular** no MVP.
 - Antes de **cada envio automático** (resposta do agente e avisos de ouvintes), o texto é conferido. Com termo proibido, **não sai**.
 - Resposta do agente bloqueada: o agente recebe os termos violados e tem **uma** chance de reescrever (conta como iteração).
-- Se a reescrita ainda violar, a mensagem não sai, é feito handoff para humano e `MessageBlocked` é emitido.
+- Se a reescrita ainda violar, a mensagem não sai, é feito handoff para humano (`message_blocked`) e `MessageBlocked` é emitido.
+- Aviso de ouvinte com termo proibido: não sai, e o bloqueio vai para o log. Não há reescrita nem evento.
+- Gestão pela API: `GET`, `POST /forbidden-terms` e `DELETE /forbidden-terms/:id`.
 - Na ordem do envio automático, a lista negra é a primeira etapa, antes das travas de envio e da simulação de digitação.
 
 ## Eventos que emite / consome

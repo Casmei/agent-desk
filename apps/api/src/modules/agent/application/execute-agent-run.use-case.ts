@@ -13,6 +13,9 @@ import {
   HANDOFF_TO_HUMAN_TOOL,
 } from '../../tools/application/built-in-tools.js';
 import { FindCredential } from '../../credentials/application/find-credential.use-case.js';
+import { FindViolatedTerms } from '../../content-guard/application/find-violated-terms.use-case.js';
+import { CheckSpendingLimits } from '../../usage/application/check-spending-limits.use-case.js';
+import { RecordUsage } from '../../usage/application/record-usage.use-case.js';
 import { CallTool } from '../../tools/application/call-tool.use-case.js';
 import {
   ListToolCallsByAgentRuns,
@@ -54,15 +57,20 @@ import {
 } from './llm-provider.port.js';
 import { OpenDebounceWindow } from './open-debounce-window.use-case.js';
 
-/** What the model ended with: a reply, a handoff it asked for, or a tool still wanted at the last iteration. */
+/**
+ * What the model ended with: a reply, a handoff it asked for, a tool still wanted at the last
+ * iteration, a spending limit reached, or a reply that still had forbidden terms.
+ */
 type ModelOutcome =
-  | { kind: 'reply'; text: string; toolResults: string[] }
+  | { kind: 'reply'; parts: ReplyPart[]; droppedImages: string[] }
   | {
       kind: 'handoff';
       reason: (typeof HANDOFF_REQUEST_REASONS)[number];
       summary: string | null;
     }
-  | { kind: 'max_iterations_reached' };
+  | { kind: 'max_iterations_reached' }
+  | { kind: 'spending_limit_reached' }
+  | { kind: 'blocked'; terms: string[] };
 
 export type AgentRunExecuted =
   | { outcome: 'replied'; parts: ReplyPart[] }
@@ -89,6 +97,9 @@ export class ExecuteAgentRun {
     private readonly openDebounceWindow: OpenDebounceWindow,
     private readonly handOffConversation: HandOffConversation,
     private readonly events: EventPublisher,
+    private readonly recordUsage: RecordUsage,
+    private readonly checkSpendingLimits: CheckSpendingLimits,
+    private readonly findViolatedTerms: FindViolatedTerms,
   ) {}
 
   async execute(run: AgentRun): Promise<AgentRunExecuted> {
@@ -143,10 +154,24 @@ export class ExecuteAgentRun {
       await this.handOff(run, 'max_iterations_reached', null);
       return this.discard(run, 'max_iterations_reached');
     }
-    const { parts, droppedImages } = replyParts(
-      outcome.text,
-      outcome.toolResults,
-    );
+    // CheckSpendingLimits already handed the conversation over.
+    if (outcome.kind === 'spending_limit_reached') {
+      return this.discard(run, 'spending_limit_reached');
+    }
+    if (outcome.kind === 'blocked') {
+      await this.events.publish({
+        businessId: run.businessId,
+        type: 'MessageBlocked',
+        data: {
+          agentRunId: run.id,
+          conversationId: run.conversationId,
+          terms: outcome.terms,
+        },
+      });
+      await this.handOff(run, 'message_blocked', MESSAGE_BLOCKED_SUMMARY);
+      return this.discard(run, 'message_blocked');
+    }
+    const { parts, droppedImages } = outcome;
     if (droppedImages.length > 0) {
       this.logger.warn('agent reply images dropped', {
         businessId: run.businessId,
@@ -218,7 +243,10 @@ export class ExecuteAgentRun {
     });
   }
 
-  /** The final text of the model comes with every tool result it saw: the images it may send come from them. */
+  /**
+   * The final text of the model comes with every tool result it saw: the images it may send come
+   * from them. A reply with forbidden terms gets one rewrite, which counts as an iteration (REQ-CG-04).
+   */
   private async reply(run: AgentRun, agent: Agent): Promise<ModelOutcome> {
     const credential = await this.llmCredentialOf(agent);
     const skills = await this.agentSkills.skillsOf(agent.businessId, agent.id);
@@ -239,8 +267,20 @@ export class ExecuteAgentRun {
       toolCalls: await this.pastToolCallsOf(run, history[0]?.sentAt),
     });
     const messages = context.entries.flatMap(toLlmMessages);
+    let rewritten = false;
 
     for (let iteration = 1; iteration <= agent.maxIterations; iteration++) {
+      const limitReached = await this.checkSpendingLimits.execute({
+        businessId: run.businessId,
+        agentRunId: run.id,
+        conversationId: run.conversationId,
+        agentId: agent.id,
+        spendingLimitPerConversationMicroUsd:
+          agent.spendingLimitPerConversationMicroUsd,
+        spendingLimitPerDayMicroUsd: agent.spendingLimitPerDayMicroUsd,
+      });
+      if (limitReached) return { kind: 'spending_limit_reached' };
+
       const completion = await this.llm.complete({
         credential,
         model: agent.model,
@@ -248,16 +288,33 @@ export class ExecuteAgentRun {
         tools: [...tools.map(toLlmTool), HANDOFF_TO_HUMAN_TOOL],
         replyFormat: REPLY_FORMAT,
       });
+      await this.recordUsage.execute({
+        businessId: run.businessId,
+        agentRunId: run.id,
+        conversationId: run.conversationId,
+        agentId: agent.id,
+        ...completion.usage,
+      });
       const handoff = completion.toolCalls.find(
         (call) => call.name === HANDOFF_TO_HUMAN,
       );
       if (handoff) return handoffOf(handoff);
       if (completion.toolCalls.length === 0) {
-        return {
-          kind: 'reply',
-          text: completion.text,
-          toolResults: toolResultsOf(messages),
-        };
+        const reply = replyParts(completion.text, toolResultsOf(messages));
+        const terms = await this.findViolatedTerms.execute({
+          businessId: run.businessId,
+          texts: reply.parts.map(textOf),
+        });
+        if (terms.length === 0) return { kind: 'reply', ...reply };
+        if (rewritten || iteration === agent.maxIterations) {
+          return { kind: 'blocked', terms };
+        }
+        rewritten = true;
+        messages.push(
+          { role: 'assistant', content: completion.text },
+          { role: 'user', content: rewriteRequestOf(terms) },
+        );
+        continue;
       }
       if (iteration === agent.maxIterations) break;
 
@@ -356,6 +413,17 @@ const DISCARD_REASON: Record<
 /** Goes in the handoff notice, so the team knows the contact got no answer. */
 const AGENT_RUN_FAILED_SUMMARY =
   'O agente não conseguiu responder e o cliente está sem resposta.';
+const MESSAGE_BLOCKED_SUMMARY =
+  'A resposta do agente tinha termos da lista negra e não foi enviada. O cliente está sem resposta.';
+
+function rewriteRequestOf(terms: string[]): string {
+  const quoted = terms.map((term) => `"${term}"`).join(', ');
+  return `[Sua resposta não foi enviada porque tem termos proibidos: ${quoted}. Reescreva a resposta sem eles.]`;
+}
+
+function textOf(part: ReplyPart): string {
+  return part.type === 'text' ? part.text : part.caption;
+}
 
 // The model may send a reason outside the list or no summary; the handoff happens anyway.
 function handoffOf(call: LlmToolCall): ModelOutcome {

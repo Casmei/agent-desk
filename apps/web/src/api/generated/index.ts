@@ -3,6 +3,7 @@ export * from './auth/auth.ts';
 export * from './channel-connections/channel-connections.ts';
 export * from './conversations/conversations.ts';
 export * from './credentials/credentials.ts';
+export * from './forbidden-terms/forbidden-terms.ts';
 export * from './health/health.ts';
 export * from './operator/operator.ts';
 export * from './sending-guards/sending-guards.ts';

@@ -88,12 +88,12 @@ Feito antes do M6, para abrir o beta com cerca de 30 comerciantes na mesma insta
 
 **Pronto quando:** custo, tokens e modelo são registrados, os limites por conversa e por agente/dia valem, e a lista negra é aplicada antes de cada envio.
 
-- [ ] **M7.1** Registrar modelo, tokens e custo. (REQ-US-01)
-- [ ] **M7.2** Limite por conversa. (REQ-US-02)
-- [ ] **M7.3** Limite por agente por dia. (REQ-US-03)
-- [ ] **M7.4** `SpendingLimitReached` com `scope` e handoff. (REQ-US-04, REQ-TL-07)
-- [ ] **M7.5** Cadastrar os termos da lista negra. (REQ-CG-01, REQ-CG-02)
-- [ ] **M7.6** Conferir antes do envio, com uma reescrita, `MessageBlocked` e handoff. (REQ-CG-03, REQ-CG-04, REQ-TL-07)
+- [x] **M7.1** Registrar modelo, tokens e custo. (REQ-US-01)
+- [x] **M7.2** Limite por conversa. (REQ-US-02)
+- [x] **M7.3** Limite por agente por dia. (REQ-US-03)
+- [x] **M7.4** `SpendingLimitReached` com `scope` e handoff. (REQ-US-04, REQ-TL-07)
+- [x] **M7.5** Cadastrar os termos da lista negra. (REQ-CG-01, REQ-CG-02)
+- [x] **M7.6** Conferir antes do envio, com uma reescrita, `MessageBlocked` e handoff. (REQ-CG-03, REQ-CG-04, REQ-TL-07)
 
 ## M8 Caso da loja
 

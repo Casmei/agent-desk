@@ -2,6 +2,7 @@ import { Module, ValidationPipe } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
 import { AgentModule } from './modules/agent/agent.module.js';
 import { BusinessesModule } from './modules/businesses/businesses.module.js';
+import { ContentGuardModule } from './modules/content-guard/content-guard.module.js';
 import { ChannelsModule } from './modules/channels/channels.module.js';
 import { EventsModule } from './modules/events/events.module.js';
 import { SendingGuardsModule } from './modules/sending-guards/sending-guards.module.js';
@@ -26,6 +27,7 @@ import { SecretEncryptionModule } from './shared/secret-encryption/secret-encryp
     UsersModule,
     ChannelsModule,
     SendingGuardsModule,
+    ContentGuardModule,
     AgentModule,
     ToolsModule,
     EventsModule,

@@ -18,6 +18,8 @@ export type AgentOutput = Pick<
   | 'maxInterruptions'
   | 'takesNewConversations'
   | 'credentialId'
+  | 'spendingLimitPerConversationMicroUsd'
+  | 'spendingLimitPerDayMicroUsd'
   | 'createdAt'
   | 'updatedAt'
 >;
@@ -33,6 +35,9 @@ export function toAgentOutput(agent: Agent): AgentOutput {
     maxInterruptions: agent.maxInterruptions,
     takesNewConversations: agent.takesNewConversations,
     credentialId: agent.credentialId,
+    spendingLimitPerConversationMicroUsd:
+      agent.spendingLimitPerConversationMicroUsd,
+    spendingLimitPerDayMicroUsd: agent.spendingLimitPerDayMicroUsd,
     createdAt: agent.createdAt,
     updatedAt: agent.updatedAt,
   };

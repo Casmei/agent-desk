@@ -12,7 +12,7 @@ São dois fatos diferentes: no handoff, o agente ou o sistema pede que alguém a
 
 ## Decisão
 
-- `ConversationHandedOff` passa a ser emitido só quando o agente ou o sistema passa a conversa para humano (`customer_asked_for_human`, `agent_cannot_help`, `max_iterations_reached`, `daily_limit_reached`, `agent_run_failed`), com motivo e resumo.
+- `ConversationHandedOff` passa a ser emitido só quando o agente ou o sistema passa a conversa para humano (`customer_asked_for_human`, `agent_cannot_help`, `max_iterations_reached`, `spending_limit_reached`, `daily_limit_reached`, `message_blocked`, `agent_run_failed`), com motivo e resumo.
 - O `HumanTakeover` emite um evento novo, `ConversationTakenOver`, com `{ conversationId, channelConnectionId, contactId }`.
 - O motivo `human_takeover` continua gravado na posse da conversa; só o evento muda.
 - O `HandOffConversation` continua sendo o único lugar que troca o dono da conversa para humano e escolhe o evento pelo motivo.
