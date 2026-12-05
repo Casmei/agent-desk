@@ -55,9 +55,13 @@ export class CheckAutomaticSending {
         businessId,
         conversationId,
         reason: 'daily_limit_reached',
-        summary: null,
+        summary: DAILY_LIMIT_REACHED_SUMMARY,
       });
     }
     return check;
   }
 }
+
+/** Goes in the handoff notice, so the team knows the contact got no answer. */
+const DAILY_LIMIT_REACHED_SUMMARY =
+  'O limite diário de envios da conexão foi atingido e o cliente está sem resposta.';

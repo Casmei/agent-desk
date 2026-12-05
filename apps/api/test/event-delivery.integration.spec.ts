@@ -56,7 +56,11 @@ describe('event delivery', () => {
     return app.get(EventPublisher).publish({
       businessId: session.businessId,
       type: 'ConversationHandedOff',
-      data: { conversationId: 'c-1', reason: 'human_takeover', summary: null },
+      data: {
+        conversationId: 'c-1',
+        reason: 'agent_cannot_help',
+        summary: null,
+      },
     });
   }
 
@@ -104,7 +108,11 @@ describe('event delivery', () => {
       id: expect.any(String),
       type: 'ConversationHandedOff',
       occurredAt: expect.any(String),
-      data: { conversationId: 'c-1', reason: 'human_takeover', summary: null },
+      data: {
+        conversationId: 'c-1',
+        reason: 'agent_cannot_help',
+        summary: null,
+      },
     });
   });
 

@@ -13,7 +13,7 @@ export interface HandOffConversationInput {
   summary: string | null;
 }
 
-/** Handoff from the agent to the human, for every trigger (REQ-TL-07); it always emits ConversationHandedOff. */
+/** Handoff from the agent to the human, for every trigger (REQ-TL-07): ConversationTakenOver for the HumanTakeover, ConversationHandedOff for the others. */
 @Injectable()
 export class HandOffConversation {
   private readonly logger = new Logger(HandOffConversation.name);
@@ -44,17 +44,21 @@ export class HandOffConversation {
       reason,
       summary,
     );
-    await this.events.publish({
-      businessId,
-      type: 'ConversationHandedOff',
-      data: {
-        conversationId,
-        channelConnectionId: conversation.channelConnectionId,
-        contactId: conversation.contactId,
-        reason,
-        summary,
-      },
-    });
+    const handedOver = {
+      conversationId,
+      channelConnectionId: conversation.channelConnectionId,
+      contactId: conversation.contactId,
+    };
+    // The human who took over is already in the conversation: the handoff notice is not for them.
+    await this.events.publish(
+      reason === 'human_takeover'
+        ? { businessId, type: 'ConversationTakenOver', data: handedOver }
+        : {
+            businessId,
+            type: 'ConversationHandedOff',
+            data: { ...handedOver, reason, summary },
+          },
+    );
     this.logger.log('conversation handed off', {
       businessId,
       connectionId: conversation.channelConnectionId,

@@ -37,7 +37,7 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Parte da resposta | `ReplyPart` | Uma das mensagens em que a resposta do agente é entregue: um texto curto ou uma foto com legenda. O modelo devolve a resposta já em partes, num formato estruturado (JSON): no máximo 4 textos e 3 fotos por resposta. |
 | Janela de debounce               | `DebounceWindow`          | Tempo de espera para juntar mensagens seguidas do contato. No MVP, o tempo é um padrão fixo (8 s).                                                                                                                       |
 | Handoff                          | `Handoff`                 | Troca do dono da conversa. No MVP, sempre do agente para humano.                                                                                                                                                         |
-| Assumir (humano)                 | `HumanTakeover`           | Handoff para o humano: disparado porque o humano falou na conversa pelo número do negócio, ou porque ele assumiu a conversa pelo painel.                                                                                 |
+| Assumir (humano)                 | `HumanTakeover`           | Handoff para o humano: disparado porque o humano falou na conversa pelo número do negócio, ou porque ele assumiu a conversa pelo painel. Emite `ConversationTakenOver`, e não `ConversationHandedOff`.                                                                                 |
 | Devolver                         | `Release`                 | O humano devolve a conversa ao agente.                                                                                                                                                                                   |
 | Eco                              | `echo`                    | Mensagem do próprio número que volta pelo webhook e é a volta de uma mensagem enviada pelo sistema. É reconhecida e ignorada, sem `HumanTakeover`.                                                                       |
 | Evento                           | `DomainEvent`             | Fato ocorrido no domínio (ex.: `ConversationHandedOff`).                                                                                                                                                                 |
@@ -163,7 +163,8 @@ Todos, menos `conversation_started` e `release`, são motivos de handoff (`Hando
 ### Eventos do domínio (mínimo do MVP)
 
 - `MessageReceived`
-- `ConversationHandedOff`
+- `ConversationHandedOff`: o agente ou o sistema passou a conversa para humano (todo motivo de handoff, menos `human_takeover`), com motivo e resumo.
+- `ConversationTakenOver`: o humano assumiu a conversa (`HumanTakeover`). O humano já está na conversa, por isso o aviso de handoff não escuta este evento.
 - `SpendingLimitReached`
 - `SendingLimitReached`
 - `MessageBlocked`

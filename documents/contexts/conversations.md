@@ -66,7 +66,7 @@ Regras:
   - Se o dono já é humano, só a mensagem é gravada.
   - Se o humano escreve para um número que ainda não tem conversa, a conversa nasce com dono humano.
   - A `AgentRun` em andamento é descartada com `human_takeover` porque a janela de debounce e a entrega conferem o dono de novo antes de agir.
-  - A nova posse grava o motivo `human_takeover`, e o contexto emite `ConversationHandedOff` com esse motivo (veja [eventos](events.md)). Isso vale também para o humano que assume pelo painel.
+  - A nova posse grava o motivo `human_takeover`, e o contexto emite `ConversationTakenOver` (veja [eventos](events.md)), não `ConversationHandedOff`: o humano já está na conversa, então o aviso de handoff não sai. Isso vale também para o humano que assume pelo painel.
 - **Mensagem para um número (`SendMessageToAddress`):** o envio automático para um número que não é o contato do evento, como o aviso de handoff. Acha ou cria o contato e a conversa desse número (a conversa nasce com dono humano) e envia nela, como mensagem do agente.
 - **Handoff (`HandOffConversation`):** é o único caminho do agente para o humano. Os outros contextos pedem o handoff por ele, com o motivo (`customer_asked_for_human`, `agent_cannot_help`, `max_iterations_reached`, `daily_limit_reached`, `agent_run_failed` ou `human_takeover`) e, se houver, o resumo. Se a conversa já é do humano, nada muda e nada é emitido.
 - Para distinguir, toda mensagem que o sistema envia é registrada com o id externo. O eco que volta pelo webhook é reconhecido e ignorado, inclusive quando chega antes de o envio terminar.
@@ -82,7 +82,7 @@ Regras:
 
 ## Eventos que emite / consome
 
-- **Emite:** `MessageReceived` e, no `HumanTakeover`, o evento de handoff `ConversationHandedOff`.
+- **Emite:** `MessageReceived`, `ConversationHandedOff` no handoff feito pelo agente ou pelo sistema e `ConversationTakenOver` no `HumanTakeover`.
 - **Consome:** nenhum evento. Recebe a mensagem normalizada do contexto de [canais](channels.md) e pedidos de handoff dos contextos do agente, de [ferramentas](tools.md), de [travas de envio](sending-guards.md) e de [lista negra](content-guard.md).
 
 ## Configuráveis

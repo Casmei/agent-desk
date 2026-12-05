@@ -3,6 +3,7 @@ export const DOMAIN_EVENTS_QUEUE = 'domain-events';
 export const DOMAIN_EVENT_TYPES = [
   'MessageReceived',
   'ConversationHandedOff',
+  'ConversationTakenOver',
   'SpendingLimitReached',
   'SendingLimitReached',
   'MessageBlocked',
