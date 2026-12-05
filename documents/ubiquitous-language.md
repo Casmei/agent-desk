@@ -51,8 +51,8 @@ Este glossário é **lei**: todo nome no código, no banco, nos logs e nos docum
 | Trava de envio                   | `SendingGuard`            | Regra que limita os envios automáticos para proteger o número.                                                                                                                                                           |
 | Configuração das travas de envio | `SendingGuardSettings`    | Os valores das travas de envio de uma conexão: pausa dos envios automáticos, limite de envios por dia e fuso usado para contar o dia.                                                                                    |
 | Simulação de digitação           | `TypingSimulation`        | "Digitando…" + atraso proporcional ao tamanho da resposta. No MVP, os parâmetros são padrões fixos.                                                                                                                      |
-| Gasto                            | `Usage`                   | Custo e tokens de chamadas ao modelo.                                                                                                                                                                                    |
-| Limite de gasto                  | `SpendingLimit`           | Teto por conversa e por agente/dia.                                                                                                                                                                                      |
+| Gasto                            | `Usage`                   | Custo e tokens de chamadas ao modelo. Uma linha por chamada, com o custo em micro-dólares.                                                                                                                              |
+| Limite de gasto                  | `SpendingLimit`           | Teto por conversa e por agente/dia, configurado no agente, em micro-dólares.                                                                                                                                             |
 | Provedor de modelo               | `LlmProvider`             | Interface para chamar o modelo. OpenRouter é a primeira implementação.                                                                                                                                                   |
 | Negócio                          | `Business`                | O comerciante que usa o agent-desk: dono de todos os dados (conexões, credenciais, agente, conversas). Cada negócio vê só os próprios dados (veja a ADR 0028).                                                           |
 | Usuário                          | `User`                    | Uma pessoa que entra no painel com e-mail e senha. Pertence a um negócio só (veja a ADR 0029).                                                                                                                           |
@@ -126,6 +126,8 @@ A entrada do canal que não é mensagem do contato nem do próprio número é de
 - `max_iterations_reached`: o modelo ainda pedia ferramenta na última iteração permitida.
 - `daily_limit_reached`: a conexão atingiu o limite de envios automáticos do dia.
 - `agent_run_failed`: a execução do agente falhou (erro do provedor de modelo, resposta fora do formato, agente sem credencial). O cliente ficou sem resposta, e a falha costuma se repetir a cada mensagem.
+- `spending_limit_reached`: o gasto da conversa ou do agente no dia atingiu o limite de gasto (`SpendingLimit`).
+- `message_blocked`: a reescrita da resposta do agente ainda tinha termos da lista negra (`MessageBlocked`).
 
 Todos, menos `conversation_started` e `release`, são motivos de handoff (`HandoffReason`).
 
@@ -144,6 +146,8 @@ Todos, menos `conversation_started` e `release`, são motivos de handoff (`Hando
 - `daily_limit_reached`: a conexão já tinha atingido o limite de envios automáticos do dia.
 - `max_iterations_reached`: o modelo ainda pedia ferramenta na última iteração permitida ao agente.
 - `handoff_requested`: o modelo chamou `handoff_to_human`, e a conversa foi para humano sem resposta ao contato.
+- `spending_limit_reached`: um limite de gasto foi atingido antes de uma chamada ao modelo, e a conversa foi para humano.
+- `message_blocked`: a resposta ainda tinha termos da lista negra depois da reescrita, e a conversa foi para humano.
 
 ### Status da chamada de ferramenta (`ToolCallStatus`)
 

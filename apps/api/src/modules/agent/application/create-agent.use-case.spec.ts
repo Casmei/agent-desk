@@ -12,7 +12,9 @@ const findCredential = {
 } as unknown as FindCredential;
 const llm: LlmProvider = {
   credentialType: 'openrouter',
-  complete: async () => ({ text: 'unused', toolCalls: [] }),
+  complete: async () => {
+    throw new Error('unused');
+  },
 };
 
 function createWith(existing: Agent[]) {
@@ -48,6 +50,8 @@ describe('CreateAgent', () => {
       historyMessageCount: 20,
       maxIterations: 5,
       maxInterruptions: 3,
+      spendingLimitPerConversationMicroUsd: null,
+      spendingLimitPerDayMicroUsd: null,
     });
   });
 

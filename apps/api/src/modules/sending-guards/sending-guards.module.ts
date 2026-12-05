@@ -22,6 +22,6 @@ import { SendingGuardSettingsController } from './interface/sending-guard-settin
       useClass: SendingGuardSettingsRepository,
     },
   ],
-  exports: [CheckAutomaticSending, CheckSendingGuards],
+  exports: [CheckAutomaticSending, CheckSendingGuards, GetSendingGuardSettings],
 })
 export class SendingGuardsModule {}

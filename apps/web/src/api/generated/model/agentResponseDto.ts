@@ -17,6 +17,10 @@ export interface AgentResponseDto {
   takesNewConversations: boolean;
   /** @nullable */
   credentialId: string | null;
+  /** @nullable */
+  spendingLimitPerConversationMicroUsd: number | null;
+  /** @nullable */
+  spendingLimitPerDayMicroUsd: number | null;
   createdAt: string;
   updatedAt: string;
 }

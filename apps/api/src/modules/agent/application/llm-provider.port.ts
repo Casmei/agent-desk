@@ -31,10 +31,20 @@ export interface LlmCompletionInput {
   replyFormat?: { name: string; schema: Record<string, unknown> };
 }
 
+/** What one call to the model spent (`Usage`). */
+export interface LlmUsage {
+  /** The model that answered, as the provider reports it. */
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  costMicroUsd: number;
+}
+
 export interface LlmCompletion {
   text: string;
   /** Empty when the model answered without asking for a tool. */
   toolCalls: LlmToolCall[];
+  usage: LlmUsage;
 }
 
 export abstract class LlmProvider {

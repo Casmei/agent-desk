@@ -35,7 +35,9 @@ function updateWith(found: Agent | null) {
   } as unknown as FindCredential;
   const llm: LlmProvider = {
     credentialType: 'openrouter',
-    complete: async () => ({ text: 'unused', toolCalls: [] }),
+    complete: async () => {
+      throw new Error('unused');
+    },
   };
   return { update: new UpdateAgent(agents, findCredential, llm), saved };
 }
@@ -65,6 +67,38 @@ describe('UpdateAgent', () => {
       instructions: 'Você atende os clientes da loja.',
       maxIterations: 8,
     });
+  });
+
+  it('sets the spending limits and clears one with null', async () => {
+    const { update } = updateWith(
+      agent.update({ spendingLimitPerConversationMicroUsd: 500_000 }),
+    );
+
+    const output = await update.execute({
+      businessId,
+      agentId: agent.id,
+      spendingLimitPerConversationMicroUsd: null,
+      spendingLimitPerDayMicroUsd: 5_000_000,
+    });
+
+    expect(output).toMatchObject({
+      spendingLimitPerConversationMicroUsd: null,
+      spendingLimitPerDayMicroUsd: 5_000_000,
+    });
+  });
+
+  it('keeps the spending limits when they are not given', async () => {
+    const { update } = updateWith(
+      agent.update({ spendingLimitPerDayMicroUsd: 5_000_000 }),
+    );
+
+    const output = await update.execute({
+      businessId,
+      agentId: agent.id,
+      name: 'Outro',
+    });
+
+    expect(output.spendingLimitPerDayMicroUsd).toBe(5_000_000);
   });
 
   it('points the agent to an openrouter credential', async () => {

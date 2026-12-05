@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   foreignKey,
   index,
@@ -30,6 +31,13 @@ export const agents = pgTable(
       .notNull()
       .default(true),
     credentialId: uuid('credential_id'),
+    spendingLimitPerConversationMicroUsd: bigint(
+      'spending_limit_per_conversation_micro_usd',
+      { mode: 'number' },
+    ),
+    spendingLimitPerDayMicroUsd: bigint('spending_limit_per_day_micro_usd', {
+      mode: 'number',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },

@@ -34,14 +34,16 @@ Entidades tracejadas pertencem a outro contexto.
 
 ## Entidades e regras
 
-- **`Usage`**: custo e tokens de chamadas ao modelo, com o modelo usado. O OpenRouter devolve o custo.
-- **`SpendingLimit`**: teto por conversa e por agente por dia.
+- **`Usage`**: custo e tokens de chamadas ao modelo, com o modelo usado. O OpenRouter devolve o custo. Uma linha por chamada, com o custo em micro-dólares (1 dólar = 1.000.000).
+- **`SpendingLimit`**: teto por conversa e por agente por dia, configurado no agente ([ADR 0035](../../tech-docs/decisions/0035-spending-and-content-guardrails.md)).
 
 Regras:
 
 - Toda chamada ao modelo registra **modelo usado**, tokens e custo, inclusive em execuções descartadas.
 - O limite **por conversa** pega loop e abuso. O limite **por agente por dia** protege o bolso.
-- Ao atingir um limite: a execução para, é feito handoff para humano e `SpendingLimitReached` é emitido com o `scope`.
+- Os limites são conferidos **antes de cada chamada ao modelo**. O dia do agente começa à meia-noite, no fuso das travas de envio da conexão da conversa.
+- Ao atingir um limite: a execução para sem chamar o modelo, é feito handoff para humano (`spending_limit_reached`) e `SpendingLimitReached` é emitido com o `scope`.
+- Com o limite da conversa atingido, devolver a conversa ao agente faz a próxima execução voltar para humano. Para o agente responder de novo, é preciso subir ou limpar o limite.
 - `SpendingLimitReached` é um evento só, com `scope` igual a `conversation` ou `agent_daily`.
 - O limite por conversa é a última barreira contra o spam que interrompe toda execução.
 
@@ -54,8 +56,8 @@ Regras:
 
 | Item | Padrão |
 |---|---|
-| Limite de gasto por conversa | o spec não define valor |
-| Limite de gasto por agente por dia | o spec não define valor |
+| Limite de gasto por conversa (`spendingLimitPerConversationMicroUsd`, no agente) | sem limite |
+| Limite de gasto por agente por dia (`spendingLimitPerDayMicroUsd`, no agente) | sem limite |
 
 ## Requisitos
 

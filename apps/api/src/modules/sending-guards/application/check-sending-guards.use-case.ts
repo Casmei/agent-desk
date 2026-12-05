@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CountAgentMessagesSince } from '../../conversations/application/count-agent-messages-since.use-case.js';
 import { SendingGuardSettings } from '../domain/sending-guard-settings.entity.js';
-import { startOfDayIn } from '../domain/start-of-day.js';
+import { startOfDayIn } from '../../../shared/time/start-of-day.js';
 import { SendingGuardSettingsPort } from './sending-guard-settings.port.js';
 
 export type AutomaticSendingCheck =
