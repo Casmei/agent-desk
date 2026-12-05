@@ -54,4 +54,15 @@ describe('/usages/insights', () => {
       .set('cookie', session.cookie)
       .expect(400);
   });
+
+  it('rejects a window longer than the 30-day period', async () => {
+    await request(server)
+      .get('/usages/insights')
+      .query({
+        from: '2000-01-01T00:00:00.000Z',
+        to: '2030-01-01T00:00:00.000Z',
+      })
+      .set('cookie', session.cookie)
+      .expect(400);
+  });
 });

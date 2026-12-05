@@ -518,6 +518,14 @@ describe('reading conversations', () => {
       }).expect(400);
     });
 
+    it('rejects a previous window longer than the 30-day period', async () => {
+      await get('/conversations/insights', {
+        ...window,
+        previousFrom: '2000-01-01T00:00:00.000Z',
+        interval: 'hour',
+      }).expect(400);
+    });
+
     it('rejects an invalid time zone', async () => {
       await get('/conversations/insights', {
         ...window,

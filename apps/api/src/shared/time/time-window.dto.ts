@@ -13,10 +13,16 @@ export class TimeWindowQueryDto {
   to!: string;
 }
 
+// The longest period of the home screen is 30 days; the slack covers a daylight saving hour.
+const LONGEST_WINDOW_MS = 31 * 24 * 60 * 60 * 1000;
+
 export function windowOf(from: string, to: string): { from: Date; to: Date } {
   const window = { from: new Date(from), to: new Date(to) };
   if (window.from >= window.to) {
     throw new BadRequestException('from must be before to');
+  }
+  if (window.to.getTime() - window.from.getTime() > LONGEST_WINDOW_MS) {
+    throw new BadRequestException('the window must be at most 31 days');
   }
   return window;
 }
