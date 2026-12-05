@@ -169,30 +169,30 @@ export class EvolutionConnector implements ChannelConnector {
     const inReplyToExternalId = message.contextInfo?.stanzaId;
     const { contact, phoneAddress } = addressesOf(message);
 
+    const inbound = {
+      externalId: message.key.id,
+      ...contact,
+      content,
+      inReplyToExternalId,
+      sentAt,
+    };
+
     if (message.key.fromMe) {
       return {
         kind: 'own_message',
-        externalId: message.key.id,
-        ...contact,
+        ...inbound,
         // On a message sent by the business number, pushName is the business name.
         contactDetails: contactDetailsOf({ phoneAddress }),
-        content,
-        inReplyToExternalId,
-        sentAt,
       };
     }
 
     return {
       kind: 'contact_message',
-      externalId: message.key.id,
-      ...contact,
+      ...inbound,
       contactDetails: contactDetailsOf({
         phoneAddress,
         profileName: message.pushName,
       }),
-      content,
-      inReplyToExternalId,
-      sentAt,
     };
   }
 }
