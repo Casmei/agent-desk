@@ -32,6 +32,8 @@ import {
 } from '../src/modules/conversations/infrastructure/conversations.schema.js';
 import { sendingGuardSettings } from '../src/modules/sending-guards/infrastructure/sending-guard-settings.schema.js';
 import { toolCalls } from '../src/modules/tools/infrastructure/tool-calls.schema.js';
+import { forbiddenTerms } from '../src/modules/content-guard/infrastructure/forbidden-terms.schema.js';
+import { usages } from '../src/modules/usage/infrastructure/usages.schema.js';
 import { tools } from '../src/modules/tools/infrastructure/tools.schema.js';
 import { DatabaseClient } from '../src/shared/database/database-client.js';
 import {
@@ -48,14 +50,22 @@ const reply = JSON.stringify({
 const llmCalls: LlmCompletionInput[] = [];
 let whileThinking: () => Promise<unknown> = async () => {};
 // Answers given before the default one, in order (a test that wants a tool call puts it here).
-let nextAnswers: LlmCompletion[] = [];
+let nextAnswers: Omit<LlmCompletion, 'usage'>[] = [];
 const llm: LlmProvider = {
   credentialType: 'openrouter',
   complete: async (input) => {
     llmCalls.push(input);
     await whileThinking();
     await new Promise((resolve) => setTimeout(resolve, 200));
-    return nextAnswers.shift() ?? { text: reply, toolCalls: [] };
+    return {
+      ...(nextAnswers.shift() ?? { text: reply, toolCalls: [] }),
+      usage: {
+        model: 'openai/gpt-4o-mini-2024-07-18',
+        promptTokens: 194,
+        completionTokens: 12,
+        costMicroUsd: 123,
+      },
+    };
   },
 };
 
@@ -72,7 +82,9 @@ describe('agent run started by the debounce window', () => {
 
   async function clearTables() {
     const { db } = app.get(DatabaseClient);
+    await db.delete(usages);
     await db.delete(agentRuns);
+    await db.delete(forbiddenTerms);
     await db.delete(messages);
     await db.delete(conversationOwners);
     await db.delete(conversations);
@@ -270,6 +282,84 @@ describe('agent run started by the debounce window', () => {
     expect(
       await db.select().from(messages).where(eq(messages.author, 'agent')),
     ).toEqual([]);
+  });
+
+  it('records the model, the tokens and the cost of the call to the model', async () => {
+    await sendContactText('MSG1', 'Oi', 0);
+
+    await closeTheWindow();
+
+    const { db } = app.get(DatabaseClient);
+    const [run] = await db.select().from(agentRuns);
+    expect(await db.select().from(usages)).toMatchObject([
+      {
+        agentRunId: run?.id,
+        agentId,
+        model: 'openai/gpt-4o-mini-2024-07-18',
+        promptTokens: 194,
+        completionTokens: 12,
+        costMicroUsd: 123,
+      },
+    ]);
+  });
+
+  it('hands the conversation over without replying once the conversation reached its spending limit', async () => {
+    await request(server)
+      .patch(`/agents/${agentId}`)
+      .set('cookie', session.cookie)
+      .send({ spendingLimitPerConversationMicroUsd: 100 })
+      .expect(200);
+    await sendContactText('MSG1', 'Oi', 0);
+    await closeTheWindow();
+    await sendContactText('MSG2', 'Tem camiseta azul?', 30);
+
+    const closed = await closeTheWindow();
+
+    expect(closed).toMatchObject({
+      executed: { outcome: 'discarded', reason: 'spending_limit_reached' },
+    });
+    expect(llmCalls).toHaveLength(1);
+    const [conversation] = await app
+      .get(DatabaseClient)
+      .db.select()
+      .from(conversations);
+    const ownerships = await request(server)
+      .get(`/conversations/${conversation?.id}/ownerships`)
+      .set('cookie', session.cookie)
+      .expect(200);
+    expect(ownerships.body.at(-1)).toMatchObject({
+      owner: { type: 'human' },
+      reason: 'spending_limit_reached',
+    });
+  });
+
+  it('hands the conversation over without replying when the rewrite still has a forbidden term', async () => {
+    await request(server)
+      .post('/forbidden-terms')
+      .set('cookie', session.cookie)
+      .send({ term: 'qual tamanho' })
+      .expect(201);
+    await sendContactText('MSG1', 'Tem camiseta azul?', 0);
+
+    const closed = await closeTheWindow();
+
+    expect(closed).toMatchObject({
+      executed: { outcome: 'discarded', reason: 'message_blocked' },
+    });
+    expect(llmCalls).toHaveLength(2);
+    const { db } = app.get(DatabaseClient);
+    expect(
+      await db.select().from(messages).where(eq(messages.author, 'agent')),
+    ).toEqual([]);
+    const [conversation] = await db.select().from(conversations);
+    const ownerships = await request(server)
+      .get(`/conversations/${conversation?.id}/ownerships`)
+      .set('cookie', session.cookie)
+      .expect(200);
+    expect(ownerships.body.at(-1)).toMatchObject({
+      owner: { type: 'human' },
+      reason: 'message_blocked',
+    });
   });
 
   it('hands the conversation over to the human when the agent calls handoff_to_human', async () => {

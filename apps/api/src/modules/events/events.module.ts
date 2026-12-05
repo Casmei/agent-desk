@@ -4,6 +4,7 @@ import { env } from '../../shared/config/env.js';
 import { DOMAIN_EVENTS_QUEUE } from '../../shared/events/event-publisher.port.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { CredentialsModule } from '../credentials/credentials.module.js';
+import { ContentGuardModule } from '../content-guard/content-guard.module.js';
 import { SendingGuardsModule } from '../sending-guards/sending-guards.module.js';
 import { CreateHandoffNotice } from './application/create-handoff-notice.use-case.js';
 import { SendChannelMessage } from './application/send-channel-message.use-case.js';
@@ -31,6 +32,7 @@ import { EventSubscriptionsController } from './interface/event-subscriptions.co
     ConversationsModule,
     CredentialsModule,
     SendingGuardsModule,
+    ContentGuardModule,
     BullModule.registerQueue(
       { name: DOMAIN_EVENTS_QUEUE },
       { name: EVENT_DELIVERIES_QUEUE },

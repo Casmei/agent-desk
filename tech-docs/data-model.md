@@ -221,6 +221,8 @@ O agente (`Agent`). No MVP, no máximo uma linha; a regra fica no caso de uso `C
 | `max_interruptions` | `integer` | Máximo de interrupções seguidas por conversa. Padrão 3. |
 | `takes_new_conversations` | `boolean` | Se o agente assume as conversas novas. Padrão `true`. |
 | `credential_id` | `uuid`, anulável | FK para `credentials`, `on delete restrict` (exceção entre módulos, ver [`code/layers.md`](code/layers.md)). A credencial `openrouter` do agente. Nula até o usuário ligar uma; sem ela, a execução falha. |
+| `spending_limit_per_conversation_micro_usd` | `bigint`, anulável | Limite de gasto (`SpendingLimit`) por conversa, em micro-dólares (M7.2). Nulo: sem limite. |
+| `spending_limit_per_day_micro_usd` | `bigint`, anulável | Limite de gasto do agente por dia, em micro-dólares, contado no fuso das travas de envio da conexão (M7.3). Nulo: sem limite. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
 Índices: `agents_credential_id_idx`, para a FK da credencial.
@@ -267,7 +269,7 @@ A execução do agente (`AgentRun`): um ciclo do agente sobre um lote de mensage
 | `batch_until` | `timestamptz` | `sent_at` da última mensagem do contato do lote. O lote da próxima execução começa depois dele. |
 | `started_at` | `timestamptz` | Início da execução. |
 | `finished_at` | `timestamptz`, anulável | Fim da execução. Nulo enquanto ela roda. |
-| `discard_reason` | `text`, anulável | Motivo do descarte (`AgentRunDiscarded`): `human_takeover`, `superseded_by_new_message`, `sending_paused`, `daily_limit_reached` ou `max_iterations_reached`. Preenchido se, e só se, `status = 'discarded'`. |
+| `discard_reason` | `text`, anulável | Motivo do descarte (`AgentRunDiscarded`), da lista do glossário (por exemplo `human_takeover`, `spending_limit_reached` ou `message_blocked`). Preenchido se, e só se, `status = 'discarded'`. |
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
 Índices: `agent_runs_conversation_id_key` (único parcial, `where status = 'running'`), que garante uma execução rodando por conversa; `agent_runs_conversation_id_idx` (`conversation_id`, `started_at`), para a FK e a busca da última execução; e `agent_runs_agent_id_idx`, para a FK do agente. Restrição: `agent_runs_status_discard_reason_check`, que amarra o motivo ao status `discarded`.
@@ -323,6 +325,37 @@ A chamada de ferramenta (`ToolCall`): uma linha por chamada feita durante uma ex
 | `created_at`, `updated_at` | `timestamptz` | Datas. |
 
 Índices: `tool_calls_agent_run_id_idx` e `tool_calls_tool_id_idx`, para as FKs. Restrição: `tool_calls_status_error_check`, que amarra o erro ao status `failed`.
+
+### `usages` (módulo `usage`, M7.1)
+
+O gasto (`Usage`): uma linha por chamada ao modelo, gravada logo depois da chamada, inclusive nas execuções descartadas ([ADR 0035](decisions/0035-spending-and-content-guardrails.md)).
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
+| `agent_run_id` | `uuid` | FK para `agent_runs`, `on delete cascade` (exceção entre módulos). |
+| `conversation_id` | `uuid` | FK para `conversations` (exceção entre módulos). Soma o gasto da conversa. |
+| `agent_id` | `uuid` | FK para `agents` (exceção entre módulos). Soma o gasto do agente no dia. |
+| `model` | `text` | O modelo que respondeu, como o provedor informa (pode trazer a versão, como `openai/gpt-4o-mini-2024-07-18`). |
+| `prompt_tokens` | `integer` | Tokens de entrada. |
+| `completion_tokens` | `integer` | Tokens de saída. |
+| `cost_micro_usd` | `bigint` | Custo em micro-dólares. Zero quando o provedor não informa. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. `created_at` define o dia do gasto. |
+
+Índices: `usages_agent_run_id_idx` e `usages_conversation_id_idx`, para as FKs e a soma da conversa, e `usages_agent_id_created_at_idx`, para a FK do agente e a soma do dia.
+
+### `forbidden_terms` (módulo `content-guard`, M7.5)
+
+A lista negra (`ForbiddenTerm`): palavras e frases que nunca saem numa mensagem automática.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | `uuid` | uuid v7, gerado no domínio. |
+| `business_id` | `uuid` | FK para `businesses`: o negócio dono da linha. |
+| `term` | `text` | A palavra ou a frase, como o usuário escreveu, até 200 caracteres, com pelo menos uma letra ou dígito. A comparação ignora maiúsculas, acentos e pontuação e é feita por palavra inteira. |
+| `reason` | `text`, anulável | Motivo opcional, até 500 caracteres. |
+| `created_at`, `updated_at` | `timestamptz` | Datas. `created_at` dá a ordem da lista. |
 
 ### `event_subscriptions` (módulo `events`, M6.1)
 

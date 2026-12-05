@@ -50,6 +50,12 @@ const completion = (text: string) => ({
       message: { role: 'assistant', content: text },
     },
   ],
+  usage: {
+    prompt_tokens: 194,
+    completion_tokens: 12,
+    total_tokens: 206,
+    cost: 0.0001234,
+  },
 });
 
 describe('OpenRouterLlmProvider', () => {
@@ -66,7 +72,16 @@ describe('OpenRouterLlmProvider', () => {
       ],
     });
 
-    expect(reply).toEqual({ text: 'Temos sim!', toolCalls: [] });
+    expect(reply).toEqual({
+      text: 'Temos sim!',
+      toolCalls: [],
+      usage: {
+        model: 'openai/gpt-4o-mini',
+        promptTokens: 194,
+        completionTokens: 12,
+        costMicroUsd: 123,
+      },
+    });
     expect(requests[0]?.headers.authorization).toBe('Bearer sk-or-v1-secret');
     expect(requests[0]?.body).toMatchObject({
       model: 'openai/gpt-4o-mini',
@@ -177,7 +192,7 @@ describe('OpenRouterLlmProvider', () => {
       ],
     });
 
-    expect(reply).toEqual({
+    expect(reply).toMatchObject({
       text: '',
       toolCalls: [
         {
@@ -219,6 +234,25 @@ describe('OpenRouterLlmProvider', () => {
         },
         { role: 'tool', tool_call_id: 'call-1', content: '{"qty":0}' },
       ],
+    });
+  });
+
+  it('records no cost when OpenRouter does not send one', async () => {
+    const { usage: _usage, ...withoutUsage } = completion('Temos sim!');
+    response = { status: 200, body: withoutUsage };
+
+    const reply = await new OpenRouterLlmProvider(baseUrl).complete({
+      credential,
+      model: 'openai/gpt-4o-mini',
+      messages: [],
+      tools: [],
+    });
+
+    expect(reply.usage).toEqual({
+      model: 'openai/gpt-4o-mini',
+      promptTokens: 0,
+      completionTokens: 0,
+      costMicroUsd: 0,
     });
   });
 

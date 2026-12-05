@@ -49,6 +49,9 @@ function toRow(agent: Agent): AgentRow {
     maxInterruptions: agent.maxInterruptions,
     takesNewConversations: agent.takesNewConversations,
     credentialId: agent.credentialId,
+    spendingLimitPerConversationMicroUsd:
+      agent.spendingLimitPerConversationMicroUsd,
+    spendingLimitPerDayMicroUsd: agent.spendingLimitPerDayMicroUsd,
     createdAt: agent.createdAt,
     updatedAt: agent.updatedAt,
   };

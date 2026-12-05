@@ -11,6 +11,10 @@ export interface AgentProps {
   maxInterruptions: number;
   takesNewConversations: boolean;
   credentialId: string | null;
+  /** `SpendingLimit` per conversation; null means no limit. */
+  spendingLimitPerConversationMicroUsd: number | null;
+  /** `SpendingLimit` of the agent per day; null means no limit. */
+  spendingLimitPerDayMicroUsd: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -41,6 +45,8 @@ export class Agent {
   readonly maxInterruptions: number;
   readonly takesNewConversations: boolean;
   readonly credentialId: string | null;
+  readonly spendingLimitPerConversationMicroUsd: number | null;
+  readonly spendingLimitPerDayMicroUsd: number | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
@@ -55,6 +61,9 @@ export class Agent {
     this.maxInterruptions = props.maxInterruptions;
     this.takesNewConversations = props.takesNewConversations;
     this.credentialId = props.credentialId;
+    this.spendingLimitPerConversationMicroUsd =
+      props.spendingLimitPerConversationMicroUsd;
+    this.spendingLimitPerDayMicroUsd = props.spendingLimitPerDayMicroUsd;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
   }
@@ -72,6 +81,9 @@ export class Agent {
       maxInterruptions: input.maxInterruptions ?? 3,
       takesNewConversations: input.takesNewConversations ?? true,
       credentialId: input.credentialId ?? null,
+      spendingLimitPerConversationMicroUsd:
+        input.spendingLimitPerConversationMicroUsd ?? null,
+      spendingLimitPerDayMicroUsd: input.spendingLimitPerDayMicroUsd ?? null,
       createdAt: now,
       updatedAt: now,
     });
@@ -91,6 +103,15 @@ export class Agent {
       takesNewConversations:
         changes.takesNewConversations ?? this.takesNewConversations,
       credentialId: changes.credentialId ?? this.credentialId,
+      // Null clears a limit, so only an absent field keeps the current one.
+      spendingLimitPerConversationMicroUsd:
+        changes.spendingLimitPerConversationMicroUsd === undefined
+          ? this.spendingLimitPerConversationMicroUsd
+          : changes.spendingLimitPerConversationMicroUsd,
+      spendingLimitPerDayMicroUsd:
+        changes.spendingLimitPerDayMicroUsd === undefined
+          ? this.spendingLimitPerDayMicroUsd
+          : changes.spendingLimitPerDayMicroUsd,
       createdAt: this.createdAt,
       updatedAt: new Date(),
     });

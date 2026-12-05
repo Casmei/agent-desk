@@ -6,6 +6,8 @@ import { ConversationsModule } from '../conversations/conversations.module.js';
 import { CredentialsModule } from '../credentials/credentials.module.js';
 import { ToolsModule } from '../tools/tools.module.js';
 import { SendingGuardsModule } from '../sending-guards/sending-guards.module.js';
+import { ContentGuardModule } from '../content-guard/content-guard.module.js';
+import { UsageModule } from '../usage/usage.module.js';
 import { CloseDebounceWindow } from './application/close-debounce-window.use-case.js';
 import {
   DEBOUNCE_WINDOW_QUEUE,
@@ -53,6 +55,8 @@ import { OpenRouterLlmProvider } from './infrastructure/openrouter/openrouter.ll
     CredentialsModule,
     ToolsModule,
     SendingGuardsModule,
+    ContentGuardModule,
+    UsageModule,
     EventPublisherModule,
     BullModule.registerQueue({ name: DEBOUNCE_WINDOW_QUEUE }),
   ],

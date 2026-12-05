@@ -30,6 +30,14 @@ import type {
   ToolCallOutput,
 } from '../../tools/application/list-tool-calls-by-agent-runs.use-case.js';
 import type { ToolOutput } from '../../tools/application/tool.port.js';
+import type { FindViolatedTerms } from '../../content-guard/application/find-violated-terms.use-case.js';
+import type {
+  CheckSpendingLimits,
+  CheckSpendingLimitsInput,
+  SpendingLimitScope,
+} from '../../usage/application/check-spending-limits.use-case.js';
+import type { RecordUsage } from '../../usage/application/record-usage.use-case.js';
+import type { NewUsage } from '../../usage/domain/usage.entity.js';
 import { Agent } from '../domain/agent.entity.js';
 import { AgentRun } from '../domain/agent-run.entity.js';
 import { LlmProviderUnavailableError } from '../domain/llm-provider-unavailable.error.js';
@@ -46,6 +54,7 @@ import type {
   LlmCompletion,
   LlmCompletionInput,
   LlmProvider,
+  LlmUsage,
 } from './llm-provider.port.js';
 
 const businessId = '00000000-0000-7000-8000-00000000b001';
@@ -92,7 +101,15 @@ const structured = (...parts: (string | ReplyPart)[]) =>
     parts: parts.map((part) => (typeof part === 'string' ? text(part) : part)),
   });
 
-const askForStock: LlmCompletion = {
+/** What the stubbed model spends on every call. */
+const usage: LlmUsage = {
+  model: 'openai/gpt-4o-mini-2024-07-18',
+  promptTokens: 194,
+  completionTokens: 12,
+  costMicroUsd: 123,
+};
+
+const askForStock: Omit<LlmCompletion, 'usage'> = {
   text: '',
   toolCalls: [
     { id: 'call-1', name: 'consultar_estoque', arguments: { sku: 'CAM-AZUL' } },
@@ -141,8 +158,12 @@ function executeWith({
   completedRuns = [],
   pastToolCalls = [],
   toolResult = '{"qty":3}',
+  spendingLimitReachedAtCall,
+  forbiddenTerms = [],
 }: {
-  complete?: LlmProvider['complete'];
+  complete?: (
+    input: LlmCompletionInput,
+  ) => Promise<Omit<LlmCompletion, 'usage'>>;
   delivered?:
     | 'sent'
     | 'owner_is_human'
@@ -156,6 +177,9 @@ function executeWith({
   completedRuns?: AgentRun[];
   pastToolCalls?: ToolCallOutput[];
   toolResult?: string;
+  /** The call to the model (from 1) that finds a spending limit reached. */
+  spendingLimitReachedAtCall?: number;
+  forbiddenTerms?: string[];
 } = {}) {
   const deliveries: {
     parts: ReplyPart[];
@@ -170,6 +194,8 @@ function executeWith({
   const toolCallsAsked: string[][] = [];
   const handOffs: HandOffConversationInput[] = [];
   const published: NewDomainEvent[] = [];
+  const usages: NewUsage[] = [];
+  const limitChecks: CheckSpendingLimitsInput[] = [];
   const agents: AgentPort = {
     list: async () => [runAgent],
     findById: async () => runAgent,
@@ -215,9 +241,30 @@ function executeWith({
     credentialType: 'openrouter',
     complete: async (input) => {
       calls.push(input);
-      return complete(input);
+      return { ...(await complete(input)), usage };
     },
   };
+  const recordUsage = {
+    execute: async (recorded: NewUsage) => {
+      usages.push(recorded);
+    },
+  } as unknown as RecordUsage;
+  const checkSpendingLimits = {
+    execute: async (
+      input: CheckSpendingLimitsInput,
+    ): Promise<SpendingLimitScope | null> => {
+      limitChecks.push(input);
+      return limitChecks.length === spendingLimitReachedAtCall
+        ? 'conversation'
+        : null;
+    },
+  } as unknown as CheckSpendingLimits;
+  const findViolatedTerms = {
+    execute: async ({ texts }: { texts: string[] }) =>
+      forbiddenTerms.filter((term) =>
+        texts.some((text) => text.includes(term)),
+      ),
+  } as unknown as FindViolatedTerms;
   const agentRuns: AgentRunPort = {
     lastOf: async () => null,
     startIfIdle: async () => true,
@@ -276,6 +323,9 @@ function executeWith({
       openDebounceWindow,
       handOffConversation,
       events,
+      recordUsage,
+      checkSpendingLimits,
+      findViolatedTerms,
     ),
     deliveries,
     reopenedWindows,
@@ -287,6 +337,8 @@ function executeWith({
     toolCallsAsked,
     handOffs,
     published,
+    usages,
+    limitChecks,
   };
 }
 
@@ -754,5 +806,179 @@ describe('ExecuteAgentRun', () => {
       reason: 'sending_paused',
     });
     expect(finished[0]?.discardReason).toBe('sending_paused');
+  });
+  it('records what every call to the model spent, even when the run is discarded', async () => {
+    const { execute, usages } = executeWith({
+      agentTools: [stockTool],
+      complete: async () => askForStock,
+      runAgent: agent.update({ maxIterations: 2 }),
+    });
+
+    await execute.execute(run);
+
+    expect(usages).toEqual([
+      {
+        businessId,
+        agentRunId: run.id,
+        conversationId: run.conversationId,
+        agentId: agent.id,
+        ...usage,
+      },
+      {
+        businessId,
+        agentRunId: run.id,
+        conversationId: run.conversationId,
+        agentId: agent.id,
+        ...usage,
+      },
+    ]);
+  });
+
+  it('checks the spending limits of the agent before every call to the model', async () => {
+    const { execute, limitChecks } = executeWith({
+      runAgent: agent.update({
+        spendingLimitPerConversationMicroUsd: 500_000,
+        spendingLimitPerDayMicroUsd: 5_000_000,
+      }),
+    });
+
+    await execute.execute(run);
+
+    expect(limitChecks).toEqual([
+      {
+        businessId,
+        agentRunId: run.id,
+        conversationId: run.conversationId,
+        agentId: agent.id,
+        spendingLimitPerConversationMicroUsd: 500_000,
+        spendingLimitPerDayMicroUsd: 5_000_000,
+      },
+    ]);
+  });
+
+  it('stops at a spending limit without calling the model again or replying', async () => {
+    const { execute, calls, deliveries, finished } = executeWith({
+      agentTools: [stockTool],
+      complete: async () => askForStock,
+      spendingLimitReachedAtCall: 2,
+    });
+
+    const executed = await execute.execute(run);
+
+    expect(calls).toHaveLength(1);
+    expect(deliveries).toHaveLength(0);
+    expect(executed).toEqual({
+      outcome: 'discarded',
+      reason: 'spending_limit_reached',
+    });
+    expect(finished[0]?.discardReason).toBe('spending_limit_reached');
+  });
+
+  it('gives the model the forbidden terms of its reply and sends the clean rewrite', async () => {
+    let answer = 0;
+    const { execute, calls, deliveries } = executeWith({
+      forbiddenTerms: ['promoção', 'concorrente'],
+      complete: async () => ({
+        text: structured(
+          ++answer === 1 ? 'Temos promoção hoje!' : 'Temos sim!',
+        ),
+        toolCalls: [],
+      }),
+    });
+
+    await execute.execute(run);
+
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.messages.slice(-2)).toEqual([
+      { role: 'assistant', content: structured('Temos promoção hoje!') },
+      {
+        role: 'user',
+        content:
+          '[Sua resposta não foi enviada porque tem termos proibidos: "promoção". Reescreva a resposta sem eles.]',
+      },
+    ]);
+    expect(deliveries[0]?.parts).toEqual([text('Temos sim!')]);
+  });
+
+  it('blocks a rewrite that still has a forbidden term, with MessageBlocked and a handoff', async () => {
+    const { execute, deliveries, published, handOffs, finished } = executeWith({
+      forbiddenTerms: ['promoção'],
+      complete: async () => ({
+        text: structured('Temos promoção hoje!'),
+        toolCalls: [],
+      }),
+    });
+
+    const executed = await execute.execute(run);
+
+    expect(deliveries).toHaveLength(0);
+    expect(published).toEqual([
+      {
+        businessId,
+        type: 'MessageBlocked',
+        data: {
+          agentRunId: run.id,
+          conversationId: run.conversationId,
+          terms: ['promoção'],
+        },
+      },
+    ]);
+    expect(handOffs).toEqual([
+      {
+        businessId,
+        conversationId: run.conversationId,
+        reason: 'message_blocked',
+        summary:
+          'A resposta do agente tinha termos da lista negra e não foi enviada. O cliente está sem resposta.',
+      },
+    ]);
+    expect(executed).toEqual({
+      outcome: 'discarded',
+      reason: 'message_blocked',
+    });
+    expect(finished[0]?.discardReason).toBe('message_blocked');
+  });
+
+  it('counts the rewrite as an iteration, so the last one blocks without a rewrite', async () => {
+    const { execute, calls, deliveries } = executeWith({
+      forbiddenTerms: ['promoção'],
+      runAgent: agent.update({ maxIterations: 1 }),
+      complete: async () => ({
+        text: structured('Temos promoção hoje!'),
+        toolCalls: [],
+      }),
+    });
+
+    expect(await execute.execute(run)).toEqual({
+      outcome: 'discarded',
+      reason: 'message_blocked',
+    });
+    expect(calls).toHaveLength(1);
+    expect(deliveries).toHaveLength(0);
+  });
+
+  it('checks the caption of a photo against the forbidden terms', async () => {
+    const { execute, published } = executeWith({
+      forbiddenTerms: ['promoção'],
+      agentTools: [stockTool],
+      toolResult: '{"photo":"https://cdn.loja.com/azul.jpg"}',
+      complete: async (input) =>
+        input.messages.some((message) => message.role === 'tool')
+          ? {
+              text: structured({
+                type: 'image',
+                url: 'https://cdn.loja.com/azul.jpg',
+                caption: 'Em promoção',
+              }),
+              toolCalls: [],
+            }
+          : askForStock,
+    });
+
+    await execute.execute(run);
+
+    expect(published).toMatchObject([
+      { type: 'MessageBlocked', data: { terms: ['promoção'] } },
+    ]);
   });
 });

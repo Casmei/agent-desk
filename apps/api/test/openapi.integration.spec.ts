@@ -64,6 +64,8 @@ describe('GET /docs-json', () => {
       '/credentials/{credentialId}',
       '/event-subscriptions',
       '/event-subscriptions/{subscriptionId}',
+      '/forbidden-terms',
+      '/forbidden-terms/{forbiddenTermId}',
       '/health',
       '/skills',
       '/skills/{skillId}',

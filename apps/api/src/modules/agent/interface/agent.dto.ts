@@ -75,6 +75,32 @@ export class CreateAgentDto {
   @IsOptional()
   @IsUUID()
   credentialId?: string;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 1,
+    example: 500000,
+    description:
+      'Limite de gasto por conversa, em micro-dólares (1 dólar = 1.000.000). Ao atingir, a conversa vai para humano. Nulo ou ausente: sem limite.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  spendingLimitPerConversationMicroUsd?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 1,
+    example: 5000000,
+    description:
+      'Limite de gasto do agente por dia, em micro-dólares, contado no fuso das travas de envio da conexão. Ao atingir, as conversas vão para humano. Nulo ou ausente: sem limite.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  spendingLimitPerDayMicroUsd?: number | null;
 }
 
 export class UpdateAgentDto extends PartialType(CreateAgentDto) {}
@@ -106,6 +132,12 @@ export class AgentResponseDto implements AgentOutput {
 
   @ApiProperty({ format: 'uuid', nullable: true, type: String })
   credentialId!: string | null;
+
+  @ApiProperty({ nullable: true, type: Number })
+  spendingLimitPerConversationMicroUsd!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number })
+  spendingLimitPerDayMicroUsd!: number | null;
 
   @ApiProperty()
   createdAt!: Date;

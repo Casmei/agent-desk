@@ -67,6 +67,33 @@ describe('/agents', () => {
     ]);
   });
 
+  it('sets the spending limits in micro-dollars and clears one with null', async () => {
+    const created = await asLoggedInUser(request(server).post('/agents'))
+      .send({ ...store, spendingLimitPerConversationMicroUsd: 500_000 })
+      .expect(201);
+
+    const updated = await asLoggedInUser(
+      request(server).patch(`/agents/${created.body.id}`),
+    )
+      .send({
+        spendingLimitPerConversationMicroUsd: null,
+        spendingLimitPerDayMicroUsd: 5_000_000,
+      })
+      .expect(200);
+
+    expect(created.body.spendingLimitPerConversationMicroUsd).toBe(500_000);
+    expect(updated.body).toMatchObject({
+      spendingLimitPerConversationMicroUsd: null,
+      spendingLimitPerDayMicroUsd: 5_000_000,
+    });
+  });
+
+  it('rejects a spending limit that is not a positive integer', async () => {
+    await asLoggedInUser(request(server).post('/agents'))
+      .send({ ...store, spendingLimitPerDayMicroUsd: 0.5 })
+      .expect(400);
+  });
+
   it('answers 409 for a second agent', async () => {
     await asLoggedInUser(request(server).post('/agents'))
       .send(store)
